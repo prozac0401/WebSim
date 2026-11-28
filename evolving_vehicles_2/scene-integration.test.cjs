@@ -74,6 +74,9 @@ test('browser HTML order installs the official profile before TrackRace and shar
   assert.ok(index('track-environment.js')<index('circuit-renderer.js'));
   assert.ok(index('circuit-terrain.js')>=0&&index('circuit-terrain.js')<index('circuit-renderer.js'));
   assert.ok(index('terrain-surfaces.js')>=0&&index('terrain-surfaces.js')<index('circuit-renderer.js'));
+  for(const resource of ['scenery-materials.js','scenery-texture.js']){
+    assert.ok(index(resource)>=0&&index(resource)<index('terrain-surfaces.js'),resource+' is available to the terrain renderer');
+  }
   assert.ok(index('road-skidmarks.js')>index('circuit-road.js')&&index('road-skidmarks.js')<index('circuit-renderer.js'));
   assert.ok(index('pit-facility-data.js')>=0&&index('pit-facilities.js')<index('circuit-renderer.js'));
   const context=vm.createContext({});vm.runInContext('window=globalThis',context);

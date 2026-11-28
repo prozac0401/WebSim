@@ -4,7 +4,7 @@ const Surface=require('./terrain-surfaces.js'),Renderer=require('./circuit-rende
 const camera=()=>Renderer.prototype._createCamera({x:0,y:0,z:0},10,0,0,16,16,16);
 const worldFace=(y,fill='#667755',extra={})=>({vertices:[{x:-2,y,z:-2},{x:2,y,z:-2},{x:0,y,z:2}],fill,...extra});
 const dynamicFace=(depth,fill='rgba(0,255,0,.5)')=>({points:[{x:12,y:12,depth},{x:20,y:12,depth},{x:16,y:20,depth}],fill,depth,priority:0});
-function mockGL(){
+function mockGL(textured){
  let id=0,currentBuffer=null,currentProgram=null,error=0,depthMask=true;
  const enabled=new Set(),attributes=new Map(),buffers=new Map(),uniforms=new Map(),log={uploads:[],draws:[],deleted:[],clears:0,viewports:[],shaderSources:[]};
  const gl={log,buffers,enabled,attributes};
@@ -13,7 +13,7 @@ function mockGL(){
  Object.assign(gl,{
   createShader:()=>({id:++id}),shaderSource:(s,source)=>log.shaderSources.push(source),compileShader:()=>{},getShaderParameter:()=>true,getShaderInfoLog:()=>'',deleteShader:()=>{},
   createProgram:()=>({id:++id}),attachShader:()=>{},linkProgram:()=>{},getProgramParameter:()=>true,getProgramInfoLog:()=>'',deleteProgram:()=>{},
-  getAttribLocation:(_p,name)=>({aPoint:0,aColor:1,aPlane:2}[name]),getUniformLocation:(p,name)=>p.id+':'+name,
+  getAttribLocation:(_p,name)=>({aPoint:0,aColor:1,aPlane:2,aDetail:3}[name]),getUniformLocation:(p,name)=>p.id+':'+name,
   createBuffer:()=>{if(gl.failAllocation)return null;const b={id:++id};buffers.set(b,{data:null,deleted:false});return b;},
   bindBuffer:(_target,b)=>{currentBuffer=b;},
   bufferData:(_target,data,usage)=>{assert.ok(currentBuffer);buffers.get(currentBuffer).data=new Float32Array(data);log.uploads.push({buffer:currentBuffer,usage,length:data.length});if(gl.failStaticUpload&&usage===gl.STATIC_DRAW)error=1285;},
@@ -28,10 +28,15 @@ function mockGL(){
    log.draws.push({program:currentProgram,buffer:currentBuffer,start,count,depthMask,uniforms:new Map(uniforms)});
   }
  });
+ if(textured){
+  log.detailUploads=0;log.mipmaps=0;
+  Object.assign(gl,{createTexture:()=>({id:++id}),bindTexture(){},texImage2D(){log.detailUploads++;},
+   texParameteri(){},generateMipmap(){log.mipmaps++;},deleteTexture(t){log.deleted.push(t);}});
+ }
  return gl;
 }
-function harness(run){
- const old=global.document,gl=mockGL(),canvases=[];
+function harness(run,textured=false){
+ const old=global.document,gl=mockGL(textured),canvases=[];
  global.document={createElement:()=>{
   const handlers={},canvas={width:0,height:0,handlers,addEventListener:(name,fn)=>{handlers[name]=fn;}};
   canvas.getContext=kind=>kind==='webgl'?gl:{createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),putImageData:image=>{canvas.image=image;}};
@@ -60,6 +65,35 @@ test('world matrix matches renderer projection, exact near clipping and conserva
   const q=[0,c.distance-depth,0,1],z=q.reduce((s,v,i)=>s+matrix[i*4+2]*v,0),w=q.reduce((s,v,i)=>s+matrix[i*4+3]*v,0);
   assert.equal(z>=-w&&z<=w,inside,'GPU homogeneous clip volume matches the renderer near plane and full-scene far plane');
  }
+});
+
+test('mixed mapped and plain faces share a single immutable world draw and one repeating texture',()=>{
+ const materials=require('./scenery-materials.js');require('./scenery-texture.js');
+ harness((surface,gl)=>{
+  const panel=worldFace(0,'#777777',{kind:'pit-building'}),plain=worldFace(1);
+  const scene={faces:[plain,panel]},c=camera();
+  const projected=Surface.projectFace(panel,c,32,32);
+  assert.equal(projected.material,1);
+  surface.renderScene(scene,c,[],32,32);
+  assert.equal(surface.available,true);
+  assert.equal(surface._sceneCache.stride,15);
+  const data=gl.buffers.get(surface._sceneCache.buffer).data;
+  assert.deepEqual(Array.from(data.slice(11,14)),[0,0,0]);
+  const mapping=materials.mappingFor(panel),p=panel.vertices[0],start=3*15+11;
+  assert.ok(Math.abs(data[start]-(mapping.ux*p.x+mapping.uy*p.y+mapping.uz*p.z))<1e-6);
+  assert.ok(Math.abs(data[start+1]-(mapping.vx*p.x+mapping.vy*p.y+mapping.vz*p.z))<1e-6);
+  assert.equal(data[start+2],1);
+  surface.renderScene(scene,c,[],32,32,2);
+  assert.equal(gl.log.draws.length,2);assert.equal(surface.sceneStats.staticUploads,1);
+  assert.equal(gl.log.detailUploads,1);assert.equal(gl.log.mipmaps,1);
+  assert.equal(surface.sceneStats.cpuProjectedFaces,0);
+  surface.render([projected],32,32);
+  assert.equal(gl.attributes.get(3).stride,44);
+  surface.render([dynamicFace(2,'#ffffff')],32,32);
+  assert.equal(gl.enabled.has(3),false);assert.equal(gl.attributes.get(0).stride,28);
+  const texture=surface.detailTexture;surface.dispose();
+  assert.ok(gl.log.deleted.includes(texture));
+ },true);
 });
 
 test('CPU fallback projection matches near-clipped queues and whole-face top-plane visibility for either winding',()=>{

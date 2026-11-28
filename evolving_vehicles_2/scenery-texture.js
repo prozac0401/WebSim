@@ -1,0 +1,79 @@
+/* Four seamless material tiles share the four channels of one data texture.
+ * 128 is neutral. Track-specific paint and baked face shading supply the colour. */
+(function (root) {
+  'use strict';
+  const size = 256;
+  let cached;
+
+  function makeTiles() {
+    let seed = 0x371c5a91;
+    function noise() {
+      seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
+      return seed / 2147483648 - 1;
+    }
+    // Wrap the lattice before interpolation so the first and last texels are neighbours.
+    function field(cols, rows) {
+      const lattice = Float32Array.from({length: cols * rows}, noise);
+      const values = new Float32Array(size * size);
+      for (let y = 0; y < size; y++) {
+        const gy = (y + .5) * rows / size, row = Math.floor(gy);
+        const y0 = row * cols, y1 = ((row + 1) % rows) * cols;
+        let fy = gy - row; fy *= fy * (3 - 2 * fy);
+        for (let x = 0; x < size; x++) {
+          const gx = (x + .5) * cols / size, x0 = Math.floor(gx), x1 = (x0 + 1) % cols;
+          let fx = gx - x0; fx *= fx * (3 - 2 * fx);
+          const a = lattice[y0 + x0] * (1 - fx) + lattice[y0 + x1] * fx;
+          const b = lattice[y1 + x0] * (1 - fx) + lattice[y1 + x1] * fx;
+          values[y * size + x] = a * (1 - fy) + b * fy;
+        }
+      }
+      return values;
+    }
+    const broad = field(4, 4), patches = field(8, 8), broken = field(16, 16);
+    const coarseGrain = field(32, 32), fineGrain = field(64, 64);
+    const runoff = field(64, 4), brushed = field(8, 128);
+    const pixels = new Uint8Array(size * size * 4);
+    const byte = n => Math.max(0, Math.min(255, Math.round(n)));
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        const i = y * size + x, grain = noise();
+        // Wide cladding panels with a dark joint and a narrow sunlit lip.
+        const row = Math.floor(y / 64), panelX = (x + (row % 2) * 64) % 128, panelY = y % 64;
+        const joint = panelX < 2 || panelY < 2 ? -51 : panelX === 2 || panelY === 2 ? 19 : 0;
+        const bay = Math.floor((x + (row % 2) * 64) / 128) % 2;
+        const panelTone = ((row * 3 + bay * 5) % 7 - 3) * 2.3;
+        const cladding = 132 + joint + panelTone + 7 * runoff[i] + 4 * fineGrain[i] + 3 * grain;
+
+        // Broken rock beds interrupt the turf in patches. Fine aggregate adds
+        // texture up close, while the larger changes in cover survive minification.
+        const rock = Math.max(0, Math.min(1, .40 + .95 * broad[i] + .30 * patches[i]));
+        const bed = (2*x + 7*y) / size + .42 * patches[i] + .17 * broken[i];
+        const fracture = Math.max(0, 1 - 9 * Math.abs(bed - Math.round(bed)));
+        const hillside = 128 + 22 * broad[i] + 20 * patches[i] + 22 * broken[i]
+          + 20 * coarseGrain[i] + 16 * fineGrain[i] + 9 * grain + rock * (8 - 37 * fracture);
+
+        // Cast concrete: formwork lines, recessed ties, rain streaks and aggregate.
+        const formX = x % 128, formY = y % 128;
+        const seam = formX === 0 || formY === 0 ? -35 : formX === 1 || formY === 1 ? 13 : 0;
+        const tx = x % 64 - 32, ty = y % 64 - 32, tieDist = tx * tx + ty * ty;
+        const tie = tieDist < 3 ? -47 : tieDist < 7 && ty > 0 ? 13 : 0;
+        const stain = Math.max(0, 1 - Math.abs(tx) / 3) * Math.max(0, 1 + ty / 17);
+        const concrete = 129 + seam + tie - (ty < 0 ? 12 * stain : 0)
+          + 11 * broad[i] + 9 * broken[i] + 8 * runoff[i] + 10 * fineGrain[i] + 9 * grain;
+
+        // The Armco profile is already modelled. Only brushing, zinc grain and
+        // the narrow overlapping sheet edge belong in the material.
+        const lap = x === 0 ? -31 : x === 1 ? 17 : 0;
+        const galvanized = 128 + lap + 23 * brushed[i] + 8 * coarseGrain[i] + 11 * fineGrain[i] + 7 * grain;
+        const offset = i * 4;
+        pixels[offset] = byte(cladding); pixels[offset + 1] = byte(hillside);
+        pixels[offset + 2] = byte(concrete); pixels[offset + 3] = byte(galvanized);
+      }
+    }
+    return {size, pixels};
+  }
+
+  const api = {get() { return cached || (cached = makeTiles()); }};
+  root.SceneryTexture = api;
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+})(typeof window !== 'undefined' ? window : globalThis);

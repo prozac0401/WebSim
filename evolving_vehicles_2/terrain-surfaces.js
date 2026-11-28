@@ -19,17 +19,84 @@
     transparent.sort((a,b)=>b.depth-a.depth||a.priority-b.priority);
     return {opaque,transparent};
   }
+  const GAIN=.85, mipsByTile=new WeakMap();
+  function attachMapping(projected,world,mapping){
+    if(mapping){
+      projected.material=mapping.material;
+      for(let i=0;i<world.length;i++){
+        const p=world[i],out=projected.points[i];
+        out.u=p.x*mapping.ux+p.y*mapping.uy+p.z*mapping.uz;
+        out.v=p.x*mapping.vx+p.y*mapping.vy+p.z*mapping.vz;
+        if(mapping.hz)out.tileHeight=p.z*mapping.hz;
+      }
+    }
+    return projected;
+  }
+  function mipLevels(tile){
+    let levels=mipsByTile.get(tile);
+    if(levels)return levels;
+    levels=[tile];
+    for(let source=tile;source.size>1;){
+      const size=source.size>>1,pixels=new Uint8Array(size*size*4);
+      for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+        const input=(2*y*source.size+2*x)*4,below=input+source.size*4,output=(y*size+x)*4;
+        for(let c=0;c<4;c++)pixels[output+c]=(source.pixels[input+c]+source.pixels[input+4+c]+source.pixels[below+c]+source.pixels[below+4+c]+2)>>2;
+      }
+      source={size,pixels};levels.push(source);
+    }
+    mipsByTile.set(tile,levels);return levels;
+  }
+  function texel(mip,u,v,channel){
+    const {size,pixels}=mip,mask=size-1,tx=u*size-.5,ty=v*size-.5,ix=Math.floor(tx),iy=Math.floor(ty);
+    const a=(ix&mask)*4+channel,b=((ix+1)&mask)*4+channel,top=(iy&mask)*size*4,bottom=((iy+1)&mask)*size*4;
+    const fx=tx-ix,fy=ty-iy;
+    return (1-fy)*(pixels[top+a]+fx*(pixels[top+b]-pixels[top+a]))+fy*(pixels[bottom+a]+fx*(pixels[bottom+b]-pixels[bottom+a]));
+  }
+  function chooseMip(levels,footprint){
+    return levels[Math.min(levels.length-1,Math.round(Math.log2(Math.max(1,footprint))))];
+  }
   function rasterize(queue,width,height,scale=1){
     const w=Math.max(1,Math.round(width*scale)),h=Math.max(1,Math.round(height*scale));
-    const pixels=new Uint8ClampedArray(w*h*4),depths=new Float32Array(w*h),groups=ordered(queue);
+    const pixels=new Uint8ClampedArray(w*h*4),words=new Uint32Array(pixels.buffer),depths=new Float32Array(w*h),groups=ordered(queue);
+    const packedColor=new Uint8ClampedArray(4),packedWord=new Uint32Array(packedColor.buffer);
     const alphaSeen=groups.transparent.length?new Uint32Array(w*h):null;let faceId=0;
     for(const faces of [groups.opaque,groups.transparent])for(const face of faces){
-      const c=color(face.fill),alpha=c[3];faceId++;
+      const c=color(face.fill),alpha=c[3],tile=face.material&&root.SceneryTexture?.get(),levels=tile&&mipLevels(tile);faceId++;
+      if(!levels&&alpha>=.999){packedColor[0]=c[0]*255;packedColor[1]=c[1]*255;packedColor[2]=c[2]*255;packedColor[3]=255;}
       for(let t=1;t<face.points.length-1;t++){
-        const v=[face.points[0],face.points[t],face.points[t+1]].map(p=>({x:p.x*scale,y:p.y*scale,z:1/p.depth}));
+        const corners=[face.points[0],face.points[t],face.points[t+1]];
+        const v=corners.map(p=>({x:p.x*scale,y:p.y*scale,z:1/p.depth}));
         const [a,b,d]=v,area=(b.y-d.y)*(a.x-d.x)+(d.x-b.x)*(a.y-d.y);if(Math.abs(area)<1e-9)continue;
         const x0=Math.max(0,Math.floor(Math.min(a.x,b.x,d.x))),x1=Math.min(w-1,Math.ceil(Math.max(a.x,b.x,d.x)));
         const y0=Math.max(0,Math.floor(Math.min(a.y,b.y,d.y))),y1=Math.min(h-1,Math.ceil(Math.max(a.y,b.y,d.y)));
+        // Asphalt, kerbs and other opaque flat surfaces take the original
+        // depth-only loop, writing four constant channels in a single store.
+        if(!levels&&alpha>=.999){
+          const solid=packedWord[0];
+          for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
+            const u=((b.y-d.y)*(x+.5-d.x)+(d.x-b.x)*(y+.5-d.y))/area;
+            const v=((d.y-a.y)*(x+.5-d.x)+(a.x-d.x)*(y+.5-d.y))/area,w0=1-u-v;
+            if(u<0||v<0||w0<0)continue;
+            const reciprocal=u*a.z+v*b.z+w0*d.z,i=y*w+x;
+            if(reciprocal>=depths[i]-1e-8){depths[i]=reciprocal;words[i]=solid;}
+          }
+          continue;
+        }
+        // U/depth, V/depth and 1/depth vary linearly in screen space. Estimate
+        // their pixel footprint once per eight-pixel span to suppress distance shimmer.
+        const ground=face.material===2;
+        let uq,vq,sq,tq,dzx,dzy,dux,duy,dvx,dvy,dsx,dsy,dtx,dty,span=-1,mip,coarseMip;
+        if(levels){
+          uq=corners.map((p,i)=>(p.u+.64*(p.tileHeight||0))*v[i].z);vq=corners.map((p,i)=>(p.v+.40*(p.tileHeight||0))*v[i].z);
+          const dx=values=>((b.y-d.y)*(values[0]-values[2])+(d.y-a.y)*(values[1]-values[2]))/area;
+          const dy=values=>((d.x-b.x)*(values[0]-values[2])+(a.x-d.x)*(values[1]-values[2]))/area;
+          const q=[a.z,b.z,d.z];dzx=dx(q);dzy=dy(q);dux=dx(uq);duy=dy(uq);dvx=dx(vq);dvy=dy(vq);
+          if(ground){
+            sq=corners.map((p,i)=>(.52*p.u-.38*p.v-.54*(p.tileHeight||0))*v[i].z);
+            tq=corners.map((p,i)=>(.38*p.u+.52*p.v+.47*(p.tileHeight||0))*v[i].z);
+            dsx=dx(sq);dsy=dy(sq);dtx=dx(tq);dty=dy(tq);
+          }
+        }
         for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
           const u=((b.y-d.y)*(x+.5-d.x)+(d.x-b.x)*(y+.5-d.y))/area;
           const v=((d.y-a.y)*(x+.5-d.x)+(a.x-d.x)*(y+.5-d.y))/area,w0=1-u-v;
@@ -39,8 +106,23 @@
           // matching GPU edge ownership instead of drawing a dark alpha seam.
           if(alpha<.999){if(alphaSeen[i]===faceId)continue;alphaSeen[i]=faceId;}
           const k=i*4;
-          if(alpha>=.999){depths[i]=reciprocal;pixels[k]=c[0]*255;pixels[k+1]=c[1]*255;pixels[k+2]=c[2]*255;pixels[k+3]=255;}
-          else{const old=pixels[k+3]/255,out=alpha+old*(1-alpha);for(let j=0;j<3;j++)pixels[k+j]=(c[j]*255*alpha+pixels[k+j]*old*(1-alpha))/out;pixels[k+3]=out*255;}
+          let brightness=255;
+          if(levels){
+            const depth=1/reciprocal,tu=(u*uq[0]+v*uq[1]+w0*uq[2])*depth,tv=(u*vq[0]+v*vq[1]+w0*vq[2])*depth;
+            const ts=ground?(u*sq[0]+v*sq[1]+w0*sq[2])*depth:0,tt=ground?(u*tq[0]+v*tq[1]+w0*tq[2])*depth:0;
+            const block=y*w+(x>>3);
+            if(block!==span){
+              span=block;
+              const scale=tile.size*depth;
+              mip=chooseMip(levels,scale*Math.max(Math.abs(dux-tu*dzx),Math.abs(duy-tu*dzy),Math.abs(dvx-tv*dzx),Math.abs(dvy-tv*dzy)));
+              if(ground)coarseMip=chooseMip(levels,scale*Math.max(Math.abs(dsx-ts*dzx),Math.abs(dsy-ts*dzy),Math.abs(dtx-tt*dzx),Math.abs(dty-tt*dzy)));
+            }
+            let detail=texel(mip,tu,tv,face.material-1);
+            if(ground)detail=.57*detail+.43*texel(coarseMip,ts,tt,1);
+            brightness+=GAIN*(detail-127.5);
+          }
+          if(alpha>=.999){depths[i]=reciprocal;pixels[k]=c[0]*brightness;pixels[k+1]=c[1]*brightness;pixels[k+2]=c[2]*brightness;pixels[k+3]=255;}
+          else{const old=pixels[k+3]/255,out=alpha+old*(1-alpha);for(let j=0;j<3;j++)pixels[k+j]=(c[j]*brightness*alpha+pixels[k+j]*old*(1-alpha))/out;pixels[k+3]=out*255;}
         }
       }
     }
@@ -76,29 +158,34 @@
     if(clipped.length<3)return null;
     const points=clipped.map(p=>{const dx=p.x-c.target.x,dy=p.y-c.target.y,dz=p.z-c.target.z,depth=depthAt(p,c);return {x:c.cx+(dx*c.cosYaw+dy*c.sinYaw)*c.f/depth,y:c.cy+((-dx*c.sinYaw+dy*c.cosYaw)*c.sinPitch-dz*c.cosPitch)*c.f/depth,depth};});
     if(points.every(p=>p.x<-20)||points.every(p=>p.x>width+20)||points.every(p=>p.y<-20)||points.every(p=>p.y>height+20))return null;
-    return {points,depth:points.reduce((sum,p)=>sum+p.depth,0)/points.length,fill:face.fill,stroke:face.stroke,width:face.width||.5,priority:face.priority||0};
+    const projected={points,depth:points.reduce((sum,p)=>sum+p.depth,0)/points.length,fill:face.fill,stroke:face.stroke,width:face.width||.5,priority:face.priority||0};
+    return attachMapping(projected,clipped,root.SceneryMaterials?.mappingFor(face));
   }
-  function prepareScene(scene){
+  function prepareScene(scene,useMaterials=true){
     if(!Array.isArray(scene?.faces))throw new TypeError('A static world scene requires immutable faces.');
     const opaque=[],decals=[],transparent=[],bounds={minX:Infinity,minY:Infinity,minZ:Infinity,maxX:-Infinity,maxY:-Infinity,maxZ:-Infinity};
+    const mappings=new Map(),mappingFor=useMaterials&&root.SceneryMaterials?.mappingFor;
     let vertices=0;
     for(const face of scene.faces){
       if(!face.fill||!Array.isArray(face.vertices)||face.vertices.length<3)continue;
       if(face.vertices.some(p=>![p.x,p.y,p.z].every(Number.isFinite)))throw new TypeError('Static world vertices must be finite.');
       for(const p of face.vertices){bounds.minX=Math.min(bounds.minX,p.x);bounds.minY=Math.min(bounds.minY,p.y);bounds.minZ=Math.min(bounds.minZ,p.z);bounds.maxX=Math.max(bounds.maxX,p.x);bounds.maxY=Math.max(bounds.maxY,p.y);bounds.maxZ=Math.max(bounds.maxZ,p.z);}
       const c=color(face.fill),blackDecal=face.kind==='road-skidmark'&&face.road&&c[0]===0&&c[1]===0&&c[2]===0&&c[3]>0&&c[3]<1;
+      if(mappingFor){const mapping=mappingFor(face);if(mapping)mappings.set(face,mapping);}
       (c[3]>=.999?opaque:blackDecal?decals:transparent).push(face);vertices+=(face.vertices.length-2)*3;
     }
     const origin=vertices?{x:(bounds.minX+bounds.maxX)/2,y:(bounds.minY+bounds.maxY)/2,z:(bounds.minZ+bounds.maxZ)/2}:{x:0,y:0,z:0};
-    const data=new Float32Array(vertices*11),ranges=[];let cursor=0;
+    const stride=mappings.size?15:11,data=new Float32Array(vertices*stride),ranges=[];let cursor=0;
     for(const list of [opaque,decals,transparent])for(const face of list){
-      const start=cursor/11,c=color(face.fill),plane=facePlane(face,origin);
+      const start=cursor/stride,c=color(face.fill),plane=facePlane(face,origin),m=mappings.get(face);
       for(let i=1;i<face.vertices.length-1;i++)for(const p of [face.vertices[0],face.vertices[i],face.vertices[i+1]]){
-        data.set([p.x-origin.x,p.y-origin.y,p.z-origin.z,...c,...plane],cursor);cursor+=11;
+        data.set([p.x-origin.x,p.y-origin.y,p.z-origin.z,...c,...plane],cursor);
+        if(m){data[cursor+11]=p.x*m.ux+p.y*m.uy+p.z*m.uz;data[cursor+12]=p.x*m.vx+p.y*m.vy+p.z*m.vz;data[cursor+13]=m.material;data[cursor+14]=p.z*(m.hz||0);}
+        cursor+=stride;
       }
-      if(list===transparent)ranges.push({face,start,count:cursor/11-start});
+      if(list===transparent)ranges.push({face,start,count:cursor/stride-start});
     }
-    return {scene,data,origin,bounds:vertices?bounds:null,opaqueCount:opaque.reduce((n,f)=>n+(f.vertices.length-2)*3,0),decalCount:decals.reduce((n,f)=>n+(f.vertices.length-2)*3,0),decalFaces:decals.length,transparent:ranges,vertices};
+    return {scene,data,stride,origin,bounds:vertices?bounds:null,opaqueCount:opaque.reduce((n,f)=>n+(f.vertices.length-2)*3,0),decalCount:decals.reduce((n,f)=>n+(f.vertices.length-2)*3,0),decalFaces:decals.length,transparent:ranges,vertices};
   }
   function sceneRange(cache,c,queue){
     const near=Math.max(.3,c.distance*.018)+.001,D=[c.sinYaw*c.cosPitch,-c.cosYaw*c.cosPitch,-c.sinPitch],b=cache.bounds;
@@ -107,9 +194,47 @@
     for(const f of queue)for(const p of f.points)far=Math.max(far,p.depth+1);
     return {near,far};
   }
-  function worldProgram(gl){
-    const vertex='attribute vec3 aPoint;attribute vec4 aColor;attribute vec4 aPlane;uniform mat4 uMatrix;uniform vec4 uTarget;uniform vec4 uEye;varying vec4 vColor;void main(){gl_Position=uMatrix*vec4(aPoint-uTarget.xyz,1.0);if(dot(aPlane.xyz,uEye.xyz)-aPlane.w<=0.0)gl_Position=vec4(0.0,0.0,2.0,1.0);vColor=aColor;}';
-    const fragment='precision mediump float;varying vec4 vColor;void main(){gl_FragColor=vColor;}';
+  function materialShaders(declarations,projection,textured){
+    const detailVarying=textured?`#ifdef GL_FRAGMENT_PRECISION_HIGH
+      varying highp vec3 vDetail;
+      varying highp vec2 vGround;
+      #else
+      varying mediump vec3 vDetail;
+      varying mediump vec2 vGround;
+      #endif
+      `:'';
+    const varyings=detailVarying+'varying mediump vec4 vColor;';
+    // Both screen and world vertices provide clip W = camera depth, so the
+    // normal GPU varying interpolation stays perspective correct for both.
+    const vertex=`attribute vec3 aPoint; attribute vec4 aColor;
+      ${declarations}
+      ${textured?'attribute vec4 aDetail;':''}
+      ${varyings}
+      void main(){${projection} vColor=aColor;
+        ${textured?`vDetail=vec3(aDetail.xy+vec2(.64,.40)*aDetail.w,aDetail.z);
+          vGround=mat2(.52,.38,-.38,.52)*aDetail.xy+vec2(-.54,.47)*aDetail.w;`:''}
+      }
+    `;
+    if(!textured)return {vertex,fragment:'precision mediump float;'+varyings+'void main(){gl_FragColor=vColor;}'};
+    const precision='#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\n';
+    const fragment=precision+varyings+`uniform sampler2D uDetail;
+      void main(){
+        vec4 base=vColor;
+        if(vDetail.z>0.5){
+          vec4 tile=texture2D(uDetail,vDetail.xy);
+          float detail=tile.r;
+          if(vDetail.z>1.5 && vDetail.z<2.5){
+            detail=mix(tile.g,texture2D(uDetail,vGround).g,.43);
+          }else if(vDetail.z>2.5)detail=vDetail.z>3.5?tile.a:tile.b;
+          base.rgb*=1.0+${GAIN}*(detail-.5);
+        }
+        gl_FragColor=base;
+      }`;
+    return {vertex,fragment};
+  }
+  function worldProgram(gl,textured){
+    const {vertex,fragment}=materialShaders('attribute vec4 aPlane; uniform mat4 uMatrix; uniform vec4 uTarget; uniform vec4 uEye;',
+      'gl_Position=uMatrix*vec4(aPoint-uTarget.xyz,1.0); if(dot(aPlane.xyz,uEye.xyz)-aPlane.w<=0.0)gl_Position=vec4(0.0,0.0,2.0,1.0);',textured);
     const program=gl.createProgram(),shaders=[];
     try{
       if(!program)throw new Error('Static world program allocation failed.');
@@ -118,9 +243,20 @@
         gl.shaderSource(shader,source);gl.compileShader(shader);if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(shader));gl.attachShader(program,shader);
       }
       gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(program));
-      return {program,point:gl.getAttribLocation(program,'aPoint'),color:gl.getAttribLocation(program,'aColor'),plane:gl.getAttribLocation(program,'aPlane'),matrix:gl.getUniformLocation(program,'uMatrix'),target:gl.getUniformLocation(program,'uTarget'),eye:gl.getUniformLocation(program,'uEye')};
+      return {program,point:gl.getAttribLocation(program,'aPoint'),color:gl.getAttribLocation(program,'aColor'),plane:gl.getAttribLocation(program,'aPlane'),detail:textured?gl.getAttribLocation(program,'aDetail'):-1,matrix:gl.getUniformLocation(program,'uMatrix'),target:gl.getUniformLocation(program,'uTarget'),eye:gl.getUniformLocation(program,'uEye')};
     }catch(error){if(program)gl.deleteProgram(program);throw error;}
     finally{for(const shader of shaders)gl.deleteShader(shader);}
+  }
+  function uploadDetail(gl){
+    if(!root.SceneryTexture||!gl.createTexture)return null;
+    const tile=root.SceneryTexture.get(),texture=gl.createTexture();
+    if(!texture)return null;
+    gl.bindTexture(gl.TEXTURE_2D,texture);
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,tile.size,tile.size,0,gl.RGBA,gl.UNSIGNED_BYTE,tile.pixels);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.REPEAT);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.generateMipmap(gl.TEXTURE_2D);
+    return texture;
   }
   class TerrainSurfaces{
     constructor(){
@@ -128,10 +264,12 @@
       try{
         const gl=this.canvas.getContext('webgl',{alpha:true,antialias:true,premultipliedAlpha:true,preserveDrawingBuffer:true});if(!gl)throw new Error('WebGL unavailable');this.gl=gl;
         const shader=(kind,source)=>{const s=gl.createShader(kind);gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(s));return s;};
-        const vertex='attribute vec3 aPoint;attribute vec4 aColor;uniform vec4 uView;varying vec4 vColor;void main(){float d=aPoint.z;gl_Position=vec4((aPoint.x/uView.x*2.0-1.0)*d,(1.0-aPoint.y/uView.y*2.0)*d,((uView.w+uView.z)*d-2.0*uView.w*uView.z)/(uView.w-uView.z),d);vColor=aColor;}';
-        const fragment='precision mediump float;varying vec4 vColor;void main(){gl_FragColor=vColor;}';
+        this.detailTexture=uploadDetail(gl);
+        const {vertex,fragment}=materialShaders('uniform vec4 uView;',
+          'float d=aPoint.z; gl_Position=vec4((aPoint.x/uView.x*2.0-1.0)*d,(1.0-aPoint.y/uView.y*2.0)*d,((uView.w+uView.z)*d-2.0*uView.w*uView.z)/(uView.w-uView.z),d);',this.detailTexture);
         this.program=gl.createProgram();gl.attachShader(this.program,shader(gl.VERTEX_SHADER,vertex));gl.attachShader(this.program,shader(gl.FRAGMENT_SHADER,fragment));gl.linkProgram(this.program);if(!gl.getProgramParameter(this.program,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(this.program));
         this.buffer=gl.createBuffer();this.point=gl.getAttribLocation(this.program,'aPoint');this.color=gl.getAttribLocation(this.program,'aColor');this.view=gl.getUniformLocation(this.program,'uView');this.available=true;this.kind='webgl-depth';
+        this.detail=this.detailTexture?gl.getAttribLocation(this.program,'aDetail'):-1;
         this.canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();this.available=false;this.kind='software-depth';});
       }catch(_error){this.available=false;}
     }
@@ -151,17 +289,35 @@
       let near=Infinity,far=1;for(const f of queue)for(const p of f.points){near=Math.min(near,p.depth);far=Math.max(far,p.depth);}
       if(!Number.isFinite(near))return this.canvas;
       gl.uniform4f(this.view,width,height,Math.max(.01,near*.99),far+1);gl.bindBuffer(gl.ARRAY_BUFFER,this.buffer);
-      gl.enableVertexAttribArray(this.point);gl.vertexAttribPointer(this.point,3,gl.FLOAT,false,28,0);gl.enableVertexAttribArray(this.color);gl.vertexAttribPointer(this.color,4,gl.FLOAT,false,28,12);
       const groups=ordered(queue);
       for(const [faces,transparent]of [[groups.opaque,false],[groups.transparent,true]]){
-        const data=[];for(const f of faces){const c=color(f.fill);for(let i=1;i<f.points.length-1;i++)for(const p of [f.points[0],f.points[i],f.points[i+1]])data.push(p.x,p.y,p.depth,...c);}
-        if(!data.length)continue;
+        if(!faces.length)continue;
         gl.depthMask(!transparent);if(transparent){gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);}else gl.disable(gl.BLEND);
-        gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.DYNAMIC_DRAW);gl.drawArrays(gl.TRIANGLES,0,data.length/7);
+        this._drawScreen(faces);
       }
       gl.depthMask(true);gl.disable(gl.BLEND);return this.canvas;
     }
-    _releaseScene(){if(this._sceneCache?.buffer){if(this._worldProgram)for(const name of ['point','color','plane'])this.gl.disableVertexAttribArray(this._worldProgram[name]);this.gl.deleteBuffer(this._sceneCache.buffer);}this._sceneCache=null;}
+    _drawScreen(faces){
+      const gl=this.gl,textured=this.detail>=0&&faces.some(f=>f.material),stride=textured?11:7,data=[];
+      for(const f of faces){
+        const c=color(f.fill);
+        for(let i=1;i<f.points.length-1;i++)for(const p of [f.points[0],f.points[i],f.points[i+1]]){
+          data.push(p.x,p.y,p.depth,...c);
+          if(textured)data.push(p.u||0,p.v||0,f.material||0,p.tileHeight||0);
+        }
+      }
+      if(!data.length)return;
+      gl.enableVertexAttribArray(this.point);gl.vertexAttribPointer(this.point,3,gl.FLOAT,false,stride*4,0);
+      gl.enableVertexAttribArray(this.color);gl.vertexAttribPointer(this.color,4,gl.FLOAT,false,stride*4,12);
+      if(textured){gl.enableVertexAttribArray(this.detail);gl.vertexAttribPointer(this.detail,4,gl.FLOAT,false,stride*4,28);}
+      else if(this.detail>=0)gl.disableVertexAttribArray(this.detail);
+      gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.DYNAMIC_DRAW);gl.drawArrays(gl.TRIANGLES,0,data.length/stride);
+    }
+    _disableWorldAttributes(){
+      const p=this._worldProgram;
+      if(p)for(const a of [p.point,p.color,p.plane,p.detail])if(a>=0)this.gl.disableVertexAttribArray(a);
+    }
+    _releaseScene(){if(this._sceneCache?.buffer){this._disableWorldAttributes();this.gl.deleteBuffer(this._sceneCache.buffer);}this._sceneCache=null;}
     renderScene(scene,camera,dynamicQueue,width,height,dpr=1,{showShadows=true}={}){
       const fallback=()=>{
         const queue=[];for(const f of scene.faces){if(!showShadows&&f.kind==='tree-shadow')continue;const p=projectFace(f,camera,width,height);if(p)queue.push(p);}
@@ -172,9 +328,9 @@
       if(!this.available)return fallback();
       try{
         const gl=this.gl;
-        if(!this._worldProgram)this._worldProgram=worldProgram(gl);
+        if(!this._worldProgram)this._worldProgram=worldProgram(gl,this.detailTexture);
         if(this._sceneCache?.scene!==scene){
-          this._releaseScene();const cache=prepareScene(scene);this._sceneCache=cache;
+          this._releaseScene();const cache=prepareScene(scene,!!this.detailTexture);this._sceneCache=cache;
           cache.buffer=gl.createBuffer();if(!cache.buffer)throw new Error('Static world buffer allocation failed.');
           gl.bindBuffer(gl.ARRAY_BUFFER,cache.buffer);gl.bufferData(gl.ARRAY_BUFFER,cache.data,gl.STATIC_DRAW);
           if(gl.getError&&gl.getError()!==gl.NO_ERROR)throw new Error('Static world buffer upload failed.');
@@ -189,7 +345,10 @@
         const world=()=>{
           if(active==='world')return;active='world';gl.useProgram(program.program);gl.bindBuffer(gl.ARRAY_BUFFER,cache.buffer);
           gl.disableVertexAttribArray(this.point);gl.disableVertexAttribArray(this.color);
-          for(const [location,size,offset]of [[program.point,3,0],[program.color,4,12],[program.plane,4,28]]){gl.enableVertexAttribArray(location);gl.vertexAttribPointer(location,size,gl.FLOAT,false,44,offset);}
+          if(this.detail>=0)gl.disableVertexAttribArray(this.detail);
+          for(const [location,size,offset]of [[program.point,3,0],[program.color,4,12],[program.plane,4,28]]){gl.enableVertexAttribArray(location);gl.vertexAttribPointer(location,size,gl.FLOAT,false,cache.stride*4,offset);}
+          if(cache.stride>11){gl.enableVertexAttribArray(program.detail);gl.vertexAttribPointer(program.detail,4,gl.FLOAT,false,cache.stride*4,44);}
+          else if(program.detail>=0)gl.disableVertexAttribArray(program.detail);
           gl.uniformMatrix4fv(program.matrix,false,matrix);gl.uniform4f(program.target,camera.target.x-origin.x,camera.target.y-origin.y,camera.target.z-origin.z,0);gl.uniform4f(program.eye,eye.x-origin.x,eye.y-origin.y,eye.z-origin.z,0);
         };
         const screen=faces=>{
@@ -198,11 +357,9 @@
             active='screen';gl.useProgram(this.program);gl.bindBuffer(gl.ARRAY_BUFFER,this.buffer);gl.uniform4f(this.view,width,height,range.near,range.far);
             // Attributes from the world program can remain enabled at unrelated
             // locations; disable its plane before binding the small screen buffer.
-            for(const location of [program.point,program.color,program.plane])gl.disableVertexAttribArray(location);
-            gl.enableVertexAttribArray(this.point);gl.vertexAttribPointer(this.point,3,gl.FLOAT,false,28,0);gl.enableVertexAttribArray(this.color);gl.vertexAttribPointer(this.color,4,gl.FLOAT,false,28,12);
+            this._disableWorldAttributes();
           }
-          const data=[];for(const f of faces){const c=color(f.fill);for(let i=1;i<f.points.length-1;i++)for(const p of [f.points[0],f.points[i],f.points[i+1]])data.push(p.x,p.y,p.depth,...c);}
-          if(data.length){gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.DYNAMIC_DRAW);gl.drawArrays(gl.TRIANGLES,0,data.length/7);}
+          this._drawScreen(faces);
         };
         world();if(cache.opaqueCount)gl.drawArrays(gl.TRIANGLES,0,cache.opaqueCount);
         // Black tyre traces have commutative source-over blending, even where
@@ -222,12 +379,12 @@
         }
         if(pending.length)screen(pending);
         gl.depthMask(true);gl.disable(gl.BLEND);
-        this.sceneStats={faces:scene.faces.length,vertices:cache.vertices,staticBytes:cache.vertices*44,staticUploads:this._sceneUploads,groundDecalFaces:cache.decalFaces,groundDecalDraws:cache.decalCount?1:0,transparentFaces:alpha.length,cpuProjectedFaces,near:range.near,far:range.far};
+        this.sceneStats={faces:scene.faces.length,vertices:cache.vertices,staticBytes:cache.vertices*cache.stride*4,staticUploads:this._sceneUploads,groundDecalFaces:cache.decalFaces,groundDecalDraws:cache.decalCount?1:0,transparentFaces:alpha.length,cpuProjectedFaces,near:range.near,far:range.far};
         return this.canvas;
       }catch(error){this.failure=String(error.message||error);this.available=false;this.kind='software-depth';return fallback();}
     }
-    dispose(){this._releaseScene();if(this.gl){this.gl.deleteBuffer(this.buffer);this.gl.deleteProgram(this.program);if(this._worldProgram)this.gl.deleteProgram(this._worldProgram.program);}this._worldProgram=null;this.available=false;}
+    dispose(){this._releaseScene();if(this.gl){this.gl.deleteBuffer(this.buffer);this.gl.deleteProgram(this.program);if(this._worldProgram)this.gl.deleteProgram(this._worldProgram.program);if(this.detailTexture)this.gl.deleteTexture(this.detailTexture);}this._worldProgram=null;this.available=false;}
   }
-  TerrainSurfaces.rasterize=rasterize;TerrainSurfaces.cameraMatrix=cameraMatrix;TerrainSurfaces.projectFace=projectFace;TerrainSurfaces.prepareScene=prepareScene;TerrainSurfaces.sceneRange=sceneRange;root.TerrainSurfaces=TerrainSurfaces;
+  TerrainSurfaces.attachMapping=attachMapping;TerrainSurfaces.rasterize=rasterize;TerrainSurfaces.cameraMatrix=cameraMatrix;TerrainSurfaces.projectFace=projectFace;TerrainSurfaces.prepareScene=prepareScene;TerrainSurfaces.sceneRange=sceneRange;root.TerrainSurfaces=TerrainSurfaces;
   if(typeof module!=='undefined'&&module.exports)module.exports=TerrainSurfaces;
 })(typeof window!=='undefined'?window:globalThis);
