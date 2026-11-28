@@ -12,7 +12,7 @@ function fixture(circuit){
 }
 function shadows(r,p,mesh={length:4.265,width:1.775,height:1.31}){
   const faces=[],drawn=[];r._queue=face=>faces.push(face);r.surfaceRenderer={render(entries){drawn.push(...entries);return{};},dispose(){}};
-  r._drawVehicleBatch([{car:r.race?.cars[0]||{id:0,vehicleId:'gr86'},mesh,position:p,selected:true}],{});
+  r._drawVehicle({car:r.race?.cars[0]||{id:0,vehicleId:'gr86'},mesh,position:p},{});
   assert.equal(faces.length,2);assert.equal(drawn.length,1);assert.equal(drawn[0].position,p,'shadow sampling must not move the model');
   return faces;
 }

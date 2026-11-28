@@ -187,16 +187,16 @@ test('Supra rear-tyre gearing gives the expected eight-speed WOT display and cor
   assert.notEqual(car.spec.frontTireRadiusMm, car.spec.rearTireRadiusMm, 'staggered tyres expose an incorrect front-axle calculation');
   assert.equal(gearing.nominalRadiusM, .33755);
   assert.equal(gearing.effectiveRadiusM, .33755 * .985);
-  assert.equal(profile.shiftRPM, 6500, 'the schedule uses an estimated 6500 RPM shift point');
-  const expectedShiftKph = [49.20370724, 76.88079256, 118.93161281, 150.18573431, 196.29138527, 258.31946301, 314.25725428, 403.62416096];
+  assert.equal(profile.shiftRPM, 6500, 'default WOT shift RPM outside the sixth-to-seventh handover');
+  const expectedShiftKph = [49.20370724, 76.88079256, 118.93161281, 150.18573431, 196.29138527, 241.73634944, 314.25725428];
   const shiftKph = expectedShiftKph.map((expected, i) => {
-    const actual = Telemetry.gearSpeedAtRPM(car, i + 1, 6500) * 3.6;
+    const actual = Telemetry.gearSpeedAtRPM(car, i + 1, Dynamics.upshiftRPM(gearing, i + 1)) * 3.6;
     assert.ok(Math.abs(actual - expected) < 1e-7, 'gear ' + (i + 1) + ': rear tyre and total reduction determine speed');
     return actual;
   });
   // Synthetic telemetry input exercises all eight gears. These speeds are
   // mathematical gear limits, not claims that the race car reaches them.
-  const expectedAt = { 100: 3, 150: 4, 190: 5, 200: 6, 260: 7, 320: 8 }, at = {};
+  const expectedAt = { 100: 3, 150: 4, 190: 5, 200: 6, 241: 6, 242: 7, 250: 7, 260: 7, 320: 8 }, at = {};
   let lastShiftAt = -Infinity, shifts = 0;
   for (let i = 0; i <= 330 / dt; i++) {
     const kph = i * dt, previousGear = state.gear;
@@ -272,10 +272,11 @@ test('M2 7DCT and 6MT use distinct exact-market ratios with rear tyres and seque
 test('rolling telemetry starts in the speed-appropriate gear without replaying launch or battery work', () => {
   const stationary = carFor('supra', 'supra-3.0t-rz'), stoppedState = Telemetry.create(stationary);
   assert.equal(stoppedState.gear, 1); assert.equal(stoppedState.rpmNormalized, 0);
-  for (const [kph, expectedGear] of [[100, 3], [150, 4], [190, 5], [200, 6], [260, 7], [320, 8]]) {
+  for (const [kph, expectedGear] of [[100, 3], [150, 4], [190, 5], [200, 6], [240, 6], [245, 7], [260, 7], [320, 8]]) {
     const car = carFor('supra', 'supra-3.0t-rz'); car.speed = kph / 3.6;
     const before = JSON.stringify(car), state = Telemetry.create(car), initial = { ...state };
     assert.equal(state.gear, expectedGear, kph + ' km/h starts in a suitable gear');
+    if (kph === 240) assert.equal(state.shiftCue, true, 'the shift lights anticipate the sixth-gear shift point');
     assert.ok(state.rpmNormalized > .6 && state.rpmNormalized <= 1);
     assert.ok(state.shiftLights >= 5);
     tick(car, state, 1, { acceleration: 1 }, { drivePowerW: 200000 });

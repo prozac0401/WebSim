@@ -25,6 +25,17 @@ test('catalogue keeps real, immutable factory combinations for all eighteen bodi
   assert.equal(T.getVariant('musso_ev', 'musso-ev-fwd').spec.factoryDrive, 'fwd');
 });
 
+test('stock Musso EV entrants use the speed cap for their own drivetrain', () => {
+  const stock = T.createPopulation({vehicleId:'musso_ev', budget:0});
+  const awd = stock.find(car=>car.variantId==='musso-ev-awd').spec;
+  const fwd = stock.find(car=>car.variantId==='musso-ev-fwd').spec;
+  assert.equal(awd.topSpeedMps,177/3.6);
+  assert.ok(awd.verifiedFields.includes('topSpeedMps'));
+  assert.ok(!awd.modeledFields.includes('topSpeedMps'));
+  assert.equal(fwd.topSpeedMps,175/3.6);
+  assert.ok(fwd.modeledFields.includes('topSpeedMps'));
+});
+
 test('G80 2.5T receives acceleration and speed credits/headroom relative to 3.5T', () => {
   const low = T.getRules('g80', 'g80-2.5t-awd');
   const high = T.getRules('g80', 'g80-3.5t-awd');

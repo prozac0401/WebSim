@@ -253,8 +253,7 @@
         const wasPinch=this.pointers.size>1;this.pointers.delete(e.pointerId);
         if(this.drag&&!this.drag.moved&&!wasPinch&&this.drag.button===0&&e.type==='pointerup'){
           const rect=this.canvas.getBoundingClientRect(),x=e.clientX-rect.left,y=e.clientY-rect.top;
-          const distance=p=>Math.min(Math.hypot(p.x-x,p.y-y),Math.hypot(p.anchorX-x,p.anchorY-y));
-          const hit=this.markerPositions.filter(p=>!p.hidden&&(Math.hypot(p.x-x,p.y-y)<Math.max(16,p.radius||0)||Math.hypot(p.anchorX-x,p.anchorY-y)<Math.max(12,p.length*.42))).sort((a,b)=>distance(a)-distance(b))[0];
+          const hit=this.markerPositions.find(p=>p.id===this.watch&&(Math.hypot(p.x-x,p.y-y)<Math.max(16,p.radius||0)||Math.hypot(p.anchorX-x,p.anchorY-y)<Math.max(12,p.length*.42)));
           if(hit&&this.options.onSelect)this.options.onSelect(hit.id);
         }
         try{if(this.canvas.hasPointerCapture(e.pointerId))this.canvas.releasePointerCapture(e.pointerId);}catch(_e){}
@@ -883,47 +882,30 @@
       }
       return this.meshCache.get(key);
     }
-    getPatrolInfo(){return (this.race?.cars||[]).filter(c=>c.vehicleId==='g70').map(car=>{const mesh=this._mesh(car),state=car.id===this.watch?root.G70PatrolLights?.sample(this.race,car,mesh):null;return {id:car.id,paint:mesh.paint,active:!!state,red:!!state?.red,blue:!!state?.blue};});}
-    getBrakeInfo(){return (this.race?.cars||[]).map(car=>({id:car.id,vehicleId:car.vehicleId,active:!!car.brakeLightState?.on,intensity:car.brakeLightState?.intensity||0,brakeForceN:car.serviceBrakeForceN||0}));}
-    _drawVehicles(entries,camera){
-      // Coincident ghost runs share one body outline. Keep the watched entrant
-      // visible without drawing identical geometry eight times at the start.
-      const distinct=[];
-      for(const entry of [...entries].sort((a,b)=>Number(!!b.selected)-Number(!!a.selected))){
-        if(!distinct.some(other=>Math.hypot(other.position.x-entry.position.x,other.position.y-entry.position.y)<.06&&Math.abs((other.position.angle||0)-(entry.position.angle||0))<.01))distinct.push(entry);
-      }
-      const ghosts=distinct.filter(entry=>!entry.selected),watched=distinct.filter(entry=>entry.selected);
-      if(ghosts.length){
-        // Composite the whole depth-tested ghost layer once. Per-triangle alpha
-        // would make overlapping body panels nearly opaque and reveal interiors.
-        if(!this.ghostCanvas)this.ghostCanvas=(this.canvas.ownerDocument||root.document).createElement('canvas');
-        const layer=this.ghostCanvas,w=Math.round(this.width*this.dpr),h=Math.round(this.height*this.dpr);
-        if(layer.width!==w||layer.height!==h){layer.width=w;layer.height=h;}
-        const context=layer.getContext('2d'),main=this.ctx;
-        context.setTransform(1,0,0,1,0,0);context.clearRect(0,0,w,h);context.setTransform(this.dpr,0,0,this.dpr,0,0);
-        this.ctx=context;try{this._drawVehicleBatch(ghosts,camera);}finally{this.ctx=main;}
-        main.save();main.globalAlpha=.32;main.drawImage(layer,0,0,this.width,this.height);main.restore();
-      }
-      this._drawVehicleBatch(watched,camera);
+    getPatrolInfo(){
+      const car=this.race?.cars.find(c=>c.id===this.watch);
+      if(car?.vehicleId!=='g70')return [];
+      const mesh=this._mesh(car),state=root.G70PatrolLights?.sample(this.race,car,mesh);
+      return [{id:car.id,paint:mesh.paint,active:!!state,red:!!state?.red,blue:!!state?.blue}];
     }
-    _drawVehicleBatch(entries,camera){
-      const tiny=[],detailed=[];
-      for(const entry of entries){
-        const p=entry.position,projected=this._project(point(p.x,p.y,p.elevation||0),camera);
-        if(projected&&entry.mesh.length*projected.scale<9)this._carFaces(entry.car,p,camera,tiny,entry.selected);
-        else detailed.push(entry);
+    getBrakeInfo(){
+      const car=this.race?.cars.find(c=>c.id===this.watch);
+      return car?[{id:car.id,vehicleId:car.vehicleId,active:!!car.brakeLightState?.on,intensity:car.brakeLightState?.intensity||0,brakeForceN:car.serviceBrakeForceN||0}]:[];
+    }
+    _drawVehicle({car,mesh,position},camera){
+      if(car.id!==this.watch)return;
+      const projected=this._project(point(position.x,position.y,position.elevation||0),camera),queue=[];
+      if(!projected||mesh.length*projected.scale>=9){
+        if(!this.surfaceRenderer&&root.VehicleSurfaces)this.surfaceRenderer=new root.VehicleSurfaces(()=>this._changed(),lighting);
+        const effect=root.G70PatrolLights?.create(this.race,car,mesh);
+        const layer=this.surfaceRenderer?.render([{car,mesh,position,selected:true,effect}],camera,this.width,this.height,this.dpr);
+        if(layer){
+          this._queueVehicleShadow(mesh,position,camera,queue,false);
+          this._paint(queue);this.ctx.drawImage(layer,0,0,this.width,this.height);return;
+        }
       }
-      this._paint(tiny);entries=detailed.map(entry=>({...entry,effect:entry.selected&&entry.car.id===this.watch?root.G70PatrolLights?.create(this.race,entry.car,entry.mesh):null}));if(!entries.length)return;
-      if(!this.surfaceRenderer&&root.VehicleSurfaces)this.surfaceRenderer=new root.VehicleSurfaces(()=>this._changed(),lighting);
-      const layer=this.surfaceRenderer?.render(entries,camera,this.width,this.height,this.dpr);
-      if(layer){
-        const shadows=[];
-        for(const {mesh,position} of entries)this._queueVehicleShadow(mesh,position,camera,shadows,false);
-        this._paint(shadows);this.ctx.drawImage(layer,0,0,this.width,this.height);return;
-      }
-      const queue=[],watched=[];
-      for(const {car,position,selected}of entries)this._carFaces(car,position,camera,selected?watched:queue,selected);
-      this._paint(queue);this._paint(watched);
+      this._carFaces(car,position,camera,queue,true);
+      this._paint(queue);
     }
     _queueVehicleShadow(mesh,p,camera,queue,distant){
       const c=Math.cos(p.angle||0),s=Math.sin(p.angle||0);
@@ -1130,16 +1112,13 @@
         this._queue({vertices:this._racingGuidanceTriangle(car,distance),fill:guidance.fill,stroke:guidance.fill,width:.45,priority:2,topSurface:true},camera,queue);
       }
     }
-    _isAheadCar(candidate,selected){
-      const progress=car=>this.race.progressForCar?.(car)??car.distance/(car.trackLength||this.race.track.length);
-      return progress(candidate)>progress(selected)+1e-9||
-        candidate.finished&&(!selected.finished||candidate.finishTime<selected.finishTime);
-    }
     render({watch=this.watch,mode=this.mode,showLine=false}={}){
       this.guidanceArrows=[];
-      if(!this.race)return;
-      if(mode!==this.mode)this.setView(mode);this.watch=watch;
+      if(!this.race){this.markerPositions=[];return;}
+      if(mode!==this.mode)this.setView(mode);
+      this.markerPositions=[];
       const car=this.race.cars.find(c=>c.id===watch)||this.race.cars[0];if(!car)return;
+      this.watch=car.id;
       const ctx=this.ctx;ctx.setTransform(this.dpr,0,0,this.dpr,0,0);const camera=this._camera(car);this._lastCamera=camera;
       const sun=this._background(camera),queue=[];
       if(this._staticWorldScene&&!this.terrainRenderer&&root.TerrainSurfaces)this.terrainRenderer=new root.TerrainSurfaces();
@@ -1160,61 +1139,37 @@
       this._queueWorldFaces(this.tracksideBoards?.faces,camera,queue);
       }
       this._startLine(camera,queue);
-      this.markerPositions=[];
-      // Rear-follow views show only the watched run and competitors ahead in
-      // total lap progress. Share this list with bodies/shadows and hit labels,
-      // including equal start positions and cars with different path lengths.
-      const displayedCars=this._isFollowView()?this.race.cars.filter(c=>c.id===car.id||this._isAheadCar(c,car)):this.race.cars;
-      for(const c of displayedCars){
-        const p=this._displayPose(root.DrivingPose?.sampleCar?.(this.race,c)||root.DrivingPose?.sample(this.race,c.distance)||this.race.sampleForCar?.(c,c.distance)||this.race.sample(c.distance),c),projected=this._project(point(p.x,p.y,(p.elevation??p.z)+.7),camera);
-        if(!projected)continue;
-        const mesh=this._mesh(c);
-        if(projected.x>-60&&projected.x<this.width+60&&projected.y>-60&&projected.y<this.height+60)this.markerPositions.push({id:c.id,x:projected.x,y:projected.y,anchorX:projected.x,anchorY:projected.y,color:c.color,length:mesh.length*projected.scale,radius:Math.max(12,mesh.width*projected.scale*.6)});
-      }
       if(showLine&&this.mode!=='pits')this._queueRacingGuidance(car,camera,queue);
       const world=this._paintWorld(queue,camera,useStatic);
       if(sun)this._drawVisibleFlare(sun,world,queue);
-      // Cars are redrawn after the trajectory so the line never cuts across a roof.
-      const visibleCars=[];
-      for(const c of displayedCars){const p=this._displayPose(root.DrivingPose?.sampleCar?.(this.race,c)||root.DrivingPose?.sample(this.race,c.distance)||this.race.sampleForCar?.(c,c.distance)||this.race.sample(c.distance),c),v=this._project(point(p.x,p.y,(p.elevation??p.z)+.7),camera);if(v&&v.x>-120&&v.x<this.width+120&&v.y>-120&&v.y<this.height+120)visibleCars.push({car:c,mesh:this._mesh(c),position:p,selected:c.id===car.id});}
-      this._drawVehicles(visibleCars,camera);this._labels(car);
+      const sample=root.DrivingPose?.sampleCar?.(this.race,car)||root.DrivingPose?.sample(this.race,car.distance)||this.race.sampleForCar?.(car,car.distance)||this.race.sample(car.distance);
+      const position=this._displayPose(sample,car),view=this._project(point(position.x,position.y,(position.elevation??position.z)+.7),camera);
+      if(view&&view.x>-120&&view.x<this.width+120&&view.y>-120&&view.y<this.height+120){
+        const mesh=this._mesh(car);
+        this._drawVehicle({car,mesh,position},camera);
+        if(view.x>-60&&view.x<this.width+60&&view.y>-60&&view.y<this.height+60)this._label(car,view,mesh);
+      }
       if(!this._isFollowView()&&this.mode!=='eau-rouge'&&this.mode!=='pits')this._inset(car);
       this._compass(camera);this._caption();
     }
-    _labels(selected){
-      const ctx=this.ctx,placed=[];ctx.font='600 10px system-ui,sans-serif';
-      const standings=this.race.standings(),rank=standings.findIndex(c=>c.id===selected.id);
-      // Use race progress, including completed laps and individual path lengths.
-      // Equal launch positions are not an ahead car; an offscreen predecessor
-      // must not be replaced by a different, merely visible competitor.
-      const preceding=standings[rank-1];
-      const ahead=preceding&&this._isAheadCar(preceding,selected)?preceding:null;
-      for(const p of this.markerPositions)p.labelVisible=p.id===selected.id||p.id===ahead?.id;
-      const ordered=this.markerPositions.filter(p=>p.labelVisible).sort((a,b)=>(b.id===selected.id)-(a.id===selected.id));
-      for(const p of ordered){
-        const selectedCar=p.id===selected.id,car=this.race.cars.find(c=>c.id===p.id);
-        const label=(car.speed*3.6).toFixed(0)+' km/h',bw=Math.max(48,Math.ceil(ctx.measureText(label).width)+14),bh=20,margin=bw/2+4;
-        let x=p.anchorX,y=p.anchorY-Math.max(14,p.length*.55);
-        x=clamp(x,margin,this.width-margin);y=clamp(y,29,this.height-75);
-        for(let j=0;j<55&&placed.some(q=>Math.abs(q.x-x)<(bw+q.width)/2+5&&Math.abs(q.y-y)<24);j++){
-          const radius=24+Math.sqrt(j)*16;
-          x=clamp(p.anchorX+Math.cos(j*2.399)*radius,margin,this.width-margin);
-          y=clamp(p.anchorY-20+Math.sin(j*2.399)*radius,29,this.height-75);
-        }
-        placed.push({x,y,width:bw});
-        ctx.strokeStyle=selectedCar?'#355b45':'rgba(52,79,56,.45)';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(p.anchorX,p.anchorY);ctx.lineTo(x,y+7);ctx.stroke();
-        ctx.fillStyle=selectedCar?'#254d3d':'#f8fbf1';ctx.beginPath();ctx.roundRect(x-bw/2,y-bh/2,bw,bh,5);ctx.fill();
-        ctx.strokeStyle=p.color||'#81b57a';ctx.lineWidth=2;ctx.stroke();ctx.fillStyle=selectedCar?'#fff':'#294936';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(label,x,y+.5);
-        p.x=x;p.y=y;p.radius=Math.max(18,bw/2);
-      }
+    _label(car,view,mesh){
+      const ctx=this.ctx,length=mesh.length*view.scale,label=(car.speed*3.6).toFixed(0)+' km/h';
+      ctx.font='600 10px system-ui,sans-serif';
+      const width=Math.max(48,Math.ceil(ctx.measureText(label).width)+14),margin=width/2+4;
+      const x=clamp(view.x,margin,this.width-margin),y=clamp(view.y-Math.max(14,length*.55),29,this.height-75);
+      ctx.strokeStyle='#355b45';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(view.x,view.y);ctx.lineTo(x,y+7);ctx.stroke();
+      ctx.fillStyle='#254d3d';ctx.beginPath();ctx.roundRect(x-width/2,y-10,width,20,5);ctx.fill();
+      ctx.strokeStyle=car.color||'#81b57a';ctx.lineWidth=2;ctx.stroke();ctx.fillStyle='#fff';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(label,x,y+.5);
       ctx.textAlign='left';ctx.textBaseline='alphabetic';
+      this.markerPositions.push({id:car.id,x,y,anchorX:view.x,anchorY:view.y,color:car.color,length,radius:Math.max(18,width/2),labelVisible:true});
     }
     _inset(car){
+      if(car.id!==this.watch)return;
       const ctx=this.ctx,w=this.width<450?127:159,h=this.width<450?101:121,x=this.width-w-13,y=13;
       ctx.save();ctx.fillStyle='rgba(250,252,246,.93)';ctx.strokeStyle='rgba(112,138,99,.23)';ctx.lineWidth=1;ctx.beginPath();ctx.roundRect(x,y,w,h,10);ctx.fill();ctx.stroke();ctx.clip();
       ctx.fillStyle='#597052';ctx.font='600 9px system-ui,sans-serif';ctx.textAlign='left';ctx.fillText('관찰 차량 · 3D 외형',x+11,y+17);
       const mesh=this._mesh(car),camera=this._createCamera(point(0,0,mesh.height*.4),mesh.length*2.8,-.69,1.08,w*1.65,x+w*.50,y+h*.55),queue=[];
-      this._drawVehicles([{car,mesh,selected:true,position:{x:0,y:0,elevation:0,angle:0,grade:0}}],camera);
+      this._drawVehicle({car,mesh,position:{x:0,y:0,elevation:0,angle:0,grade:0}},camera);
       const exteriorKind=this.getModelInfo().kind;
       const exteriorLabel={'manufacturer-mesh':'제조사 3D 모델','dealer-mesh':'딜러 제공 3D 모델','community-mesh':'커뮤니티 3D 모델 · CC BY 4.0','photo-reconstruction':'공식 사진 기반 3D 재구성',loading:'3D 외형 불러오는 중…',unavailable:'3D 외형을 불러오지 못했습니다'}[exteriorKind]||'제조사 사진 · 제원 기반';
       ctx.fillStyle='#73806c';ctx.font='8px system-ui,sans-serif';ctx.fillText(exteriorLabel,x+11,y+h-9);ctx.restore();

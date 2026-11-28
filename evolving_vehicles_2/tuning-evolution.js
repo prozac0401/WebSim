@@ -179,7 +179,13 @@
     ],
     musso_ev: [
       preset('musso_ev', 'musso-ev-fwd', 'EV FWD · 80.6 kWh · 17인치', null, '전륜 단일 전기모터', 'fwd', 207, nm(34.7), 2155, { batteryKwh: 80.6 }),
-      preset('musso_ev', 'musso-ev-awd', 'EV AWD · 80.6 kWh · 17인치', null, '전후륜 듀얼 전기모터', 'awd', 414, nm(69.2), 2275, { batteryKwh: 80.6, frontWeightFraction: .51 })
+      preset('musso_ev', 'musso-ev-awd', 'EV AWD · 80.6 kWh · 17인치', null, '전후륜 듀얼 전기모터', 'awd', 414, nm(69.2), 2275, {
+        batteryKwh: 80.6, frontWeightFraction: .51, topSpeedMps: 177 / 3.6,
+        topSpeedSourceUrl: 'https://ev.or.kr/nportal/buySupprt/selectTargetVehicle.ajax?carType=2T&schCompany=ALL&schModel=ALL&spageId=subsidyTargetVehicle&spageNo=1&spageSize=10&srecordCountPerPage=500',
+        sourceNote: '한국환경공단 무공해차 통합누리집 MUSSO EV AWD 17인치(SEQ 738, 2025-04-17) 최고속도 177 km/h. 질량배분·접지·공력은 모형 추정값.',
+        verifiedFields: ['topSpeedMps'],
+        modeledFields: ['frontWeightFraction', 'weightFront', 'cgHeightM', 'trackWidthM', 'gripG', 'brakeG', 'dragArea', 'downforceArea', 'reduction']
+      })
     ],
     torres: [
       preset('torres', 'torres-1.5t-fwd', '1.5 터보 FWD · 8AT', 1497, '직렬 4기통 가솔린 터보', 'fwd', 170, nm(30.6), 1520),

@@ -19,9 +19,9 @@
     rpmScale: 'idleRPM = 0, estimated shiftRPM = 1; the HUD separately displays approximate physical RPM',
     minimumShiftIntervalSeconds: .65,
     shiftLampBlankSeconds: .12,
-    downshiftFraction: .53,
-    loadedDownshiftFraction: .82,
-    loadedPreviousGearCeilingFraction: .90,
+    downshiftFraction: DYNAMICS.MODEL.downshiftFraction,
+    loadedDownshiftFraction: DYNAMICS.MODEL.loadedDownshiftFraction,
+    loadedPreviousGearCeilingFraction: DYNAMICS.MODEL.loadedPreviousGearCeilingFraction,
     loadedDownshiftPowerFraction: .35,
     cornerFilterSeconds: .16,
     cornerEnterCurvature: .0028,
@@ -76,6 +76,14 @@
       state.gear <= data.gearCount && Number.isFinite(state.rpm) ? state : null;
   }
 
+  function updateShiftLights(state, data, blank) {
+    state.rpmNormalized = clamp((data.rpm - data.idle) / (data.shift - data.idle), 0, 1);
+    const threshold = DYNAMICS.upshiftRPM(data.gearing, state.gear);
+    const progress = clamp((data.rpm - data.idle) / (threshold - data.idle), 0, 1);
+    state.shiftLights = blank ? 0 : Math.min(8, Math.ceil(progress * 8));
+    state.shiftCue = !blank && !state.shifting && !!data.gearCount && state.gear < data.gearCount && progress >= .94;
+  }
+
   function readTransmission(state, data, transmission) {
     // Never run another gear scheduler or RPM filter after the physical tick.
     // The committed gear stays numeric during a shift; only an MT's actual
@@ -86,9 +94,7 @@
       transmission.neutral === true && transmission.torqueFactor === 0;
     state.gearLabel = state.neutral ? 'N' : String(state.gear);
     data.rpm = clamp(transmission.rpm, data.idle, data.max);
-    state.rpmNormalized = clamp((data.rpm - data.idle) / (data.shift - data.idle), 0, 1);
-    state.shiftLights = state.neutral ? 0 : Math.min(8, Math.ceil(state.rpmNormalized * 8));
-    state.shiftCue = !state.shifting && state.gear < data.gearCount && state.rpmNormalized >= .94;
+    updateShiftLights(state, data, state.neutral);
   }
 
   function create(car) {
@@ -116,22 +122,20 @@
       assistDemandTime: 0, assistActive: false, reserve: MODEL.reserveInitial, reserveLimited: false };
     internal.set(state, data);
     const speed = Math.max(0, finite(car.speed));
-    if (kind !== 'electric' && speed >= .1) {
+    const transmission = physicalTransmission(car, data);
+    if (kind !== 'electric' && transmission) readTransmission(state, data, transmission);
+    else if (kind !== 'electric' && speed >= .1) {
       // A rolling generation starts at its carried road speed. Initialize its
       // own gearbox directly instead of replaying stationary launch shifts.
       // This establishes no wheel work, battery flow or simulated elapsed time.
       if (gearCount) {
-        const wheelRPM = speed / (2 * Math.PI * data.gearing.effectiveRadiusM) * 60;
-        while (state.gear < gearCount && wheelRPM * data.gearing.totalRatios[state.gear - 1] >= shift) state.gear++;
+        const predicted = DYNAMICS.preview(car, speed);
+        state.gear = predicted.gear;
         state.gearLabel = String(state.gear);
-        data.rpm = clamp(wheelRPM * data.gearing.totalRatios[state.gear - 1], idle, data.max);
+        data.rpm = clamp(predicted.rpm, idle, data.max);
       } else data.rpm = idle + (shift - idle) * clamp(.08 + speed / 160, .08, 1);
-      state.rpmNormalized = clamp((data.rpm - idle) / (shift - idle), 0, 1);
-      state.shiftLights = Math.min(8, Math.ceil(state.rpmNormalized * 8));
-      state.shiftCue = !!gearCount && state.gear < gearCount && state.rpmNormalized >= .94;
+      updateShiftLights(state, data, false);
     }
-    const transmission = physicalTransmission(car, data);
-    if (kind !== 'electric' && transmission) readTransmission(state, data, transmission);
     if (car.finished || car.dnf) stop(state);
     return state;
   }
@@ -277,10 +281,8 @@
       const ratedPower = Math.max(10000, finite(car.powerPs, spec.powerPs || 100) * 735.49875);
       const loadedAcceleration = car.acceleration > .18 && brakePower <= 100 && drivePower > ratedPower * MODEL.loadedDownshiftPowerFraction;
       if (data.sinceShift >= MODEL.minimumShiftIntervalSeconds) {
-        if (rpm >= data.shift && state.gear < data.gearCount && brakePower <= 100) state.gear++;
-        else if (state.gear > 1 && (loadedAcceleration
-          ? rpm < data.shift * MODEL.loadedDownshiftFraction && rpmFor(state.gear - 1) < data.shift * MODEL.loadedPreviousGearCeilingFraction
-          : rpm < data.shift * MODEL.downshiftFraction && rpmFor(state.gear - 1) < data.shift * .86)) state.gear--;
+        if (state.gear < data.gearCount && rpm >= DYNAMICS.upshiftRPM(data.gearing, state.gear) && brakePower <= 100) state.gear++;
+        else if (state.gear > 1 && DYNAMICS.shouldDownshift(data.gearing, state.gear, rpm, rpmFor(state.gear - 1), loadedAcceleration)) state.gear--;
       }
       targetRPM = rpmFor(state.gear);
       if (oldGear !== state.gear) {
@@ -295,9 +297,7 @@
       targetRPM = speed < .1 ? data.idle : data.idle + (data.shift - data.idle) * clamp(.08 + speed / 160 + load * .84, .08, 1);
     }
     data.rpm += (clamp(targetRPM, data.idle, data.max) - data.rpm) * (1 - Math.exp(-dt / .055));
-    state.rpmNormalized = clamp((data.rpm - data.idle) / (data.shift - data.idle), 0, 1);
-    state.shiftLights = data.lampBlank > 0 ? 0 : Math.min(8, Math.ceil(state.rpmNormalized * 8));
-    state.shiftCue = !!data.gearCount && state.gear < data.gearCount && data.lampBlank <= 0 && state.rpmNormalized >= .94;
+    updateShiftLights(state, data, data.lampBlank > 0);
     }
     if (state.battery) {
       // Race physics already uses 120 Hz. Apply the same bound to standalone

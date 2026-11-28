@@ -572,7 +572,10 @@
         if(k<1e-7)return v;
         // Reserve capacity on the axle unloaded by expected corner braking or
         // acceleration, rather than only applying one whole-car grip scalar.
-        let candidate=v*Math.sqrt(.90*grip);
+        // Only lateral grip needs this reserve. The healthy target may instead
+        // be the power or speed limiter, even on a very gently curved straight.
+        const lateralBudget=.90*grip*this._lateralCapacity(car,v,p.grade,true);
+        let candidate=Math.min(v,Math.sqrt(lateralBudget/k));
         for(let solve=0;solve<3;solve++){
           const normal=1/Math.hypot(1,p.grade), sine=p.grade*normal;
           const powerAcceleration=car.powerPs*PS_WATTS*car.efficiency/Math.max(4,candidate)/car.massKg;

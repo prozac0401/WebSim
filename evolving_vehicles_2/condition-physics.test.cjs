@@ -55,6 +55,27 @@ test('an initially hot tyre state does not permanently lower the recovered healt
  for(let i=0;i<warm.cars[0].speedProfile.length;i++)assert(Math.abs(warm.cars[0].speedProfile[i]-hot.cars[0].speedProfile[i])<1e-9,'recovered profile must not retain its initial tyre temperature');
 });
 
+test('stock Supra keeps accelerating through seventh on Döttinger Höhe and brakes for Tiergarten',()=>{
+ const circuit=circuits.find(c=>c.id==='de-20832');
+ const entrants=Tune.createPopulation({vehicleId:'supra',budget:0,seed:31415});
+ const race=new Race({circuit,entrants,laps:1,surface:'dry'}), car=race.cars[0];
+ let sixth=false, seventhAt=0, peak=0, braked=false;
+ while(!race.finished && race.time<700){
+  race.step(.25);
+  const s=race.sampleForCar(car,car.distance).centerS, speed=car.speed*3.6;
+  if(s>=18000 && s<19750){
+   if(car.transmission.gear===6)sixth=true;
+   if(!seventhAt && sixth && car.transmission.gear===7)seventhAt=speed;
+   peak=Math.max(peak,speed);
+  }
+  if(s>=19700 && s<20300 && car.serviceBrakeForceN>1000 && speed<200)braked=true;
+ }
+ assert.ok(race.finished && !car.dnf);
+ assert.ok(seventhAt>238 && seventhAt<246, 'a physical 6→7 shift takes place on the straight');
+ assert.ok(peak>249 && peak<=car.topSpeedMps*3.6+.01, 'acceleration continues up to the stock speed cap');
+ assert.ok(braked, 'the upcoming corner still requires braking');
+});
+
 test('grade holding uses actual wheel work: climbing produces no brake heat; descending splits regen and friction',()=>{
  function held(grade,initialSoc=.8){
   const r=make({vehicleId:'ioniq5',initialSpeed:20,conditionOptions:{initialSoc}}),c=r.cars[0];

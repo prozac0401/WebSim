@@ -10,6 +10,7 @@
   const finite = (n, fallback = 0) => Number.isFinite(n) ? n : fallback;
   const MODEL = Object.freeze({ minimumDownshiftIntervalSeconds: .65, downshiftFraction: .53,
     loadedDownshiftFraction: .82, loadedPreviousGearCeilingFraction: .90,
+    powerMatchedKickdownFraction: .99,
     downshift: 'instantaneous rev-matched estimate; no full torque interruption' });
 
   function describeGearing(car) {
@@ -28,9 +29,39 @@
     const totalRatios = Array.from({ length: gearCount }, (_, i) => sourced
       ? profile.gearRatios[i] * finalDrives[i] * tunedFinalDriveScale
       : Math.max(1, finite(profile.total1stReduction, 13.5)) * Math.pow(clamp(finite(profile.ratioStep, .75), .5, .92), i) * tunedFinalDriveScale);
+    const shiftRPM = finite(profile.shiftRPM, 6000);
+    let upshiftRPMByGear = profile.upshiftRPMByGear, finalGearKickdownRPM = null;
+    if (profile.matchPowerOnFinalUpshift && gearCount >= 2) {
+      const powerPs = finite(car.powerPs, spec.powerPs), torqueNm = finite(car.torqueNm, spec.torqueNm);
+      if (powerPs > 0 && torqueNm > 0) {
+        // The race bounds wheel force by both torque and power. At P = Tω the
+        // next gear can deliver full power; never hold the lower gear beyond its limiter.
+        const nextGearPowerRPM = powerPs * 735.49875 / torqueNm * 60 / (2 * Math.PI);
+        const lowerGearRPM = nextGearPowerRPM * totalRatios[gearCount - 2] / totalRatios[gearCount - 1];
+        const threshold = clamp(lowerGearRPM, shiftRPM, profile.maxRPM);
+        if (threshold > shiftRPM) {
+          upshiftRPMByGear = { ...upshiftRPMByGear, [gearCount - 1]: threshold };
+          finalGearKickdownRPM = threshold * MODEL.powerMatchedKickdownFraction;
+        }
+      }
+    }
     return { totalRatios, nominalRadiusM, rollingRadiusScale, effectiveRadiusM: nominalRadiusM * rollingRadiusScale,
       tunedFinalDriveScale, ratioStatus: profile.ratioStatus || 'estimated', sourceId: profile.ratioSourceId || null,
-      shiftRPM: finite(profile.shiftRPM, 6000), schedule: 'estimated-wide-open-throttle' };
+      shiftRPM, upshiftRPMByGear, finalGearKickdownRPM,
+      schedule: 'estimated-wide-open-throttle' };
+  }
+
+  function upshiftRPM(gearing, gear) {
+    return gearing.upshiftRPMByGear?.[gear] ?? gearing.shiftRPM;
+  }
+
+  function shouldDownshift(gearing, gear, rpm, previousRPM, loaded) {
+    if (loaded && gear === gearing.totalRatios.length && gearing.finalGearKickdownRPM !== null) {
+      return previousRPM < gearing.finalGearKickdownRPM;
+    }
+    return loaded
+      ? rpm < gearing.shiftRPM * MODEL.loadedDownshiftFraction && previousRPM < gearing.shiftRPM * MODEL.loadedPreviousGearCeilingFraction
+      : rpm < gearing.shiftRPM * MODEL.downshiftFraction && previousRPM < gearing.shiftRPM * .86;
   }
 
   function gearSpeedAtRPM(car, gear, rpm) {
@@ -57,7 +88,7 @@
     if (!data.stepped) return null;
     const rpm = wheelRPM(data, speed), ratios = data.gearing.totalRatios;
     let gear = 1;
-    while (gear < ratios.length && rpm * ratios[gear - 1] >= data.shiftRPM) gear++;
+    while (gear < ratios.length && rpm * ratios[gear - 1] >= upshiftRPM(data.gearing, gear)) gear++;
     return gear;
   }
 
@@ -94,7 +125,7 @@
     state.totalRatio = state.shifting ? ratios[state.fromGear - 1] + (ratios[state.toGear - 1] - ratios[state.fromGear - 1]) * progress : ratios[state.gear - 1];
     state.rpm = Math.max(data.idle, wheelRPM(data, car.speed) * state.totalRatio);
     state.neutral = state.shifting && data.profile.transmissionType === 'MT' && data.retention === 0;
-    state.torqueFactor = state.shifting ? data.retention : state.rpm >= data.maxRPM ? 0 : 1;
+    state.torqueFactor = state.rpm >= data.maxRPM ? 0 : state.shifting ? data.retention : 1;
     return state;
   }
 
@@ -107,15 +138,14 @@
     if (!data.stepped || dt === 0) return { forceRatio: state.totalRatio * state.torqueFactor, torqueFactor: state.torqueFactor, effectiveRadiusM: state.effectiveRadiusM };
     const rpm = wheelRPM(data, car.speed), rpmFor = gear => Math.max(data.idle, rpm * ratios[gear - 1]);
     if (!state.shifting) {
-      if (!input.braking && rpmFor(state.gear) >= data.shiftRPM && state.gear < ratios.length) {
+      if (!input.braking && state.gear < ratios.length && rpmFor(state.gear) >= upshiftRPM(data.gearing, state.gear)) {
         state.fromGear = state.gear; state.toGear = state.gear + 1;
         state.remainingSeconds = state.durationSeconds = data.duration;
         state.shifting = data.duration > 0;
         state.shiftCount++; state.upshiftCount++; data.sinceShift = 0;
         if (!state.shifting) state.gear = state.toGear;
-      } else if (state.gear > 1 && data.sinceShift + 1e-12 >= MODEL.minimumDownshiftIntervalSeconds && (input.accelerating
-        ? rpmFor(state.gear) < data.shiftRPM * MODEL.loadedDownshiftFraction && rpmFor(state.gear - 1) < data.shiftRPM * MODEL.loadedPreviousGearCeilingFraction
-        : rpmFor(state.gear) < data.shiftRPM * MODEL.downshiftFraction && rpmFor(state.gear - 1) < data.shiftRPM * .86)) {
+      } else if (state.gear > 1 && data.sinceShift + 1e-12 >= MODEL.minimumDownshiftIntervalSeconds
+        && shouldDownshift(data.gearing, state.gear, rpmFor(state.gear), rpmFor(state.gear - 1), input.accelerating)) {
         // Rev matching is idealised. Braking downshifts do not replay the
         // acceleration upshift's full-cut penalty.
         state.fromGear = state.gear; state.toGear = --state.gear;
@@ -129,16 +159,25 @@
       const from = ratios[state.fromGear - 1], to = ratios[state.toGear - 1];
       // Integrate the linear clutch handover and any normal-drive remainder
       // exactly in time, including durations that do not divide the fixed tick.
-      const meanRatio = from + (to - from) * (elapsed + during * .5) / state.durationSeconds;
-      forceRatio = (meanRatio * data.retention * during + to * after) / dt;
-      torqueFactor = (data.retention * during + after) / dt;
-      // A tick crossing the end has two independently traction-limited parts.
-      // Applying traction to an averaged engine force could otherwise restore
-      // a whole tick of drive after only a fraction of the clutch has engaged.
-      if (after > 1e-12) phases = [
-        { fraction: during / dt, forceRatio: meanRatio * data.retention, torqueFactor: data.retention },
-        { fraction: after / dt, forceRatio: to, torqueFactor: 1 }
-      ];
+      // An overrev can persist into an upshift, particularly after a descent.
+      // Integrate only the part of the handover below the existing rev limiter.
+      let cut = 0;
+      if (state.rpm >= data.maxRPM && from > to) {
+        const secondsToLimiter = state.durationSeconds * (from - data.maxRPM / rpm) / (from - to);
+        cut = clamp(secondsToLimiter - elapsed, 0, during);
+      } else if (state.rpm >= data.maxRPM) cut = during;
+      const powered = during - cut;
+      const meanRatio = from + (to - from) * (elapsed + cut + powered * .5) / state.durationSeconds;
+      const afterFactor = rpm * to >= data.maxRPM ? 0 : 1;
+      forceRatio = (meanRatio * data.retention * powered + to * afterFactor * after) / dt;
+      torqueFactor = (data.retention * powered + afterFactor * after) / dt;
+      // Apply the tyre limit separately to the cut, clutch handover and fully
+      // engaged phases; averaging them first could restore lost wheel work.
+      if (after > 1e-12 || cut > 0) {
+        phases = [{ fraction: powered / dt, forceRatio: meanRatio * data.retention, torqueFactor: data.retention }];
+        if (cut > 0) phases.unshift({ fraction: cut / dt, forceRatio: 0, torqueFactor: 0 });
+        if (after > 0) phases.push({ fraction: after / dt, forceRatio: to * afterFactor, torqueFactor: afterFactor });
+      }
       state.remainingSeconds = Math.max(0, state.remainingSeconds - dt);
       if (state.remainingSeconds < 1e-12) {
         state.remainingSeconds = 0; state.shifting = false; state.gear = state.toGear;
@@ -150,7 +189,7 @@
     return { forceRatio, torqueFactor, effectiveRadiusM: state.effectiveRadiusM, phases };
   }
 
-  const api = Object.freeze({ create, advance, updateRPM, preview, describeGearing, gearSpeedAtRPM, MODEL });
+  const api = Object.freeze({ create, advance, updateRPM, preview, describeGearing, gearSpeedAtRPM, upshiftRPM, shouldDownshift, MODEL });
   root.PowertrainDynamics = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

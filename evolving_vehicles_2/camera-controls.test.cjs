@@ -26,6 +26,17 @@ function fixture() {
 }
 function near(actual, expected, epsilon = 1e-8) { assert.ok(Math.abs(actual - expected) < epsilon, `${actual} != ${expected}`); }
 
+test('a marker from the previous selection cannot select its car after a watch change', () => {
+  const {renderer, event, selections} = fixture();
+  renderer.markerPositions = [{id: 0, x: 300, y: 220, anchorX: 300, anchorY: 240, radius: 20, length: 30}];
+  for (const watch of [1, 0]) {
+    renderer.watch = watch;
+    event('pointerdown', 1, 300, 220);
+    event('pointerup', 1, 300, 220);
+    assert.equal(selections(), watch === 0 ? 1 : 0);
+  }
+});
+
 test('screen-ground intersection inverts projection through rotated and top cameras', () => {
   const { renderer: r } = fixture();
   for (const pitch of [.18, .7, 1.1, Math.PI / 2 - .008]) for (const yaw of [-2, 0, 1.2]) {
@@ -220,7 +231,7 @@ test('classic watched vehicle and race changes reset state while a flying lap ke
 
 test('both rear presets use close scenery and pit queries, keep tree shadows and omit the overview inset', () => {
   const {renderer:r}=fixture();let inset=0;const queries=[],queued=[];
-  r.ctx={setTransform(){}};r._background=r._paintWorld=r._startLine=r._drawVehicles=r._labels=r._compass=r._caption=r._queueWorldFaces=()=>{};
+  r.ctx={setTransform(){}};r._background=r._paintWorld=r._startLine=r._drawVehicle=r._label=r._compass=r._caption=r._queueWorldFaces=()=>{};
   r._inset=()=>{inset++;};r._queue=f=>queued.push(f);r._mesh=()=>({length:4.4,width:1.9});
   r.environment={query(_x,_y,radius){queries.push(radius);return[{faces:[{kind:'tree-shadow'}]}];}};
   r.pits={query(_x,_y,radius){queries.push(radius);return[];}};
