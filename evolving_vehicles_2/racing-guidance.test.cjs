@@ -347,9 +347,11 @@ test('every view keeps fifteen road-fixed arrows ahead of the watched car across
   car.distance=70;renderer.mode='follow';const before=[];renderer._queueRacingGuidance(car,{},before);
   car.distance+=step;const after=[];renderer._queueRacingGuidance(car,{},after);
   for(let i=0;i<14;i++){
-    close(before[i+1].vertices[0].x,after[i].vertices[0].x);
-    close(before[i+1].vertices[0].y,after[i].vertices[0].y);
+    assert.equal(before[i+1].vertices,after[i].vertices,'overlapping world-space triangles are reused');
   }
+  car.standingStartDistance=car.standingStartDistance===null?0:null;
+  const changedPath=[];renderer._queueRacingGuidance(car,{},changedPath);
+  assert.notEqual(changedPath[0].vertices,after[0].vertices,'a different launch path invalidates the road anchors');
 });
 
 test('near-plane clipping keeps a partially visible guidance arrow and finite projected points', () => {

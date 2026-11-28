@@ -312,7 +312,13 @@
     return state;
   }
 
-  const api = Object.freeze({ create, update, stop, describeGearing, gearSpeedAtRPM, MODEL });
+  function fork(state) {
+    const copy = { ...state, battery: state.battery && { ...state.battery } };
+    internal.set(copy, { ...internal.get(state) });
+    return copy;
+  }
+
+  const api = Object.freeze({ create, fork, update, stop, describeGearing, gearSpeedAtRPM, MODEL });
   root.PowertrainTelemetry = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

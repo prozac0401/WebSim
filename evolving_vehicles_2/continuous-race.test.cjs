@@ -38,6 +38,52 @@ function snapshot(controller) {
     cars: controller.race.cars.map(c => ({ distance: c.distance, speed: c.speed, lap: c.lap, finished: c.finished, telemetry: c.telemetry })) };
 }
 
+test('normal playback advances only the displayed field before a finish forecast is needed', () => {
+  const controller = make();
+  controller.step(1, { watchId: 0, auto: true });
+  assert.equal(controller._forecast, null);
+  assert.equal(controller.evaluationComplete, false);
+  assert.equal(controller.race._ticks, 120);
+  controller.step(120, { watchId: 0, auto: false });
+  assert.equal(controller._forecast, null, 'manual completion does not run a second simulation');
+  assert.equal(controller.evaluationComplete, true);
+  assert.deepEqual(resultSnapshot(controller.completeEvaluation()), resultSnapshot(controller.race.standings()));
+});
+
+test('a forecast fork retains clutch timers, hybrid battery flow and condition history independently', () => {
+  const entrant = Evolution.createEntrant({vehicleId: 'k5', variantId: 'k5-2.0hev', budget: 0});
+  const original = new TrackRace({circuit: circle, entrants: [entrant], laps: 2});
+  while (!original.cars[0].transmission.shifting && original.time < 10) original.step(DT);
+  assert.ok(original.cars[0].transmission.shifting);
+  const fork = original.fork(), previous = original.cars[0], future = fork.cars[0];
+  const initial = structuredClone([previous.condition, previous.transmission, previous.telemetry]);
+  fork.step(2);
+  assert.deepEqual([previous.condition, previous.transmission, previous.telemetry], initial);
+  original.step(2);
+  for (const key of ['speed','distance','condition','transmission','telemetry','brakeLightState','ngs','lapTimes','lapConditions'])
+    assert.deepEqual(future[key], previous[key], key);
+  assert.deepEqual(resultSnapshot(finish(fork)), resultSnapshot(finish(original)));
+});
+
+test('a fork inherits used NGS passes and consumes future passes independently', () => {
+  const ngs = require('./n-grin-shift.js');
+  const monza = require('./circuits.js').find(c => c.id === 'monza');
+  const entrant = Evolution.createEntrant({ vehicleId: 'avante_n', variantId: 'avante-n-2.0t-dct', budget: 0 });
+  const race = new TrackRace({ circuit: monza, entrants: [entrant], laps: 3 });
+  const live = race.cars[0], input = { centerS: ngs.getZones(race.track)[0].startS + 10,
+    speedMps: 50, throttle: 1, accelerating: true, lapIndex: 0 };
+  ngs.update(live, live.ngs, DT, input);
+  assert.equal(live.ngs.activationCount, 1);
+  const future = race.fork().cars[0];
+  for (const car of [future, live]) {
+    ngs.update(car, car.ngs, 0, { finished: true });
+    ngs.update(car, car.ngs, DT, input);
+    assert.equal(car.ngs.activationCount, 1, 'a previously used pass stays used');
+    ngs.update(car, car.ngs, DT, { ...input, lapIndex: 1 });
+    assert.equal(car.ngs.activationCount, 2, 'each race can activate the next pass');
+  }
+});
+
 test('watched finish immediately starts the next generation at rest on the centerline and retains unused time', () => {
   const controller = make(), watchId = controller.completeEvaluation()[0].id, transition = untilTransition(controller, watchId);
   const previous = transition.previousRace.cars[transition.watchedId], current = controller.race.cars[transition.watchedId];

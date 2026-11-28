@@ -189,7 +189,13 @@
     return { forceRatio, torqueFactor, effectiveRadiusM: state.effectiveRadiusM, phases };
   }
 
-  const api = Object.freeze({ create, advance, updateRPM, preview, describeGearing, gearSpeedAtRPM, upshiftRPM, shouldDownshift, MODEL });
+  function fork(state) {
+    const copy = { ...state };
+    internal.set(copy, { ...internal.get(state) });
+    return copy;
+  }
+
+  const api = Object.freeze({ create, fork, advance, updateRPM, preview, describeGearing, gearSpeedAtRPM, upshiftRPM, shouldDownshift, MODEL });
   root.PowertrainDynamics = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
