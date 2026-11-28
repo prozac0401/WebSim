@@ -3,6 +3,7 @@ __pycache__/
 *.py[cod]
 assets/**
 !assets/
+!assets/sunset-clouds.webp
 !assets/models/
 !assets/reference/
 !assets/models/avante/
