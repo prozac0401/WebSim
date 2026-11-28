@@ -30,7 +30,12 @@
       : Math.max(1, finite(profile.total1stReduction, 13.5)) * Math.pow(clamp(finite(profile.ratioStep, .75), .5, .92), i) * tunedFinalDriveScale);
     return { totalRatios, nominalRadiusM, rollingRadiusScale, effectiveRadiusM: nominalRadiusM * rollingRadiusScale,
       tunedFinalDriveScale, ratioStatus: profile.ratioStatus || 'estimated', sourceId: profile.ratioSourceId || null,
-      shiftRPM: finite(profile.shiftRPM, 6000), schedule: 'estimated-wide-open-throttle' };
+      shiftRPM: finite(profile.shiftRPM, 6000), upshiftRPMByGear: profile.upshiftRPMByGear,
+      schedule: 'estimated-wide-open-throttle' };
+  }
+
+  function upshiftRPM(gearing, gear) {
+    return gearing.upshiftRPMByGear?.[gear] ?? gearing.shiftRPM;
   }
 
   function gearSpeedAtRPM(car, gear, rpm) {
@@ -57,7 +62,7 @@
     if (!data.stepped) return null;
     const rpm = wheelRPM(data, speed), ratios = data.gearing.totalRatios;
     let gear = 1;
-    while (gear < ratios.length && rpm * ratios[gear - 1] >= data.shiftRPM) gear++;
+    while (gear < ratios.length && rpm * ratios[gear - 1] >= upshiftRPM(data.gearing, gear)) gear++;
     return gear;
   }
 
@@ -107,7 +112,7 @@
     if (!data.stepped || dt === 0) return { forceRatio: state.totalRatio * state.torqueFactor, torqueFactor: state.torqueFactor, effectiveRadiusM: state.effectiveRadiusM };
     const rpm = wheelRPM(data, car.speed), rpmFor = gear => Math.max(data.idle, rpm * ratios[gear - 1]);
     if (!state.shifting) {
-      if (!input.braking && rpmFor(state.gear) >= data.shiftRPM && state.gear < ratios.length) {
+      if (!input.braking && state.gear < ratios.length && rpmFor(state.gear) >= upshiftRPM(data.gearing, state.gear)) {
         state.fromGear = state.gear; state.toGear = state.gear + 1;
         state.remainingSeconds = state.durationSeconds = data.duration;
         state.shifting = data.duration > 0;
@@ -150,7 +155,7 @@
     return { forceRatio, torqueFactor, effectiveRadiusM: state.effectiveRadiusM, phases };
   }
 
-  const api = Object.freeze({ create, advance, updateRPM, preview, describeGearing, gearSpeedAtRPM, MODEL });
+  const api = Object.freeze({ create, advance, updateRPM, preview, describeGearing, gearSpeedAtRPM, upshiftRPM, MODEL });
   root.PowertrainDynamics = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

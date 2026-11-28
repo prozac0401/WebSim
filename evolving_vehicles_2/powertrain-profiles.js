@@ -50,6 +50,7 @@
     'kia-carnival-smartstream-family':{title:'기아 2023.08 카니발 국내 가격표',url:'https://www.kia.com/content/dam/kwp/kr/ko/vehicles/pdf/price/price_4thcarnival.pdf',observation:'같은 KA4 2151 cc 디젤의 스마트스트림 D2.2 계열 명칭 확인. 출력·질량·외형은 별도 2024 페이스리프트 자료를 사용한다.'},
     'genesis-g70-2019':{title:'전기형 G70 2019 제조사 카탈로그 보관본',url:'https://www.auto-brochures.com/makes/genesis/G70/Genesis_int%20G70_2019.pdf',observation:'국내 2.0T/3.3T, RWD/AWD: 8단 자동. 현행 2.5T 또는 북미 6MT 사양을 혼합하지 않는다.'},
     'toyota-supra-2019':{title:'토요타 2019 일본 수프라 공식 제원표',url:'https://toyota.jp/pages/contents/carlineup/archive/supra/2019-05/pdf/supra_main_s_201905.pdf',observation:'RZ 3.0: 8단 스포츠 AT, 1~8단 기어비 및 종감속 3.154. 최고출력 5000rpm은 레드라인이 아니다.'},
+    'toyota-supra-jp-2019-power-band':{title:'Toyota Gazoo Racing 2019 Supra launch, Japanese-market specifications',url:'https://toyotagazooracing.com/release/2019/other/0114-01/',observation:'일본 사양 RZ 3.0 B58 최고출력 250 kW(340 PS) 구간 5000–6500 rpm.'},
     'toyota-supra-eu-2019-transmission':{title:'Toyota Europe May 2019 GR Supra press kit',url:'https://newsroom.toyota.eu/download/708620/2019-gr-supra-dpl-en-972889.pdf',observation:'PDF 32쪽 3.0 340 DIN hp: 8HP51 8단 스포츠 자동, 일본과 같은 단별 기어비. 변속기 계열 참고 근거이며 이 표의 종감속 3.150은 일본 사양에 적용하지 않는다.'},
     'toyota-supra-us-2020-crosscheck':{title:'Toyota USA 2020 Supra product information',url:'https://pressroom.toyota.com/2020-supra-product-supra/',observation:'2019년 발표한 미국 MY2020 3.0 8AT 표도 일본과 동일한 8개 기어비 및 종감속 3.154. 일본 원본 수치의 교차 확인에만 사용.'},
     'genesis-g80-au-2026-ratios':{title:'Genesis Australia MY2026 G80 specification sheet',url:'https://www.genesis.com/content/dam/genesis/au/en/bto-assets/admin/donwloader-center-management/g80/model-thumbnail/desktop/2026_Genesis_G80_Specification_Sheet.pdf',observation:'호주 2.5T RWD/3.5T AWD 1~8단 기어비, 종감속 3.909/3.727, 최고출력 5800rpm. 국내 전 구동 조합의 기어비 일치 및 레드라인은 미확인. 유럽판 6단 .832와도 구분한다.'},
@@ -207,10 +208,16 @@
     profiles[id].referenceFields.push('maxRPM');
     profiles[id].estimatedFields = profiles[id].estimatedFields.filter(field => field !== 'maxRPM');
   }
-  Object.assign(profiles['supra-3.0t-rz'], {
+  const supra = profiles['supra-3.0t-rz'];
+  Object.assign(supra, {
     transmissionFamily: 'ZF 8HP51', transmissionFamilySourceId: 'toyota-supra-eu-2019-transmission',
+    ratedPowerRangeRPM: [supra.ratedPowerRPM, 6500],
+    // Estimated 6→7 WOT shift: seventh engages at the start of the B58's peak-power band.
+    upshiftRPMByGear: { 6: supra.ratedPowerRPM * supra.gearRatios[5] / supra.gearRatios[6] },
+    verifiedFields: [...supra.verifiedFields, 'ratedPowerRangeRPM'],
+    estimatedFields: [...supra.estimatedFields, 'upshiftRPMByGear'],
     referenceFields: ['transmissionFamily'],
-    sourceIds: ['toyota-supra-2019', 'toyota-supra-eu-2019-transmission', 'toyota-supra-us-2020-crosscheck']
+    sourceIds: ['toyota-supra-2019', 'toyota-supra-jp-2019-power-band', 'toyota-supra-eu-2019-transmission', 'toyota-supra-us-2020-crosscheck']
   });
   applyRatios(['k5-1.6t'], [4.717,2.906,1.864,1.423,1.224,1,.790,.635], 3.367, 'kia-k5-us-2024-ratios', 'reference-market', 5500, 6000, 'US', 'front');
   // The factory publishes both final drives but not the gear-to-shaft map.

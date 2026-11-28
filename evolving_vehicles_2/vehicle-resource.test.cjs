@@ -197,11 +197,11 @@ test('the production scene takes its same-model Canvas fallback after a GPU reso
   const f = fixture(); f.fail('buffer-data');
   let fallback = 0, composites = 0;
   const renderer = Object.assign(Object.create(Renderer.prototype), {
-    surfaceRenderer: f.surface, width:390, height:400, dpr:1,
+    watch:f.entries[0].car.id, surfaceRenderer: f.surface, width:390, height:400, dpr:1,
     ctx:{ drawImage() { composites++; } }, _project:()=>({scale:100}), _paint(){}, _queue(){},
     _carFaces(car, position, camera, queue) { fallback++; queue.push({ car, position }); }
   });
-  renderer._drawVehicleBatch(f.entries, f.camera);
+  renderer._drawVehicle(f.entries[0], f.camera);
   assert.equal(fallback, 1);
   assert.equal(composites, 0, 'a transparent failed GPU canvas is not treated as a rendered body');
 });

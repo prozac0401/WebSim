@@ -1495,3 +1495,8 @@ Original prompt: 다음 시뮬레이터를 만들어 보려고 해요. 기존 �
 - Added the 20.832 km T13 lap with mapped surroundings, state DGM1 relief at true vertical scale, two measured concrete banks, and fan paint observed on the state orthophotos.
 - Stream the packed 79,682-triangle terrain on course selection. Terrain, structures, vegetation and road details use frustum culling and distance-dependent LOD in the shared wet/dry renderer.
 - Verified wheel support on both concrete banks and the level outer lanes, the 7 cm terrain seam and the closed terrain mesh. Source and reproduction details are in evolving_vehicles_2/data/environment/README.md and data/terrain/README.md.
+
+## 2026-11-29 · EV2 straight-line acceleration and single-car display
+
+- A standing stock A90 RZ lap reproduced a 236.906 km/h plateau on Döttinger Höhe. Apply the cornering reserve to lateral grip. The 6→7 shift estimate enters the documented peak-power band at 5,000 rpm. The same lap shifts to seventh and reaches the model’s 250 km/h cap before braking.
+- Draw the watched entrant in every circuit view. Other entrants retain their independent race states and results, and selection is available through the standings.

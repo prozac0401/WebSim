@@ -105,20 +105,19 @@ test('enhanced high stop lenses keep source alpha when off and become visible wh
  entry.car.brakeLightState.intensity=1;assert.equal(f.render([entry])[1].opacity,1);assert.equal(f.lamp.alpha,.22);
 });
 
-test('Canvas fallback lights every rendered car independently and preserves off lenses, body faces and patrol colors',()=>{
+test('Canvas fallback displays the watched brake lamps and preserves off lenses, body faces and patrol colors',()=>{
   const lamp=face('#361015',{brakeLight:{role:'stop'}}),custom=face('#361015',{brakeLight:{role:'stop',boost:1,tint:[1,.38,.24]}}),body=face('#447799',{material:'trim'}),overlay=face('#b30405',{brakeLight:{role:'stop',overlay:true,boost:1}});
   const mesh={length:4.5,width:1.8,height:1.4,faces:[lamp,custom,body,overlay]},before=JSON.stringify(mesh);
   const patrol=face('#258aff',{part:'patrol-rear'}),r=canvasRenderer(mesh,{G70PatrolLights:{create:()=>({faces:[patrol]})}});
   const draw=(id,intensity,selected)=>{const queue=[];r._carFaces({id,brakeLightState:{on:false,intensity}},{x:0,y:0,elevation:0,angle:0},camera,queue,selected);return queue;};
-  const off=draw(0,0,true),lit=draw(0,.5,true),ghost=draw(1,.5,false);
+  const off=draw(0,0,true),lit=draw(0,.5,true);
   assert.equal(off.filter(f=>f.brakeLight).length,2);assert.ok(off.filter(f=>f.brakeLight).every(f=>f.fill===lamp.fill));
-  assert.equal(lit.filter(f=>f.brakeLight).length,3);assert.equal(ghost.filter(f=>f.brakeLight).length,3);
-  assert.deepEqual(lit.filter(f=>f.brakeLight).map(f=>f.fill),ghost.filter(f=>f.brakeLight).map(f=>f.fill));
+  assert.equal(lit.filter(f=>f.brakeLight).length,3);
   assert.equal(lit.find(f=>f.brakeLight?.tint).fill,'rgba(148,54,40,1)','custom display tint reaches the Canvas lens');
   assert.equal(lit.find(f=>f.brakeLight&&!f.brakeLight.boost).fill,'rgba(148,15,14,1)','legacy red is unchanged by a neighboring custom lamp');
   assert.equal(lit.find(f=>f.brakeLight?.overlay).fill,'rgba(215,24,10,0.5)','other models retain the default enhanced tint');
   assert.match(lit.find(f=>f.brakeLight?.overlay).fill,/,0\.5\)$/);
-  assert.equal(lit.find(f=>f.part==='patrol-rear').fill,patrol.fill);assert.equal(ghost.some(f=>f.part==='patrol-rear'),false);
+  assert.equal(lit.find(f=>f.part==='patrol-rear').fill,patrol.fill);
   assert.ok(off.some(f=>f.fill===body.fill)&&lit.some(f=>f.fill===body.fill));assert.equal(JSON.stringify(mesh),before);
 });
 

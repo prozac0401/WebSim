@@ -20,7 +20,7 @@ function setup() {
     race: {cars: [{id: 0}], sample: () => ({...origin, elevation: 0}),
       track: {bounds: {width: 200, height: 200}}},
     contextGround: [], roadFaces: [], supports: [], panOffset: {z: 0},
-    _line() {}, _startLine() {}, _drawVehicles() {}, _labels() {}, _compass() {}, _caption() {},
+    _line() {}, _startLine() {}, _drawVehicle() {}, _label() {}, _compass() {}, _caption() {},
     _displayPose: p => p, _mesh: () => mesh
   });
 }

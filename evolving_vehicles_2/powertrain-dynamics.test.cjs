@@ -85,6 +85,41 @@ test('rolling initialization has the correct sourced gear and RPM without replay
   assert.equal(race.time, 0); assert.equal(car.distance, 0);
 });
 
+test('stock Supra shifts from sixth into the published power band before the limiter and holds seventh', () => {
+  const car = carFor('supra', 'supra-3.0t-rz', 240 / 3.6), state = car.transmission;
+  const profile = Profiles.resolve(car), gearing = Dynamics.describeGearing(car);
+  assert.deepEqual(profile.ratedPowerRangeRPM, [5000, 6500]);
+  assert.ok(profile.verifiedFields.includes('ratedPowerRangeRPM'));
+  assert.ok(profile.estimatedFields.includes('upshiftRPMByGear'));
+  const threshold = Dynamics.gearSpeedAtRPM(car, 6, Dynamics.upshiftRPM(gearing, 6));
+  close(threshold * 3.6, 241.73634944, 1e-7);
+  assert.equal(state.gear, 6);
+  car.speed = threshold * (1 - 1e-8);
+  Dynamics.advance(car, state, DT, { accelerating: true });
+  assert.equal(state.shifting, false);
+  assert.equal(Dynamics.preview(car, car.speed).gear, 6);
+  car.speed = threshold * (1 + 1e-8);
+  const preview = Dynamics.preview(car, car.speed);
+  assert.equal(preview.gear, 7); close(preview.rpm, 5000, .001);
+  Dynamics.advance(car, state, DT, { braking: true });
+  assert.equal(state.shifting, false);
+  do {
+    Dynamics.advance(car, state, DT, { accelerating: true });
+  } while (state.shifting);
+  assert.equal(state.gear, 7); close(state.rpm, preview.rpm);
+  for (let i = 0; i < 4 / DT; i++) {
+    car.speed = threshold + .5 * Math.sin(3 * i * DT);
+    Dynamics.advance(car, state, DT, { accelerating: true });
+  }
+  assert.equal(state.gear, 7); assert.equal(state.shiftCount, 1);
+  assert.equal(Dynamics.preview(car, 250 / 3.6).gear, 7);
+  car.speed = 230 / 3.6;
+  Dynamics.advance(car, state, DT, { accelerating: true });
+  assert.equal(state.gear, 6, 'renewed demand below the kickdown threshold can recover sixth');
+  const rolling = carFor('supra', 'supra-3.0t-rz', 245 / 3.6);
+  assert.equal(rolling.transmission.gear, 7); assert.equal(rolling.transmission.shiftCount, 0);
+});
+
 test('actual manual shift keeps time, distance and resistive coasting active instead of adding a time penalty', () => {
   const race = makeRace('avante_n', 'avante-n-2.0t-mt'), car = race.cars[0];
   for (let i = 0; i < 2000 && !car.transmission.shifting; i++) race.step(DT);

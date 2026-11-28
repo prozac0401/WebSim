@@ -43,13 +43,13 @@ function surfaceFixture() {
   return {renderer:r,uniforms};
 }
 
-test('watched vehicle keeps full geometry while ghosts share a cached source-derived LOD',()=>{
+test('the watched vehicle uses full geometry and the reduced asset retains its source cache',()=>{
   const r=surfaceFixture().renderer,draws=[];
   const camera={target:{x:0,y:0,z:0},distance:20,yaw:0,pitch:.3,f:400,cx:400,cy:300,sinYaw:0,cosYaw:1,sinPitch:Math.sin(.3),cosPitch:Math.cos(.3)};
   const source={primitives:[{name:'full'}],fallbackPrimitives:[{name:'reduced'}]},mesh={manufacturer:source,length:4.7,width:1.85,height:1.4,modelScale:[1,1,1],modelOffset:[0,0,0]};
   r._drawAsset=(mesh,p,c,low)=>draws.push(low);
-  r.render([{mesh,position:{x:0,y:0},selected:true},{mesh,position:{x:5,y:0},selected:false}],camera,800,600);
-  assert.deepEqual(draws,[true,false]);
+  r.render([{mesh,position:{x:0,y:0},selected:true}],camera,800,600);
+  assert.deepEqual(draws,[false]);
   delete r._drawAsset;r.attributes={};r.lodCache=new WeakMap();
   for(const name of ['uniform3fv','disableVertexAttribArray','depthMask'])r.gl[name]=()=>{};
   const sources=[];r._assetBuffers=model=>{sources.push(model);return[]};
@@ -141,13 +141,13 @@ test('switching from Spa scenic view to another circuit falls back to that race 
 
 test('all real circuits share watched-car, camera and arrow coordinates with physical road clearance',()=>{
   for(const [id,race]of races) {
-    const r=renderer(race);r.setView('follow');let vehicles,arrows=[];
-    r._background=r._paint=r._startLine=r._labels=r._compass=r._caption=()=>{};
+    const r=renderer(race);r.setView('follow');let entry,arrows=[];
+    r._background=r._paint=r._startLine=r._label=r._compass=r._caption=()=>{};
     r._queue=face=>{if(face.priority===2)arrows.push(face);};r._mesh=()=>({length:5,width:1.9,height:1.5,faces:[]});
-    r._drawVehicles=entries=>{vehicles=entries;};
+    r._drawVehicle=visible=>{entry=visible;};
     for(const fraction of [0,.137,.503,.923]) {
-      const car=race.cars[0],length=car.trackLength||race.track.length;car.distance=length*fraction;arrows=[];r.advanceCamera(0,{snap:true});r.render({showLine:true});
-      const expected=Pose.sampleCar(race,car,car.distance),displayed=r._displayPose(expected,car),entry=vehicles.find(e=>e.car===car);assert.ok(entry,id+' watched car visible');
+      const car=race.cars[0],length=car.trackLength||race.track.length;car.distance=length*fraction;entry=null;arrows=[];r.advanceCamera(0,{snap:true});r.render({showLine:true});
+      const expected=Pose.sampleCar(race,car,car.distance),displayed=r._displayPose(expected,car);assert.equal(entry?.car,car,id+' watched car visible');
       assert.deepEqual(entry.position,displayed,id+' displayed render pose');
       for(const key of ['x','y'])close(r._lastCamera.target[key],expected[key],id+' camera '+key);
       close(r._lastCamera.target.z,displayed.z+.65,id+' camera height');
@@ -214,10 +214,10 @@ test('vehicle bodies retain their dimensions on the amplified slope and in the i
   close(surface.uniforms.get('uCar')[2],p.z+.055,'WebGL anchor matches displayed road');
   close(surface.uniforms.get('uPose')[1],Math.atan(p.grade),'WebGL pitch matches Canvas body');
   for(const method of ['save','restore','stroke','clip'])r.ctx[method]=()=>{};
-  let preview;r._drawVehicles=(entries,view)=>{preview={entries,view};};r._inset(race.cars[0]);
-  assert.deepEqual(preview.entries[0].position,{x:0,y:0,elevation:0,angle:0,grade:0});
+  let preview;r._drawVehicle=(entry,view)=>{preview={entry,view};};r._inset(race.cars[0]);
+  assert.deepEqual(preview.entry.position,{x:0,y:0,elevation:0,angle:0,grade:0});
   close(preview.view.target.z,mesh.height*.4,'isolated preview camera height');
-  assert.equal(preview.entries[0].mesh,mesh,'preview retains original body geometry');
+  assert.equal(preview.entry.mesh,mesh,'preview retains original body geometry');
 });
 
 test('near-plane clipping retains visible fragments and rejects wholly hidden faces at any camera orientation',()=>{
@@ -283,14 +283,13 @@ test('distant detailed vehicles stay inside the GPU far plane until they reach t
   assert.ok(far<330,'nearby vehicle layer keeps a tight, adequate depth range');
 });
 
-test('ghost bodies are composited once at 32 percent, with the selected body opaque and coincident duplicates removed',()=>{
-  const r=renderer(),batches=[],composites=[],ghostContext={setTransform(){},clearRect(){}};
-  r.canvas.ownerDocument={createElement:()=>({getContext:()=>ghostContext})};
-  r.ctx.globalAlpha=1;r.ctx.save=()=>{};r.ctx.restore=()=>{r.ctx.globalAlpha=1;};r.ctx.drawImage=()=>composites.push(r.ctx.globalAlpha);
-  const main=r.ctx;r._drawVehicleBatch=function(entries){batches.push({ids:entries.map(e=>e.car.id),ghost:this.ctx===ghostContext,alpha:this.ctx.globalAlpha});};
-  const entry=(id,x,selected)=>({car:{id},position:{x,y:0,angle:0},selected});
-  r._drawVehicles([entry(0,0,true),entry(1,0,false),entry(2,8,false)],{});
-  assert.deepEqual(composites,[.32]);assert.deepEqual(batches.map(b=>b.ids),[[2],[0]]);assert(batches[0].ghost);assert(!batches[1].ghost);assert.equal(batches[1].alpha,1);assert.equal(r.ctx,main);
-  batches.length=0;composites.length=0;r._drawVehicles([entry(0,0,false),entry(1,8,true)],{});
-  assert.deepEqual(batches.map(b=>b.ids),[[0],[1]]);assert.deepEqual(composites,[.32]);
+test('a stale vehicle preview cannot draw after the watch selection changes',()=>{
+  const r=renderer(),uploads=[],painted=[];
+  r._project=()=>({scale:10});r._paint=()=>{};
+  r._queueVehicleShadow=()=>{};r.ctx.drawImage=(layer)=>painted.push(layer);
+  r.surfaceRenderer={render(entries){uploads.push(...entries.map(entry=>entry.car.id));return 'selected';}};
+  const entry=id=>({car:{id},mesh:{length:4,height:1.4},position:{x:0,y:0,elevation:0}});
+  r.watch=0;r._drawVehicle(entry(0),{});r.watch=1;
+  r._drawVehicle(entry(0),{});r._drawVehicle(entry(1),{});
+  assert.deepEqual(uploads,[0,1]);assert.deepEqual(painted,['selected','selected']);
 });
