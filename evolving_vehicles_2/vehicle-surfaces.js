@@ -374,7 +374,7 @@ class VehicleSurfaces {
    const {mesh,position:p}=entry;
    gl.uniform3f(U.uCar,p.x,p.y,(p.elevation||0)+.055);gl.uniform3f(U.uPose,p.angle||0,Math.atan(p.grade||0),p.roll||0);
    if(mesh.manufacturer)this._drawAsset(mesh,p,camera,entry.selected===false,entry.car);
-   for(const geometry of [mesh.manufacturer?null:mesh,entry.effect].filter(Boolean)){
+   for(const geometry of [mesh.manufacturer?null:mesh,entry.effect,entry.turnSignal].filter(Boolean)){
     gl.uniform1f(U.uBrake,0);gl.uniform1f(U.uBrakeBoost,0);gl.uniform3f(U.uBrakeTint,1,.18,.06);
     gl.uniform1i(U.uPhotoMode,0);gl.uniform4f(U.uWheel,0,0,0,0);gl.uniform1f(U.uWheelSteer,0);this._bindPaint(geometry.paintFinish||null);
     gl.uniform3f(U.uModelScale,1,1,1);gl.uniform3f(U.uModelOffset,0,0,0);gl.uniform1f(U.uOpacity,1);gl.uniform1i(U.uHasTexture,0);gl.disableVertexAttribArray(this.attributes.aUV);gl.vertexAttrib2f(this.attributes.aUV,0,0);

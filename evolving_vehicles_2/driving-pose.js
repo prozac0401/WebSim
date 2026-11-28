@@ -461,6 +461,7 @@
 
   function sampleCar(race, car, distance = car?.distance) {
     if (!Number.isFinite(distance)) throw new TypeError('distance must be finite.');
+    if (car?.entry) return race.sampleForCar(car, distance);
     if (car?.motionTrajectory) return car.motionTrajectory.sample(distance, Number.isFinite(car.standingStartDistance));
     // TrackRace explicitly uses 0 for a fresh starting grid and null for a
     // rolling generation. Unwrapped distance prevents a new launch each lap.

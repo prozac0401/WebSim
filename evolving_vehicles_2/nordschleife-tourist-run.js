@@ -1,0 +1,169 @@
+/* One-car tourist access, fixed-gate re-entry and BTG timing geometry.
+ * Map stations remain relative to T13. Each car's odometer crosses zero at
+ * its first BTG start and grows continuously across any later access loops. */
+(function (root) {
+  'use strict';
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const mod = (v, l) => ((v % l) + l) % l;
+  const APPROACH = 12 / 3.6, ACCESS = 30 / 3.6;
+  const CHECK_SECONDS = 1.0, LIFT_SECONDS = 1.6, CLOSE_SECONDS = 1.6;
+
+  // Each car has a different racing line and horizontal arc length. Invert
+  // its canonical station map instead of treating source metres as odometer metres.
+  function atStation(sample, length, station) {
+    if (station === 0) return 0;
+    let low = 0, high = length;
+    for (let i = 0; i < 40; i++) {
+      const mid = (low + high) * .5;
+      if (sample(mid).centerS < station) low = mid; else high = mid;
+    }
+    return (low + high) * .5;
+  }
+
+  // A gantry can be oblique to the road. Locate the crossing of the actual
+  // beam axis with this car's curve within the mapped station neighbourhood.
+  function atBeam(sample, estimate, structure) {
+    const [a,b] = structure.ends;
+    const signed = d => {
+      const p=sample(d);
+      return (b.x-a.x)*(p.y-a.y)-(b.y-a.y)*(p.x-a.x);
+    };
+    let lo=estimate-25, hi=estimate+25;
+    const direction=Math.sign(signed(hi));
+    if (!direction || Math.sign(signed(lo))===direction) throw new Error('BTG timing beam does not cross the driving line.');
+    for (let i=0;i<38;i++) {
+      const mid=(lo+hi)*.5;
+      if (signed(mid)*direction>=0) hi=mid; else lo=mid;
+    }
+    return (lo+hi)*.5;
+  }
+
+  // Short tangent-matched transitions join the mapped lane to the individual
+  // racing line. A horizontal arc table keeps speed continuous at the join.
+  function join(a, b, circuitLength) {
+    const scale = Math.max(1, Math.hypot(a.x-b.x, a.y-b.y));
+    const coefficients = [[a.x, b.x, Math.cos(a.angle), Math.cos(b.angle)],
+      [a.y, b.y, Math.sin(a.angle), Math.sin(b.angle)],
+      [a.z ?? a.elevation ?? 0, b.z ?? b.elevation ?? 0, a.grade || 0, b.grade || 0]]
+      .map(([from,to,da,db]) => [from, da*scale, 3*(to-from)-(2*da+db)*scale, 2*(from-to)+(da+db)*scale]);
+    function position(t) { return coefficients.map(([p,q,r,s]) => p+t*(q+t*(r+t*s))); }
+    const count = Math.ceil(scale * 2), arc = [0];
+    let previous = position(0);
+    for (let i=1; i<=count; i++) {
+      const next = position(i/count);
+      arc.push(arc[i-1]+Math.hypot(next[0]-previous[0], next[1]-previous[1]));
+      previous=next;
+    }
+    let cs = (b.centerS ?? a.centerS) - (a.centerS ?? b.centerS);
+    if (cs > circuitLength/2) cs -= circuitLength;
+    if (cs < -circuitLength/2) cs += circuitLength;
+    const length = arc[count];
+    return { length, sample(distance) {
+      const s = clamp(distance,0,length);
+      let lo=0, hi=count;
+      while (lo+1<hi) { const m=(lo+hi)>>1; if (arc[m]<=s) lo=m; else hi=m; }
+      const t=(lo+(s-arc[lo])/(arc[hi]-arc[lo]))/count;
+      const [x,y,z] = position(t);
+      const velocity=coefficients.map(([,q,r,k])=>q+t*(2*r+3*k*t));
+      const [dx,dy,dz]=velocity, speed=Math.hypot(dx,dy);
+      const ddx=2*coefficients[0][2]+6*t*coefficients[0][3], ddy=2*coefficients[1][2]+6*t*coefficients[1][3];
+      return {x,y,z,elevation:z,angle:Math.atan2(dy,dx),grade:dz/speed,curvature:(dx*ddy-dy*ddx)/speed**3,
+        centerS:mod((a.centerS ?? b.centerS)+cs*t,circuitLength)};
+    } };
+  }
+
+  function create(route, car, sample, circuitLength) {
+    const length=car.trackLength, station=s=>atStation(sample,length,s);
+    const start=atBeam(sample,station(route.timingStartCenterS),route.bridge);
+    const finish=atBeam(sample,station(route.timingFinishCenterS),route.gantry);
+    const timedLength=mod(finish-start,length);
+    const merge=station(route.mergeCenterS)+32, exit=station(route.exitCenterS)-32;
+    const road=route.returnRoute;
+    const joinAfter=r=>join({...r.sample(r.length),centerS:route.mergeCenterS},sample(merge),circuitLength);
+    const firstTail=joinAfter(route), returnTail=joinAfter(road);
+    const diverge=join(sample(exit),{...road.sample(0),centerS:route.exitCenterS},circuitLength);
+    const joinToBridge=mod(start-merge,length);
+    const firstDistance=-(route.length+firstTail.length+joinToBridge);
+    const exitStart=timedLength+mod(exit-finish,length), returnStart=exitStart+diverge.length;
+    const cycle=returnStart+road.length+returnTail.length+joinToBridge;
+    const layout=Object.freeze({start, timedLength, firstDistance, firstTail, route, road, exitStart,
+      diverge, returnStart, returnTail, merge, cycle, halfCarLength:(car.spec.lengthMm||4500)/2000});
+    return {layout,phase:'approach',gateOpen:0,routeDistance:0,visit:0,waitingSince:null,clearedAt:null,
+      indicator:null,indicatorOn:false,indicatorSince:0};
+  }
+
+  function locate(entry,d) {
+    const g=entry.layout, first=d<0, visit=first?0:Math.floor(d/g.cycle)+1;
+    const local=first?d-g.firstDistance:d-(visit-1)*g.cycle;
+    if (!first && local < g.exitStart) return {flying:g.start+local, local,visit,
+      section:local<g.timedLength?'timed':'between',progress:visit-1+Math.min(1,local/g.timedLength)};
+    if (!first && local < g.returnStart) return {path:g.diverge,s:local-g.exitStart,section:'diverge',visit,progress:visit};
+    const route=first?g.route:g.road, tail=first?g.firstTail:g.returnTail;
+    const s=first?local:local-g.returnStart;
+    if (s < route.length) return {path:route,route,s,visit,section:'lane',progress:visit};
+    if (s < route.length+tail.length) return {path:tail,s:s-route.length,visit,section:'merge',progress:visit};
+    return {flying:g.merge+s-route.length-tail.length,visit,section:'outlap',progress:visit};
+  }
+
+  function accessPose(pos,d) {
+    const p=pos.path.sample(Math.max(0,pos.s)), back=Math.min(0,pos.s);
+    const z=(p.z ?? p.elevation ?? 0)+back*(p.grade||0);
+    return {...p, x:p.x+back*Math.cos(p.angle), y:p.y+back*Math.sin(p.angle), z,elevation:z,
+      curvature:p.curvature||0,centerS:p.centerS ?? pos.route?.mergeCenterS, s:pos.s,absoluteDistance:d,pathKind:'entry'};
+  }
+
+  function gateStop(car,route) { return route.gateDistance-car.entry.layout.halfCarLength-.8; }
+
+  function state(car,now) {
+    const entry=car.entry, pos=locate(entry,car.distance), g=entry.layout;
+    let side=null, phase=pos.section;
+    if (pos.section==='lane') {
+      const {route,s}=pos, stop=gateStop(car,route);
+      if (pos.visit!==entry.visit) {entry.visit=pos.visit;entry.waitingSince=null;entry.clearedAt=null;entry.gateOpen=0;}
+      entry.routeDistance=Math.max(0,s);
+      if (entry.waitingSince===null && s>=stop-1e-6 && car.speed<.01) entry.waitingSince=now;
+      if (entry.waitingSince!==null) {
+        entry.gateOpen=clamp((now-entry.waitingSince-CHECK_SECONDS)/LIFT_SECONDS,0,1);
+        if (s>route.gateDistance+g.halfCarLength+.8 && entry.clearedAt===null) entry.clearedAt=now;
+      }
+      phase=entry.waitingSince===null ? (pos.visit?'returning':'approach') :
+        entry.gateOpen===0?'waiting':entry.gateOpen<1?'opening':'released';
+      if (s>route.gateDistance && entry.waitingSince!==null) side=route.mergeIndicator;
+      else if (pos.visit && s<12) side='right';
+    } else {
+      if (pos.section==='diverge') entry.routeDistance=0;
+      if (pos.section==='merge' || pos.section==='outlap') entry.routeDistance=(pos.visit?g.road:g.route).length;
+      if (pos.section==='diverge') {phase='returning';side='right';}
+      if (pos.section==='merge') {phase='released';side=g.route.mergeIndicator;}
+      if (pos.section==='between' && pos.local>=g.exitStart-45) side='right';
+    }
+    if (entry.clearedAt!==null)
+      entry.gateOpen=1-clamp((now-entry.clearedAt-.4)/CLOSE_SECONDS,0,1);
+    if (car.finished || car.dnf) {phase=car.finished?'finished':'dnf';side=null;}
+    if (side!==entry.indicator) entry.indicatorSince=now;
+    entry.indicator=side;
+    entry.indicatorOn=side!==null && (now-entry.indicatorSince)%.72<.36;
+    entry.phase=phase;
+    return pos;
+  }
+
+  // Estimate a comfortable access speed: slow in front of the scanner,
+  // stop with the nose short of the arm, and accelerate on the exit lane.
+  function speedLimit(car,pos) {
+    const entry=car.entry, g=entry.layout;
+    if (pos.section==='lane') {
+      const stop=gateStop(car,pos.route), gap=stop-pos.s;
+      if (entry.waitingSince===null || (entry.clearedAt===null && entry.gateOpen<1))
+        return Math.min(ACCESS, Math.sqrt(APPROACH**2+2*1.3*Math.max(0,gap-28)), Math.sqrt(2*1.5*Math.max(0,gap)));
+      return pos.s<pos.route.gateDistance+9?APPROACH:ACCESS;
+    }
+    if (pos.section==='diverge'||pos.section==='merge') return ACCESS;
+    // Brake for the mapped access-road turn only after crossing the BTG finish.
+    if (pos.section==='between') return Math.sqrt(ACCESS**2+2*2.2*Math.max(0,g.exitStart-pos.local));
+    return Infinity;
+  }
+
+  const api=Object.freeze({create,locate,accessPose,gateStop,state,speedLimit});
+  root.NordschleifeTouristRun=api;
+  if (typeof module!=='undefined' && module.exports) module.exports=api;
+})(typeof window!=='undefined'?window:globalThis);
