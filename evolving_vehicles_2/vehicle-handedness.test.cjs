@@ -76,16 +76,24 @@ function gpuFixture(){
  const canvas={width:800,height:600,getContext:()=>gl,addEventListener:()=>{}},context={document:{createElement:()=>canvas}};
  vm.runInNewContext(read('vehicle-surfaces.js'),context);const surface=new context.VehicleSurfaces();assert.equal(surface.available,true);
  const body=/vec3 rotateCar\(vec3 p\)\{([^}]+)\}/.exec(shaders.find(s=>s.includes('vec3 rotateCar')))[1].replace(/\bfloat\b/g,'let');
- const rotate=new Function('p','uPose','cos','sin','vec3',body);
- return{surface,draws,rotate:(p,pose)=>rotate(p,{x:pose[0],y:pose[1]},Math.cos,Math.sin,(x,y,z)=>({x,y,z}))};
+ const rotate=new Function('p','uPose','cos','sin','vec2','vec3',body);
+ return{surface,draws,rotate(point,[heading,pitch,roll]) {
+  // GLSL assigns both components of p.yz together on a by-value parameter.
+  const p={...point,set yz(value){this.y=value.x;this.z=value.y;}};
+  return rotate(p,{x:heading,y:pitch,z:roll},Math.cos,Math.sin,(x,y)=>({x,y}),(x,y,z)=>({x,y,z}));
+ }};
 }
-test('captured production GPU transform and Canvas project an asymmetric left marker consistently at arbitrary heading and grade',()=>{
+test('captured production GPU transform and Canvas agree on an asymmetric left marker at signed roll, grade and heading',()=>{
  const api=registry();api.register(payload('g70'));const mesh=api.create('g70',spec,'#777777'),gpu=gpuFixture(),car={id:0,vehicleId:'g70',distance:0,spec};
  const renderer=Object.create(Renderer.prototype);renderer._mesh=()=>mesh;renderer._project=()=>({scale:100});renderer._queue=(face,_camera,queue)=>queue.push(face);
- for(const [heading,grade]of [[0,0],[Math.PI/2,.2],[-2.4,-.15]]){
-  const pose={x:7,y:-12,elevation:20,angle:heading,grade},camera=rearCamera(heading),queue=[];
+ for(const [heading,grade,roll]of [[0,0,0],[Math.PI/2,.2,.31],[Math.PI/2,.2,-.31],[-2.4,-.15,.23],[-2.4,-.15,-.23]]){
+  const pose={x:7,y:-12,elevation:20,angle:heading,grade,roll},camera=rearCamera(heading),queue=[];
   gpu.draws.length=0;gpu.surface.render([{mesh,car,position:pose,selected:true}],camera,800,600);
   assert.equal(gpu.surface.available,true,gpu.surface.failure);const uniform=gpu.draws[0];assert.equal(uniform.get('uModelScale')[1],-1);
+  const angles=uniform.get('uPose');assert.deepEqual(angles,[heading,Math.atan(grade),roll]);
+  const right=gpu.rotate({x:0,y:1,z:0},angles);
+  close(right.z,Math.sin(roll)*Math.cos(Math.atan(grade)),'positive roll raises the physical right side');
+  close(-right.x*Math.sin(heading)+right.y*Math.cos(heading),Math.cos(roll),'heading preserves the banked lateral component');
   renderer._carFaces(car,pose,camera,queue);const face=queue[1],v=mesh.manufacturer.primitives[0].vertices;
   for(const [canvasIndex,sourceIndex]of [[0,0],[1,2],[2,1]]){
    const p=gpu.rotate(scaled(vector(v,sourceIndex*8),mesh),uniform.get('uPose')),translation=uniform.get('uCar'),actual=face.vertices[canvasIndex];
@@ -93,7 +101,7 @@ test('captured production GPU transform and Canvas project an asymmetric left ma
   }
  }
  const left=scaled({x:0,y:.6,z:1},mesh),camera=rearCamera();assert.ok(Renderer.prototype._project(left,camera).x<camera.cx,'original left marker appears on the left of a rear view');
- const normal=gpu.rotate({x:0,y:1/mesh.modelScale[1],z:0},[0,0]);assert.equal(normal.y,-1,'inverse-transpose normal changes with the reflected basis');
+ const normal=gpu.rotate({x:0,y:1/mesh.modelScale[1],z:0},[0,0,0]);assert.equal(normal.y,-1,'inverse-transpose normal changes with the reflected basis');
 });
 
 test('negative lateral scale reflects wheel centres without reversing forward spin or changing rolling distance',()=>{

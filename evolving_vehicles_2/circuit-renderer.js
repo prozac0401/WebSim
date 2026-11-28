@@ -201,7 +201,6 @@
     constructor(canvas, options={}) {
       if(!canvas||typeof canvas.getContext!=='function')throw new TypeError('CircuitRenderer requires a canvas.');
       this.canvas=canvas;this.ctx=canvas.getContext('2d',{alpha:false});this.options=options;
-      this.elevationScale=ELEVATION_EXAGGERATION;
       this.width=900;this.height=565;this.dpr=1;this.mode='overview';this.yaw=-.42;this.pitch=.90;this.zoomLevel=1;
       this.followYaw=0;this.watch=0;this._followState=null;this._classicFollowState=null;this.markerPositions=[];this.meshCache=new Map();this.pointers=new Map();this.listeners=[];
       this.panOffset={x:0,y:0,z:0};this.interactionMode='orbit';
@@ -1236,6 +1235,8 @@
     }
   }
   CircuitRenderer.MODELS=Object.freeze(MODELS);
+  // Projection helpers share the default until setRace selects a course scale.
+  CircuitRenderer.prototype.elevationScale=ELEVATION_EXAGGERATION;
   CircuitRenderer.ELEVATION_EXAGGERATION=ELEVATION_EXAGGERATION;
   root.CircuitRenderer=CircuitRenderer;
   if(typeof module!=='undefined'&&module.exports)module.exports=CircuitRenderer;
