@@ -298,20 +298,34 @@
       gl.depthMask(true);gl.disable(gl.BLEND);return this.canvas;
     }
     _drawScreen(faces){
-      const gl=this.gl,textured=this.detail>=0&&faces.some(f=>f.material),stride=textured?11:7,data=[];
+      const gl=this.gl;
+      let vertices=0,hasMaterial=false;
+      for(const face of faces){vertices+=(face.points.length-2)*3;if(face.material)hasMaterial=true;}
+      if(!vertices)return;
+      const textured=this.detail>=0&&hasMaterial,stride=textured?11:7,length=vertices*stride;
+      if(!this._screenData||this._screenData.length<length){
+        this._screenData=new Float32Array(2**Math.ceil(Math.log2(length)));
+      }
+      const data=this._screenData;let cursor=0;
       for(const f of faces){
-        const c=color(f.fill);
-        for(let i=1;i<f.points.length-1;i++)for(const p of [f.points[0],f.points[i],f.points[i+1]]){
-          data.push(p.x,p.y,p.depth,...c);
-          if(textured)data.push(p.u||0,p.v||0,f.material||0,p.tileHeight||0);
+        const points=f.points,c=color(f.fill),material=f.material||0;
+        for(let i=1;i<points.length-1;i++)for(let corner=0;corner<3;corner++){
+          const p=points[corner===0?0:i+corner-1];
+          data[cursor]=p.x;data[cursor+1]=p.y;data[cursor+2]=p.depth;
+          data[cursor+3]=c[0];data[cursor+4]=c[1];data[cursor+5]=c[2];data[cursor+6]=c[3];
+          if(textured){
+            data[cursor+9]=material;
+            // The fragment shader bypasses UV sampling on plain triangles.
+            if(material){data[cursor+7]=p.u||0;data[cursor+8]=p.v||0;data[cursor+10]=p.tileHeight||0;}
+          }
+          cursor+=stride;
         }
       }
-      if(!data.length)return;
       gl.enableVertexAttribArray(this.point);gl.vertexAttribPointer(this.point,3,gl.FLOAT,false,stride*4,0);
       gl.enableVertexAttribArray(this.color);gl.vertexAttribPointer(this.color,4,gl.FLOAT,false,stride*4,12);
       if(textured){gl.enableVertexAttribArray(this.detail);gl.vertexAttribPointer(this.detail,4,gl.FLOAT,false,stride*4,28);}
       else if(this.detail>=0)gl.disableVertexAttribArray(this.detail);
-      gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.DYNAMIC_DRAW);gl.drawArrays(gl.TRIANGLES,0,data.length/stride);
+      gl.bufferData(gl.ARRAY_BUFFER,data.subarray(0,length),gl.DYNAMIC_DRAW);gl.drawArrays(gl.TRIANGLES,0,vertices);
     }
     _disableWorldAttributes(){
       const p=this._worldProgram;
@@ -383,7 +397,7 @@
         return this.canvas;
       }catch(error){this.failure=String(error.message||error);this.available=false;this.kind='software-depth';return fallback();}
     }
-    dispose(){this._releaseScene();if(this.gl){this.gl.deleteBuffer(this.buffer);this.gl.deleteProgram(this.program);if(this._worldProgram)this.gl.deleteProgram(this._worldProgram.program);if(this.detailTexture)this.gl.deleteTexture(this.detailTexture);}this._worldProgram=null;this.available=false;}
+    dispose(){this._releaseScene();if(this.gl){this.gl.deleteBuffer(this.buffer);this.gl.deleteProgram(this.program);if(this._worldProgram)this.gl.deleteProgram(this._worldProgram.program);if(this.detailTexture)this.gl.deleteTexture(this.detailTexture);}this._screenData=null;this._worldProgram=null;this.available=false;}
   }
   TerrainSurfaces.attachMapping=attachMapping;TerrainSurfaces.rasterize=rasterize;TerrainSurfaces.cameraMatrix=cameraMatrix;TerrainSurfaces.projectFace=projectFace;TerrainSurfaces.prepareScene=prepareScene;TerrainSurfaces.sceneRange=sceneRange;root.TerrainSurfaces=TerrainSurfaces;
   if(typeof module!=='undefined'&&module.exports)module.exports=TerrainSurfaces;

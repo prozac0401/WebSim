@@ -723,14 +723,15 @@
     _queueWorldFaces(faces,camera,queue,outline=false){
       if(!faces?.length)return;
       const builder=root.WorldFaceBatches||(typeof require==='function'?require('./world-face-batches.js'):null);
-      const enqueue=face=>this._queue(outline?{...face,stroke:face.fill,width:.55}:face,camera,queue);
+      const enqueue=face=>this._queue(face,camera,queue,outline ? .55 : 0);
       if(!builder){for(const face of faces)enqueue(face);return;}
       this._worldFaceBatches??=new WeakMap();
       let batches=this._worldFaceBatches.get(faces);
       if(!batches||batches.stats.faces!==faces.length){batches=builder.build(faces);this._worldFaceBatches.set(faces,batches);}
       for(const face of batches.query(camera,this.width,this.height))enqueue(face);
     }
-    _queue(face,camera,queue){
+    _queue(face,camera,queue,outlineWidth=0){
+      if(face.vertices.length<3)return;
       // Asphalt/curbs are top surfaces, not a two-sided ribbon. Their underside
       // is concealed by the conforming earth beneath them, never painted road.
       if(face.road||face.topSurface){
@@ -744,12 +745,24 @@
       // as one of its corners passes behind the camera.
       const near=Math.max(.3,camera.distance*.018)+.001;
       const depth=v=>camera.distance-(-(v.x-camera.target.x)*camera.sinYaw+(v.y-camera.target.y)*camera.cosYaw)*camera.cosPitch-(v.z-camera.target.z)*camera.sinPitch;
-      let vertices=face.vertices,clipped=[];
-      for(let i=0;i<vertices.length;i++){const a=vertices[i],b=vertices[(i+1)%vertices.length],da=depth(a),db=depth(b);if(da>=near)clipped.push(a);if((da>=near)!==(db>=near)){const t=(near-da)/(db-da);clipped.push(point(a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t,a.z+(b.z-a.z)*t));}}
+      const vertices=face.vertices,firstDepth=depth(vertices[0]);
+      let clipped=vertices,da=firstDepth;
+      for(let i=0;i<vertices.length;i++){
+        const a=vertices[i],b=vertices[(i+1)%vertices.length],db=i+1===vertices.length?firstDepth:depth(b);
+        if(clipped===vertices&&(da<near||db<near))clipped=vertices.slice(0,i);
+        if(clipped!==vertices){
+          if(da>=near)clipped.push(a);
+          if((da>=near)!==(db>=near)){
+            const t=(near-da)/(db-da);
+            clipped.push(point(a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t,a.z+(b.z-a.z)*t));
+          }
+        }
+        da=db;
+      }
       if(clipped.length<3)return;
       const p=clipped.map(v=>this._project(v,camera));if(p.some(v=>!v))return;
       if(p.every(v=>v.x<-20)||p.every(v=>v.x>this.width+20)||p.every(v=>v.y<-20)||p.every(v=>v.y>this.height+20))return;
-      const projected={points:p,depth:p.reduce((s,v)=>s+v.depth,0)/p.length,fill:face.fill,stroke:face.stroke,width:face.width||.5,priority:face.priority||0};
+      const projected={points:p,depth:p.reduce((s,v)=>s+v.depth,0)/p.length,fill:face.fill,stroke:outlineWidth?face.fill:face.stroke,width:outlineWidth||face.width||.5,priority:face.priority||0};
       if(face.kind&&root.SceneryMaterials){
         const mapping=root.SceneryMaterials.mappingFor(face);
         if(mapping)root.TerrainSurfaces?.attachMapping(projected,clipped,mapping);
@@ -1067,7 +1080,7 @@
       if(this._sceneryFollowFaces)this._queueWorldFaces(this._isFollowView()?this._sceneryFollowFaces:this._sceneryOverviewFaces,camera,queue);
       else{
         const scenery=this.environment?.query(camera.target.x,camera.target.y,this._isFollowView()?Math.max(440,camera.distance*6):Math.max(this.race.track.bounds.width,this.race.track.bounds.height)*2)||[];
-        for(const group of scenery)for(const face of group.faces){if(face.terrainDrape&&this._drapedFeatures?.has(face.featureId)||!this._isFollowView()&&face.kind==='tree-shadow')continue;this._queue({...face,stroke:face.fill,width:1},camera,queue);}
+        for(const group of scenery)for(const face of group.faces){if(face.terrainDrape&&this._drapedFeatures?.has(face.featureId)||!this._isFollowView()&&face.kind==='tree-shadow')continue;this._queue(face,camera,queue,1);}
       }
       this._queueWorldFaces(this.roadFaces,camera,queue);
       // Long grandstands and distant hotel facades must remain visible in the
