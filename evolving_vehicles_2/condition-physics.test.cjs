@@ -212,3 +212,30 @@ test('real Inje, Monza and Pocheon approaches remain feasible for both axle late
   assert(r.finished,vehicleId+' completes the audit lap');assert(maximum<=1.015,JSON.stringify(worst));
  }
 });
+
+test('cyclic braking continues both at the timing seam and at an unconverged upstream point',()=>{
+  const race=make(), car=race.cars[0], spacing=36;
+  const seed=[67,52,13,29,46,52,61,72,54,79,66,71];
+  const points=seed.map(()=>({grade:0,curvature:0}));
+  car.healthySpeedLimits=seed;
+  // Some stations reach a fixed point immediately. At others, braking
+  // continues to change with the candidate speed through the third solve.
+  const capacity=v=>.5+v*v/450;
+  race._brakingCapacity=(_car,v)=>capacity(v);
+  const reference=seed.slice();
+  let beforeSecondPass;
+  for(let pass=0;pass<2;pass++){
+    if(pass===1)beforeSecondPass=reference.slice();
+    for(let i=reference.length-1;i>=0;i--){
+      const next=reference[(i+1)%reference.length];
+      for(let solve=0;solve<3;solve++){
+        const v=(reference[i]+next)*.5;
+        reference[i]=Math.min(reference[i],Math.sqrt(next*next+2*capacity(v)*.85*spacing));
+      }
+    }
+  }
+  assert(reference.at(-1)<beforeSecondPass.at(-1),'the slower approach crosses the seam');
+  assert(reference[1]<beforeSecondPass[1]&&reference[2]===beforeSecondPass[2],
+    'the second pass can tighten a third-iteration result even with an unchanged successor');
+  assert.deepEqual(race._conditionProfile(car,points,spacing),reference);
+});

@@ -19,29 +19,32 @@
   }
   const fillFor = color => 'rgba(' + color.map(v => Math.round(v)).join(',') + ',0.52)';
 
-  // Use the same gear/radius force envelope as the race at the forecast speed.
-  // Brief future shifts are not scheduled by this spatial advisory; sampling
-  // the line must never advance the watched car's transmission timer.
-  // Using wheel force (not just negative acceleration) avoids calling uphill
-  // full-throttle deceleration braking, or downhill coasting acceleration gas.
-  function forces(race, car, speed, grade, curvature = 0, acceleration = 0) {
-    const normal = 1 / Math.hypot(1, grade), mass = car.massKg;
-    const resistance = .5 * 1.225 * car.dragArea * speed * speed / mass + G * (car.rollingCoefficient * normal + grade * normal);
+  function roadResistance(car, speed, grade) {
+    const normal = 1 / Math.hypot(1, grade);
+    return .5 * 1.225 * car.dragArea * speed * speed / car.massKg + G * (car.rollingCoefficient * normal + grade * normal);
+  }
+  // Sample wheel force at the forecast speed without advancing the watched
+  // transmission. A car can still be at full throttle when slowing uphill.
+  function driveCapacity(race, car, speed, grade, curvature, acceleration, resistance, condition) {
+    const mass = car.massKg;
     const gearing = DYNAMICS?.preview(car, speed);
     const radius = gearing?.effectiveRadiusM || (car.spec.factoryDrive === 'rwd' ? car.spec.rearTireRadiusMm : car.spec.frontTireRadiusMm) / 1000;
     const retained = gearing?.torqueFactor ?? 1;
-    const condition = car.condition && CONDITION ? CONDITION.limits(car, car.condition) : null;
     const powerFactor = condition?.powerFactor ?? 1;
     const torque = car.torqueNm * powerFactor * (gearing?.totalRatio ?? car.driveReduction) * car.efficiency * retained / radius / mass;
     const power = car.powerPs * powerFactor * PS_WATTS * car.efficiency * retained / Math.max(4, speed) / mass;
-    const axle = condition && race._axleEnvelope ? race._axleEnvelope(car, speed, grade, curvature, acceleration) : null;
+    const axle = condition && race._axleEnvelope ? race._axleEnvelope(car, speed, grade, curvature, acceleration, condition) : null;
     const driven = !axle ? Infinity : car.spec.factoryDrive === 'fwd' ? axle.front : car.spec.factoryDrive === 'rwd' ? axle.rear : axle.front + axle.rear;
-    const drive = Math.max(0, Math.min(torque, power, driven / mass, race._tractionAcceleration(car, speed, grade, resistance)));
-    return { resistance, drive, brake: race._brakingCapacity(car, speed, grade, curvature), acceleration: drive - resistance };
+    return Math.max(0, Math.min(torque, power, driven / mass, race._tractionAcceleration(car, speed, grade, resistance)));
+  }
+  function forces(race, car, speed, grade, curvature, acceleration, condition) {
+    const resistance = roadResistance(car, speed, grade);
+    const drive = driveCapacity(race, car, speed, grade, curvature, acceleration, resistance, condition);
+    return { resistance, drive, brake: race._brakingCapacity(car, speed, grade, curvature, undefined, condition), acceleration: drive - resistance };
   }
 
-  function signature(race, car) {
-    const condition = car.condition && CONDITION ? CONDITION.limits(car,car.condition) : null;
+  const limitsOf = car => car?.condition && CONDITION ? CONDITION.limits(car, car.condition) : null;
+  function signature(race, car, condition) {
     // Profile rebuilds follow physical profile epochs or material condition
     // changes; sub-watt display noise must not rebuild a full lap every frame.
     const conditionKey = condition ? [condition.gripFrontFactor,condition.gripRearFactor,condition.brakeFactor,condition.powerFactor].map(v=>v.toFixed(2)).concat(Math.round(condition.regenPowerW/1000),Math.round(condition.batteryAssistPowerW/1000)) : [];
@@ -52,7 +55,7 @@
       ...conditionKey].join('|');
   }
 
-  function build(race, car) {
+  function build(race, car, condition) {
     const points = car.pathPoints || race.pathPoints, count = car.speedProfile.length, length = car.trackLength || race.track.length, spacing = length / count;
     const original = Array.from(car.speedProfile), speeds = original.slice(), release = new Array(count).fill(false);
     const grades = points.map(p => p.grade || 0), curvature = points.map(p => Math.abs(p.curvature || 0));
@@ -62,7 +65,7 @@
     const peakWindow = Math.max(1, Math.ceil(24 / spacing));
     const apexes = [];
     for (let i = 0; i < count; i++) {
-      const lateral = original[i] * original[i] * curvature[i] / Math.max(.01, race._lateralCapacity(car, original[i], grades[i]));
+      const lateral = original[i] * original[i] * curvature[i] / Math.max(.01, race._lateralCapacity(car, original[i], grades[i], false, condition));
       if (curvature[i] < .0015 || lateral < .88) continue;
       let peak = true;
       for (let k = -peakWindow; k <= peakWindow; k++) {
@@ -82,7 +85,7 @@
         // v(next)^2 = v(entry)^2 - 2 * road/air resistance * ds.
         // On a descent this can require a lower entry speed; the subsequent
         // braking pass checks that entry is reachable before showing release.
-        const resistance = forces(race, car, next, grades[i], points[i].curvature).resistance;
+        const resistance = roadResistance(car, next, grades[i]);
         const coastLimit = Math.sqrt(Math.max(0, next * next + 2 * resistance * spacing));
         speeds[i] = Math.min(speeds[i], coastLimit);
         release[i] = true;
@@ -99,25 +102,27 @@
       let change = 0;
       for (let k = count - 1; k >= 0; k--) {
         const i = mod(start + k, count), j = (i + 1) % count;
-        const f = forces(race, car, speeds[i], grades[i], points[i].curvature);
-        const cap = Math.sqrt(Math.max(0, speeds[j] * speeds[j] + 2 * (f.brake + f.resistance) * spacing));
+        const resistance = roadResistance(car, speeds[i], grades[i]);
+        const brake = race._brakingCapacity(car, speeds[i], grades[i], points[i].curvature, undefined, condition);
+        const cap = Math.sqrt(Math.max(0, speeds[j] * speeds[j] + 2 * (brake + resistance) * spacing));
         const next = Math.min(speeds[i], cap); change = Math.max(change, speeds[i] - next); speeds[i] = next;
       }
       for (let k = 0; k < count; k++) {
         const i = mod(start + k, count), j = (i + 1) % count;
-        const f = forces(race, car, speeds[i], grades[i], points[i].curvature);
-        const cap = Math.sqrt(Math.max(0, speeds[i] * speeds[i] + 2 * f.acceleration * spacing));
+        const resistance = roadResistance(car, speeds[i], grades[i]);
+        const drive = driveCapacity(race, car, speeds[i], grades[i], points[i].curvature, 0, resistance, condition);
+        const cap = Math.sqrt(Math.max(0, speeds[i] * speeds[i] + 2 * (drive - resistance) * spacing));
         const next = Math.min(speeds[j], cap); change = Math.max(change, speeds[j] - next); speeds[j] = next;
       }
       if (change < .001) break;
     }
     const samples = speeds.map((speed, i) => {
-      const f = forces(race, car, speed, grades[i], points[i].curvature);
+      const f = forces(race, car, speed, grades[i], points[i].curvature, 0, condition);
       const acceleration = (speeds[(i + 1) % count] ** 2 - speed ** 2) / (2 * spacing);
       const wheel = acceleration + f.resistance;
       const brake = clamp(-wheel / Math.max(.01, f.brake), 0, 1);
       const throttle = clamp(wheel / Math.max(.01, f.drive), 0, 1);
-      const lateralLoad = speed * speed * curvature[i] / Math.max(.01, race._lateralCapacity(car, speed, grades[i]));
+      const lateralLoad = speed * speed * curvature[i] / Math.max(.01, race._lateralCapacity(car, speed, grades[i], false, condition));
       const coastDemand = release[i] && throttle < .4 && brake < .4 ? 1 : 0;
       return { s: i * spacing, targetSpeed: speed, sourceTargetSpeed: original[i], acceleration, wheelAcceleration: wheel,
         throttle, brake, coastDemand, coast: 0, lateralLoad, grade: grades[i], lookaheadM: clamp(speed * 2, 40, 100), anticipationDemand: 0, anticipation: 0, nextBrakeM: null };
@@ -158,13 +163,13 @@
     return Object.freeze({ model: MODEL, length, spacing, samples: Object.freeze(samples), apexCount: apexes.length });
   }
 
-  function profile(race, car) {
+  function profile(race, car, condition = limitsOf(car)) {
     if (!race || !car || !car.speedProfile?.length || !(car.pathPoints || race.pathPoints)?.length) return null;
     let cars = cache.get(race); if (!cars) { cars = new WeakMap(); cache.set(race, cars); }
-    const key = signature(race, car), previous = cars.get(car);
+    const key = signature(race, car, condition), previous = cars.get(car);
     const points = car.pathPoints || race.pathPoints;
     if (previous?.source === car.speedProfile && previous.points === points && previous.key === key) return previous.result;
-    const result = build(race, car); cars.set(car, { source: car.speedProfile, points, key, result }); return result;
+    const result = build(race, car, condition); cars.set(car, { source: car.speedProfile, points, key, result }); return result;
   }
 
   function sampleProfile(data, distance) {
@@ -197,26 +202,28 @@
     if (!Number.isFinite(car?.distance) || !Number.isFinite(car?.speed) || car.speed < 0) throw new RangeError('preview requires a finite current vehicle state.');
     const origin = car.distance;
     if (distances.some(s => !Number.isFinite(s) || s < origin - 1e-8 || s - origin > 500)) throw new RangeError('preview distances must be within 0–500 metres ahead of the car.');
-    const data = profile(race, car); if (!data) return distances.map(() => null);
+    // A forecast samples many future positions, all from this same read-only vehicle state.
+    const condition = limitsOf(car), data = profile(race, car, condition); if (!data) return distances.map(() => null);
     const points = car.pathPoints || race.pathPoints, length = car.trackLength || race.track.length, spacing = length / car.speedProfile.length;
     const physical = distance => {
-      if (race.sampleForCar) {
-        const p = race.sampleForCar(car, distance);
-        return { grade: p.grade || 0, curvature:p.curvature || 0, target: race._target(car, distance) };
-      }
+      if (race.sampleForCar) return race.sampleForCar(car, distance);
       const u = mod(distance, length) / spacing, i = Math.floor(u) % points.length, t = u - Math.floor(u), j = (i + 1) % points.length;
       return { grade: (points[i].grade || 0) + ((points[j].grade || 0) - (points[i].grade || 0)) * t,
         curvature:(points[i].curvature || 0) + ((points[j].curvature || 0) - (points[i].curvature || 0)) * t,
         target: Math.sqrt(car.speedProfile[i] ** 2 + (car.speedProfile[j] ** 2 - car.speedProfile[i] ** 2) * t) };
     };
     const targetAt = distance => typeof race._target === 'function' ? race._target(car, distance) : physical(distance).target;
+    const forcesAt = (position, speed, acceleration) => {
+      const p = physical(position);
+      return forces(race, car, speed, p.grade || 0, p.curvature || 0, acceleration, condition);
+    };
     let position = origin, speed = car.speed, acceleration = Number.isFinite(car.acceleration) ? car.acceleration : 0;
-    let state = forces(race, car, speed, physical(position).grade, physical(position).curvature, acceleration), wheel = acceleration + state.resistance;
+    let state = forcesAt(position, speed, acceleration), wheel = acceleration + state.resistance;
     const requests = distances.map((distance, index) => ({distance:Math.max(origin, distance),index})).sort((a,b) => a.distance - b.distance), result = new Array(distances.length);
     for (const request of requests) {
       while (position < request.distance - 1e-8) {
         const ds = Math.min(1, request.distance - position), nextPosition = position + ds;
-        state = forces(race, car, speed, physical(position).grade, physical(position).curvature, acceleration);
+        state = forcesAt(position, speed, acceleration);
         const target = targetAt(nextPosition);
         const lower = Math.max(0, speed * speed + 2 * (-state.brake - state.resistance) * ds);
         const upper = Math.max(0, speed * speed + 2 * state.acceleration * ds);
@@ -229,7 +236,7 @@
         // after a corner starts opening. Evaluate the engine's instantaneous
         // 120 Hz control at the arrow itself, using its predicted endpoint
         // speed and the same continuous target lookahead as _advance.
-        state = forces(race, car, speed, physical(position).grade, physical(position).curvature, acceleration);
+        state = forcesAt(position, speed, acceleration);
         const dt = 1 / 120, target = targetAt(position + Math.max(.1, speed * dt));
         acceleration = clamp((target - speed) / dt, -state.brake - state.resistance, state.acceleration);
         wheel = acceleration + state.resistance;

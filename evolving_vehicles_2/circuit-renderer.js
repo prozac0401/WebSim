@@ -327,6 +327,7 @@
       return {...p,z,elevation:p.elevation==null?null:z,grade,roll};
     }
     setRace(race,{preserveCamera=false}={}){
+      this._guidanceGeometry=null;
       if(preserveCamera&&this.race?.circuit===race.circuit){
         const oldCar=this.race.cars.find(c=>c.id===this.watch)||this.race.cars[0];
         if(this._followState&&oldCar){const lap=oldCar.totalDistance??this.race.totalDistance;for(const key of ['distance','eyeDistance','goalEyeDistance','sampleDistance'])this._followState[key]-=lap;}
@@ -1107,9 +1108,20 @@
       const preview=root.RacingGuidance.displayPreview(this.race,car,distances);
       this.guidanceArrows=preview.map((p,i)=>p?{distance:distances[i],fill:p.fill,forecastAcceleration:p.forecastAcceleration,
         yellowWeight:p.displayYellowWeight,phase:p.displayPhase,transitionBands:p.displayTransitionBands}:null);
+      // Colour follows live grip and braking, but these vertices are fixed on
+      // the same road. Keep just the current window as the vehicle advances.
+      let cache=this._guidanceGeometry;
+      const path=car.motionTrajectory||car.pathPoints||this.race.pathPoints;
+      if(!cache || cache.car!==car || cache.race!==this.race || cache.road!==this.roadGeometry ||
+        cache.path!==path || cache.start!==car.standingStartDistance){
+        cache=this._guidanceGeometry={car,race:this.race,road:this.roadGeometry,path,start:car.standingStartDistance,slots:[]};
+      }
       for(let index=0;index<distances.length;index++){
         const distance=distances[index],guidance=preview[index];if(!guidance)continue;
-        this._queue({vertices:this._racingGuidanceTriangle(car,distance),fill:guidance.fill,stroke:guidance.fill,width:.45,priority:2,topSurface:true},camera,queue);
+        const slot=(first+index)%distances.length;
+        let arrow=cache.slots[slot];
+        if(!arrow || arrow.distance!==distance)arrow=cache.slots[slot]={distance,vertices:this._racingGuidanceTriangle(car,distance)};
+        this._queue({vertices:arrow.vertices,fill:guidance.fill,stroke:guidance.fill,width:.45,priority:2,topSurface:true},camera,queue);
       }
     }
     render({watch=this.watch,mode=this.mode,showLine=false}={}){

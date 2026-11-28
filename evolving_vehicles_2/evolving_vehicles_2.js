@@ -302,10 +302,24 @@ function simulate(seconds){
  if(race.finished)finishGeneration();
 }
 function toggle(){if(!race||!modelReady())return;fast=false;if(race.finished)prepareRace(stockMode()?'같은 출고 사양으로 다시 달립니다.':'같은 세대와 같은 튜닝으로 다시 달립니다.',true);running=!running;lastFrame=null;updateUI();}
+// High-speed playback can request several simulated seconds from one animation frame.
+// Run that work in small batches and yield for input and painting on slower devices.
+function advancePlayback(delta) {
+ const rate=Number($('speed').value);
+ if(!fast && rate<=4){simulate(delta*rate);return;}
+ const evaluating=fast, deadline=performance.now()+8;
+ let remaining=evaluating?12:delta*rate;
+ while(remaining>1e-9 && (evaluating?fast:running)){
+  const batch=Math.min(remaining,8*TrackRace.FIXED_DT);
+  simulate(batch);
+  remaining-=batch;
+  if(performance.now()>=deadline)break;
+ }
+}
 function frame(timestamp){
  const before=race.time;
  const delta=lastFrame===null?0:Math.min((timestamp-lastFrame)/1000,.1);lastFrame=timestamp;
- if(!manual){if(fast)simulate(12);else if(running)simulate(delta*Number($('speed').value));}
+ if(!manual && (fast||running))advancePlayback(delta);
  if(Math.abs(lastUI-race.time)>.12||race.finished&&lastUI!==race.time){updateUI();lastUI=race.time;}
  // Gear changes and an MT's neutral interval follow this render's physical
  // snapshot, independently of the slower roster/statistics refresh.
@@ -368,7 +382,7 @@ window.render_game_to_text=()=>JSON.stringify(!race?{mode:'loading',circuit:curr
  patrolLights:renderer.getPatrolInfo?.()||[],
  brakeLights:renderer.getBrakeInfo?.()||[],
  coordinateSystem:'3D local metres: x east, y south, elevation AMSL. Performance-dependent per-car racing paths. Independent timed runs. Only the watched car is drawn. Centre-aligned standing starts.',
- evaluation:{start:'standing',complete:session.evaluationRace.finished,automaticBlocked:session.automaticBlocked},
+ evaluation:{start:'standing',complete:session.evaluationComplete,automaticBlocked:session.automaticBlocked},
  guidance:window.RacingGuidance?.preview(race,watching(),[watching().distance])[0],
  guidanceArrows:renderer.guidanceArrows||[],
  visualPath:DrivingPose.info(race,watching()),environment:renderer.environment?.stats||null,pitFacilities:renderer.pits?.stats||null,elevationProfile:race.track.elevationProfile||null,elevationRefinement:race.track.elevationRefinement||null,

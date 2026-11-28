@@ -141,7 +141,13 @@
     } else state.cooldownSeconds = Math.max(0, state.cooldownSeconds - dt);
     return state;
   }
-  const api = Object.freeze({ MODEL, REFERENCES, getZones, eligible, create, update });
+  function fork(state) {
+    const copy = { ...state }, config = configs.get(state);
+    configs.set(copy, { ...config, usedPasses: Object.assign(Object.create(null), config.usedPasses) });
+    return copy;
+  }
+
+  const api = Object.freeze({ MODEL, REFERENCES, getZones, eligible, create, fork, update });
   root.NGrinShift = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
