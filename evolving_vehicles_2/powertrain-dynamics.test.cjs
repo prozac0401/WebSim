@@ -1,6 +1,7 @@
 'use strict';
 const test = require('node:test'), assert = require('node:assert/strict');
 const Dynamics = require('./powertrain-dynamics.js'), Profiles = require('./powertrain-profiles.js');
+const Telemetry = require('./powertrain-telemetry.js');
 const Evolution = require('./tuning-evolution.js'), Race = require('./race-engine.js');
 const DT = Race.FIXED_DT;
 const straight = { id: 'shift-validation', lengthM: 4800,
@@ -118,6 +119,66 @@ test('stock Supra shifts from sixth into the published power band before the lim
   assert.equal(state.gear, 6, 'renewed demand below the kickdown threshold can recover sixth');
   const rolling = carFor('supra', 'supra-3.0t-rz', 245 / 3.6);
   assert.equal(rolling.transmission.gear, 7); assert.equal(rolling.transmission.shiftCount, 0);
+});
+
+test('estimated Grandeur 2.5 and K5 LPG final upshifts preserve wheel power within the rev limit', () => {
+  const longStraight = { id: 'stock-terminal-speed', lengthM: 30000, coordinates:
+    [[400, 0], [14500, 0], [14500, 500], [0, 500], [0, 0], [400, 0]].map(([x,y]) => [x / 111195.08, y / 111195.08]) };
+  for (const [id, variant, shiftRPM, flatKph] of [
+    ['grandeur', 'grandeur-2.5', 6919.78697, 225], ['k5', 'k5-2.0lpg', 7000, 207.73731]
+  ]) {
+    const race = new Race({ circuit: longStraight, entrants: [entry(id, variant)], laps: 1, racingLine: false, conditions: false });
+    const car = race.cars[0], gearing = Dynamics.describeGearing(car), last = car.transmission.gearCount, lower = last - 1;
+    const profile = Profiles.resolve(car);
+    assert.equal(profile.ratioStatus, 'estimated'); assert.ok(profile.estimatedFields.includes('matchPowerOnFinalUpshift'));
+    close(Dynamics.upshiftRPM(gearing, lower), shiftRPM, .001);
+    for (let gear = 1; gear < lower; gear++) assert.equal(Dynamics.upshiftRPM(gearing, gear), profile.shiftRPM);
+    for (let i = 0; i < 20; i++) race.step(10);
+    close(car.speed * 3.6, flatKph, .03); close(car.targetSpeed * 3.6, flatKph, .001);
+    assert.equal(car.transmission.gear, lower); assert.ok(car.transmission.rpm < profile.maxRPM);
+
+    const shiftSpeed = Dynamics.gearSpeedAtRPM(car, lower, Dynamics.upshiftRPM(gearing, lower));
+    const rolling = carFor(id, variant, shiftSpeed * .998);
+    const hudOnly = { ...rolling, transmission: null }, hud = Telemetry.create(hudOnly);
+    assert.equal(rolling.transmission.gear, lower); assert.equal(hud.gear, lower);
+    assert.equal(Dynamics.preview(rolling, shiftSpeed * 1.001).gear, last);
+    rolling.speed = hudOnly.speed = shiftSpeed * 1.001;
+    Dynamics.advance(rolling, rolling.transmission, DT, { braking: true });
+    if (shiftRPM === profile.maxRPM) assert.equal(rolling.transmission.torqueFactor, 0, 'no drive beyond the limiter');
+    hudOnly.acceleration = 1;
+    const tickBoth = (speed, ticks) => {
+      rolling.speed = hudOnly.speed = speed;
+      for (let i = 0; i < ticks; i++) {
+        Dynamics.advance(rolling, rolling.transmission, DT, { accelerating: true });
+        Telemetry.update(hudOnly, hud, DT, { drivePowerW: 200000 });
+      }
+    };
+    tickBoth(shiftSpeed * 1.001, 120);
+    assert.equal(rolling.transmission.gear, last); assert.equal(hud.gear, last);
+    tickBoth(shiftSpeed * .996, 120);
+    assert.equal(rolling.transmission.gear, last); assert.equal(hud.gear, last);
+    tickBoth(shiftSpeed * .985, 120);
+    assert.equal(rolling.transmission.gear, lower); assert.equal(hud.gear, lower);
+    assert.equal(rolling.transmission.shiftCount, 2); assert.ok(rolling.transmission.rpm < profile.maxRPM);
+  }
+});
+
+test('K5 LPG redline cut lasts until interpolated clutch RPM drops below the limit', () => {
+  const car = carFor('k5', 'k5-2.0lpg', 200 / 3.6), profile = Profiles.resolve(car), gearing = Dynamics.describeGearing(car);
+  const from = gearing.totalRatios[4], to = gearing.totalRatios[5];
+  const halfwayRatio = from + (to - from) * .5 * DT / profile.shiftModel.upshiftDurationS;
+  car.speed = profile.maxRPM * 2 * Math.PI * gearing.effectiveRadiusM / (60 * halfwayRatio);
+  const crossing = Dynamics.advance(car, car.transmission, DT, { accelerating: true });
+  assert.equal(car.transmission.toGear, 6);
+  close(crossing.phases[0].fraction, .5);
+  assert.equal(crossing.phases[0].forceRatio, 0);
+  close(crossing.torqueFactor, .5 * profile.shiftModel.torqueRetention);
+  assert.ok(car.transmission.rpm < profile.maxRPM);
+  const overrun = carFor('k5', 'k5-2.0lpg', 200 / 3.6);
+  overrun.speed = Dynamics.gearSpeedAtRPM(overrun, 6, profile.maxRPM) * 1.01;
+  const cut = Dynamics.advance(overrun, overrun.transmission, 1, { accelerating: true });
+  assert.equal(cut.torqueFactor, 0); assert.equal(cut.forceRatio, 0);
+  assert.equal(overrun.transmission.gear, 6); assert.equal(overrun.transmission.torqueFactor, 0);
 });
 
 test('actual manual shift keeps time, distance and resistive coasting active instead of adding a time penalty', () => {

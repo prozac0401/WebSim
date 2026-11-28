@@ -1500,3 +1500,4 @@ Original prompt: 다음 시뮬레이터를 만들어 보려고 해요. 기존 �
 
 - A standing stock A90 RZ lap reproduced a 236.906 km/h plateau on Döttinger Höhe. Apply the cornering reserve to lateral grip. The 6→7 shift estimate enters the documented peak-power band at 5,000 rpm. The same lap shifts to seventh and reaches the model’s 250 km/h cap before braking.
 - Draw the watched entrant in every circuit view. Other entrants retain their independent race states and results, and selection is available through the standings.
+- All 53 stock trims were checked on a level straight. Grandeur 2.5 now reaches 225 km/h in seventh and K5 2.0 LPG reaches 207.74 km/h in fifth. Of the 53 trims, 42 reach their configured limit at sustained healthy power. Musso EV AWD uses its domestic 177 km/h registration.

@@ -19,9 +19,9 @@
     rpmScale: 'idleRPM = 0, estimated shiftRPM = 1; the HUD separately displays approximate physical RPM',
     minimumShiftIntervalSeconds: .65,
     shiftLampBlankSeconds: .12,
-    downshiftFraction: .53,
-    loadedDownshiftFraction: .82,
-    loadedPreviousGearCeilingFraction: .90,
+    downshiftFraction: DYNAMICS.MODEL.downshiftFraction,
+    loadedDownshiftFraction: DYNAMICS.MODEL.loadedDownshiftFraction,
+    loadedPreviousGearCeilingFraction: DYNAMICS.MODEL.loadedPreviousGearCeilingFraction,
     loadedDownshiftPowerFraction: .35,
     cornerFilterSeconds: .16,
     cornerEnterCurvature: .0028,
@@ -282,9 +282,7 @@
       const loadedAcceleration = car.acceleration > .18 && brakePower <= 100 && drivePower > ratedPower * MODEL.loadedDownshiftPowerFraction;
       if (data.sinceShift >= MODEL.minimumShiftIntervalSeconds) {
         if (state.gear < data.gearCount && rpm >= DYNAMICS.upshiftRPM(data.gearing, state.gear) && brakePower <= 100) state.gear++;
-        else if (state.gear > 1 && (loadedAcceleration
-          ? rpm < data.shift * MODEL.loadedDownshiftFraction && rpmFor(state.gear - 1) < data.shift * MODEL.loadedPreviousGearCeilingFraction
-          : rpm < data.shift * MODEL.downshiftFraction && rpmFor(state.gear - 1) < data.shift * .86)) state.gear--;
+        else if (state.gear > 1 && DYNAMICS.shouldDownshift(data.gearing, state.gear, rpm, rpmFor(state.gear - 1), loadedAcceleration)) state.gear--;
       }
       targetRPM = rpmFor(state.gear);
       if (oldGear !== state.gear) {

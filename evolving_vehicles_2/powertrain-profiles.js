@@ -133,6 +133,10 @@
   add('g80',['g80-2.5t-rwd','g80-2.5t-awd','g80-3.5t-rwd','g80-3.5t-awd'],'gasoline','AT',8,'genesis-g80');
   add('ioniq5',['ioniq5-standard','ioniq5-long-rwd','ioniq5-long-awd'],'electric','EV',null,'hyundai-ioniq5');
   add('grandeur',['grandeur-2.5','grandeur-3.5-fwd','grandeur-3.5-awd'],'gasoline','AT',8,'hyundai-grandeur');
+  for (const id of ['grandeur-2.5', 'k5-2.0lpg']) {
+    profiles[id].matchPowerOnFinalUpshift = true;
+    profiles[id].estimatedFields = [...profiles[id].estimatedFields, 'matchPowerOnFinalUpshift'];
+  }
   add('santafe',['santafe-2.5t-fwd','santafe-2.5t-awd'],'gasoline','DCT',8,'hyundai-santafe');
   add('santafe',['santafe-1.6hev-fwd','santafe-1.6hev-awd'],'hybrid','AT',6,'hyundai-santafe-hev',{reviewedAt:'2026-10-19',sourceIds:['hyundai-santafe-hev','hyundai-transys-hev-at']});
   add('staria',['staria-lpg'],'lpg','AT',8,'hyundai-staria');
