@@ -8,7 +8,7 @@ const primitive = extra => ({ vertices: new Float32Array([-1.8,.6,.8,-1,0,0,0,0,
   indices: new Uint16Array([0,1,2]), indexType: 2, color: [.2,.03,.04], material: 4, alpha: 1, ...extra });
 const camera = {target:{x:0,y:0,z:0},yaw:0,pitch:.2,distance:12,f:400,cx:195,cy:200,sinYaw:0,cosYaw:1,sinPitch:Math.sin(.2),cosPitch:Math.cos(.2)};
 
-function gpuFixture() {
+function gpuFixture(lighting) {
   const uniforms = new Map(), draws = [], uploads = [], shaders = [];
   let serial = 0, bound, color, depthWrite = true;
   const gl = new Proxy({
@@ -29,14 +29,22 @@ function gpuFixture() {
   const canvas={width:390,height:400,getContext:()=>gl,addEventListener(){}};
   const context={document:{createElement:()=>canvas}};
   vm.runInNewContext(source('vehicle-surfaces.js'),context);
-  const surface=new context.VehicleSurfaces(); assert.equal(surface.available,true);
+  const surface=new context.VehicleSurfaces(null,lighting); assert.equal(surface.available,true);
   const body=primitive({material:0,color:[.3,.5,.7]}),lamp=primitive({brakeLight:{role:'stop'}});
   const data={primitives:[body,lamp],fallbackPrimitives:[body,lamp]};
   const mesh={manufacturer:data,length:4.5,width:1.8,height:1.4,modelScale:[1,1,1],modelOffset:[0,0,0]};
   const render=entries=>{draws.length=0;assert.equal(surface.render(entries,camera,390,400),canvas);return draws;};
   const entry=(id,intensity,selected=false)=>({car:{id,brakeLightState:{on:intensity>0,intensity}},position:{x:id,y:0,elevation:0},mesh,selected});
-  return {surface,draws,uploads,shaders,body,lamp,data,mesh,render,entry};
+  return {surface,draws,uploads,shaders,uniforms,body,lamp,data,mesh,render,entry};
 }
+
+test('EV2 opts into a world-space sun while the shared default vehicle renderer and brake signals remain independent',()=>{
+  const lighting=require('./sunset-lighting.js'),lit=gpuFixture(lighting),neutral=gpuFixture();
+  assert.deepEqual(lit.uniforms.get('uSunDirection'),lighting.direction);
+  assert.equal(neutral.uniforms.has('uSunDirection'),false);
+  const lamps=f=>f.render([f.entry(1,.8),f.entry(2,0)]).map(({brake,tint,opacity})=>({brake,tint,opacity}));
+  assert.deepEqual(lamps(lit),lamps(neutral));
+});
 
 function canvasRenderer(mesh, extra = {}) {
   const context={...extra};vm.runInNewContext(source('circuit-renderer.js'),context);

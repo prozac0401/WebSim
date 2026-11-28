@@ -11,7 +11,7 @@ const rgb=hex=>{
 const materials={paint:0,glass:1,rubber:2,chrome:3,light:4,interior:2,plastic:2};
 const defaultBrakeTint=[1,.18,.06];
 class VehicleSurfaces {
- constructor(onUpdate) {
+ constructor(onUpdate, sunsetLighting) {
   this.canvas=document.createElement('canvas');this.cache=new Map();this.assetCache=new Map();this.lodCache=new WeakMap();this.textures=new Map();this.repeatTextureKeys=new Map();this.textureGeneration=0;this.available=false;this.onUpdate=onUpdate;
   try {
    this.gl=this.canvas.getContext('webgl',{alpha:true,antialias:true,premultipliedAlpha:true,preserveDrawingBuffer:true,powerPreference:'high-performance'});
@@ -48,26 +48,41 @@ class VehicleSurfaces {
     uniform vec4 uPaint;uniform sampler2D uFlakes;
     uniform sampler2D uTexture;uniform bool uHasTexture;uniform bool uOpaqueTexture;uniform float uOpacity;uniform float uBrake;uniform float uBrakeBoost;uniform vec3 uBrakeTint;
     varying vec3 vPhotoA;varying vec3 vPhotoB;uniform bool uPhotoMode;uniform sampler2D uPhotoTextureA;uniform sampler2D uPhotoTextureB;uniform float uPhotoBlend;
+    uniform vec3 uSunDirection;
+    vec3 sunsetReflection(vec3 ray,float sharpness){
+     float facing=smoothstep(-.35,.96,dot(ray.xy,uSunDirection.xy));
+     float band=1.0-smoothstep(0.0,.50,abs(ray.z-uSunDirection.z));
+     vec3 horizon=mix(vec3(.47,.47,.53),vec3(.95,.57,.33),facing);
+     vec3 sky=mix(vec3(.32,.44,.62),horizon,band);
+     vec3 reflected=mix(vec3(.065,.075,.076),sky,smoothstep(-.09,.09,ray.z));
+     return reflected+vec3(1.12,.80,.45)*pow(max(0.0,dot(ray,uSunDirection)),sharpness);
+    }
     vec3 shade(vec3 base,float material){
      vec3 N=normalize(vNormal),V=normalize(uEye-vWorld);if(dot(N,V)<0.0)N=-N;
-     vec3 L=normalize(vec3(-.35,-.50,.85)),H=normalize(L+V);
+     // The drift renderer, projected photos and emissive lenses retain their
+     // existing calibrated lighting. The non-EV2 shader folds this to false.
+     bool sunset=${sunsetLighting ? '!uPhotoMode && uPaint.z>=0.0 && material<=1.5' : 'false'};
+     vec3 L=sunset?uSunDirection:normalize(vec3(-.35,-.50,.85)),H=normalize(L+V);
      float ndl=max(0.0,dot(N,L)),fres=pow(1.0-max(0.0,dot(N,V)),4.0);
+     vec3 direct=sunset?vec3(1.12,.99,.86):vec3(1.0);
      float sky=.5+.5*N.z;vec3 c;
      if(material>3.5){c=base*(.88+.12*ndl);}
      else if(material>2.5){c=base*(.32+.38*ndl)+vec3(.50)*pow(max(0.0,dot(N,H)),90.0)+vec3(.25)*fres;}
      else if(material>1.5){c=base*(.52+.48*ndl);}
      else if(material>.5){
       vec3 R=reflect(-V,N);float horizon=smoothstep(-.12,.22,R.z);
-      float strip=pow(max(0.0,dot(R,normalize(vec3(.2,-.65,.75)))),24.0);
-      c=base*.48+mix(vec3(.07,.085,.09),vec3(.37,.44,.47),horizon)*(.22+.52*fres)+vec3(.32)*strip;
+      if(sunset) c=base*.48+sunsetReflection(R,60.0)*(.23+.52*fres);
+      else {
+       float strip=pow(max(0.0,dot(R,normalize(vec3(.2,-.65,.75)))),24.0);
+       c=base*.48+mix(vec3(.07,.085,.09),vec3(.37,.44,.47),horizon)*(.22+.52*fres)+vec3(.32)*strip;
+      }
      }
      else {
       vec3 R=reflect(-V,N);float horizon=smoothstep(-.18,.3,R.z);
-      float broad=pow(max(0.0,dot(R,normalize(vec3(.25,-.65,.72)))),18.0);
-      float ceiling=pow(max(0.0,dot(R,normalize(vec3(-.5,.4,.77)))),7.0);
       float highlight=pow(max(0.0,dot(N,H)),95.0);
       float fill=max(0.0,dot(N,normalize(vec3(.2,.8,.5))));
-      vec3 environment=mix(vec3(.055,.065,.065),vec3(.29,.34,.36),horizon)+vec3(.60)*broad+vec3(.20)*ceiling;
+      vec3 diffuse=vec3(.48+.34*ndl+.22*fill+.09*sky);
+      if(sunset) diffuse+=.34*ndl*(direct-vec3(1.0));
       if(uPaint.x>0.0){
        // Body-local, mip-filtered flakes stay attached to the paint. The coat
        // and pearl tint respond to light/view direction, never a baked photo.
@@ -81,17 +96,30 @@ class VehicleSurfaces {
        // boundary independently of the pigment. The former broad lobe read as
        // a diffuse matte finish, including on factory gloss solid colors.
        float edge=smoothstep(-.05-rough*.08,.10+rough*.12,R.z);
-       vec3 coatEnvironment=mix(vec3(.025,.035,.05),vec3(.50,.59,.70),edge);
-       coatEnvironment+=vec3(1.35)*pow(max(0.0,dot(R,normalize(vec3(.2,-.65,.75)))),mix(110.0,12.0,rough));
-       coatEnvironment+=vec3(.62)*pow(max(0.0,dot(R,normalize(vec3(-.5,.4,.77)))),mix(65.0,8.0,rough));
+       vec3 coatEnvironment;
+       if(sunset) coatEnvironment=sunsetReflection(R,mix(125.0,16.0,rough));
+       else {
+        coatEnvironment=mix(vec3(.025,.035,.05),vec3(.50,.59,.70),edge);
+        coatEnvironment+=vec3(1.35)*pow(max(0.0,dot(R,normalize(vec3(.2,-.65,.75)))),mix(110.0,12.0,rough));
+        coatEnvironment+=vec3(.62)*pow(max(0.0,dot(R,normalize(vec3(-.5,.4,.77)))),mix(65.0,8.0,rough));
+       }
        // Negative pearl marks only inferred photo-fill panels. Their subtle
        // extra reflection is neutral so it cannot tint the baked body photos.
        if(uPaint.z<0.0)coatEnvironment=vec3(dot(coatEnvironment,vec3(.2126,.7152,.0722)));
-       c=pigment*(.48+.34*ndl+.22*fill+.09*sky)*(1.0-.14*coat*fres);
+       c=pigment*diffuse*(1.0-.14*coat*fres);
        c+=coatEnvironment*(.12+.62*fres)*coat;
-       c+=vec3(.52)*pow(max(0.0,dot(N,H)),mix(260.0,35.0,rough))*coat;
+       c+=direct*.52*pow(max(0.0,dot(N,H)),mix(260.0,35.0,rough))*coat;
        c+=sqrt(max(base,vec3(0.0)))*(.16*uPaint.y)*sheen+vec3(grain*.10*uPaint.y*sheen);
-      }else c=base*(.48+.34*ndl+.22*fill+.09*sky)+environment*(.18+.56*fres)+vec3(.22)*highlight;
+      }else {
+       vec3 environment;
+       if(sunset) environment=sunsetReflection(R,48.0);
+       else {
+        float broad=pow(max(0.0,dot(R,normalize(vec3(.25,-.65,.72)))),18.0);
+        float ceiling=pow(max(0.0,dot(R,normalize(vec3(-.5,.4,.77)))),7.0);
+        environment=mix(vec3(.055,.065,.065),vec3(.29,.34,.36),horizon)+vec3(.60)*broad+vec3(.20)*ceiling;
+       }
+       c=base*diffuse+environment*(.18+.56*fres)+direct*.22*highlight;
+      }
      }
      return c;
     }
@@ -111,6 +139,10 @@ class VehicleSurfaces {
    const compile=(kind,source)=>{const shader=gl.createShader(kind);gl.shaderSource(shader,source);gl.compileShader(shader);if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(shader));return shader;};
    this.program=gl.createProgram();gl.attachShader(this.program,compile(gl.VERTEX_SHADER,vertex));gl.attachShader(this.program,compile(gl.FRAGMENT_SHADER,fragment));gl.linkProgram(this.program);
    if(!gl.getProgramParameter(this.program,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(this.program));
+   if(sunsetLighting){
+    gl.useProgram(this.program);
+    gl.uniform3fv(gl.getUniformLocation(this.program,'uSunDirection'),sunsetLighting.direction);
+   }
    this.attributes=Object.fromEntries(['aPosition','aNormal','aColor','aMaterial','aUV'].map(n=>[n,gl.getAttribLocation(this.program,n)]));
    this.uniforms=Object.fromEntries(['uCar','uPose','uTarget','uCamera','uViewport','uClip','uEye','uModelScale','uModelOffset','uWheel','uWheelSteer','uPaint','uFlakes','uTexture','uHasTexture','uOpaqueTexture','uOpacity','uBrake','uBrakeBoost','uBrakeTint','uPhotoMode','uPhotoMatrixA','uPhotoMatrixB','uPhotoTextureA','uPhotoTextureB','uPhotoBlend'].map(n=>[n,gl.getUniformLocation(this.program,n)]));
    this.uintIndices=gl.getExtension('OES_element_index_uint');

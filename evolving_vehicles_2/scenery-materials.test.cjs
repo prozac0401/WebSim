@@ -30,7 +30,7 @@ test('each real venue has textured pit walls while windows, graphics and paint k
     assert.ok(faces.some(f => f.kind === 'pit-building'), circuit.id);
   }
   for (const kind of ['pit-roof','pit-garage','pit-window']) assert.ok(covered.has(kind));
-  for (const kind of ['pit-facade-accent','road-asphalt','painted-runoff','wall-advertisement','grandstand-seat-upper','timing-gantry','tree-shadow']) {
+  for (const kind of ['pit-facade-accent','road-marking','painted-runoff','wall-advertisement','grandstand-seat-upper','timing-gantry','tree-shadow']) {
     assert.equal(materialFor({kind}), 0, kind);
   }
 });

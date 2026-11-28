@@ -30,7 +30,8 @@ function mockGL(textured){
  });
  if(textured){
   log.detailUploads=0;log.mipmaps=0;
-  Object.assign(gl,{createTexture:()=>({id:++id}),bindTexture(){},texImage2D(){log.detailUploads++;},
+  Object.assign(gl,{TEXTURE0:33984,TEXTURE1:33985,activeTexture(){},uniform1i:(location,value)=>uniforms.set(location,value),
+   createTexture:()=>({id:++id}),bindTexture(){},texImage2D(){log.detailUploads++;},
    texParameteri(){},generateMipmap(){log.mipmaps++;},deleteTexture(t){log.deleted.push(t);}});
  }
  return gl;
@@ -67,7 +68,7 @@ test('world matrix matches renderer projection, exact near clipping and conserva
  }
 });
 
-test('mixed mapped and plain faces share a single immutable world draw and one repeating texture',()=>{
+test('mixed mapped and plain faces share a single immutable world draw and reusable tiled textures',()=>{
  const materials=require('./scenery-materials.js');require('./scenery-texture.js');
  harness((surface,gl)=>{
   const panel=worldFace(0,'#777777',{kind:'pit-building'}),plain=worldFace(1);
@@ -85,14 +86,37 @@ test('mixed mapped and plain faces share a single immutable world draw and one r
   assert.equal(data[start+2],1);
   surface.renderScene(scene,c,[],32,32,2);
   assert.equal(gl.log.draws.length,2);assert.equal(surface.sceneStats.staticUploads,1);
-  assert.equal(gl.log.detailUploads,1);assert.equal(gl.log.mipmaps,1);
+  assert.equal(gl.log.detailUploads,2);assert.equal(gl.log.mipmaps,2);
   assert.equal(surface.sceneStats.cpuProjectedFaces,0);
   surface.render([projected],32,32);
   assert.equal(gl.attributes.get(3).stride,44);
   surface.render([dynamicFace(2,'#ffffff')],32,32);
   assert.equal(gl.enabled.has(3),false);assert.equal(gl.attributes.get(0).stride,28);
-  const texture=surface.detailTexture;surface.dispose();
-  assert.ok(gl.log.deleted.includes(texture));
+  const textures=[surface.detailTexture,surface.asphaltTexture];surface.dispose();
+  assert.ok(textures.every(texture=>gl.log.deleted.includes(texture)));
+ },true);
+});
+
+test('wet and dry pavement use the same immutable scene and match the projected renderer lighting uniforms',()=>{
+ require('./scenery-materials.js');require('./scenery-texture.js');
+ harness((surface,gl)=>{
+  const face=worldFace(0,'#596061',{kind:'asphalt'}),scene={faces:[face]},c=camera();
+  const options={surface:'wet',camera:c,sun:{x:1,y:0,z:.12}};
+  const uniform=(draw,name)=>draw.uniforms.get(draw.program.id+':'+name);
+  surface.renderScene(scene,c,[],32,32,1,options);
+  const staticWet=gl.log.draws.at(-1);
+  assert.equal(uniform(staticWet,'uRoadEye')[3],1);
+  assert.ok(uniform(staticWet,'uReflection')[0]<0);
+  assert.equal(uniform(staticWet,'uAsphalt'),1);
+  surface.renderScene(scene,c,[],32,32,1,{surface:'dry'});
+  assert.equal(uniform(gl.log.draws.at(-1),'uRoadEye')[3],0);
+  assert.equal(surface.sceneStats.staticUploads,1,'the weather switch only changes uniforms');
+  const projected=Surface.projectFace(face,c,32,32);
+  surface.render([projected],32,32,1,options);
+  const screenWet=gl.log.draws.at(-1);
+  assert.deepEqual(uniform(screenWet,'uRoadEye'),uniform(staticWet,'uRoadEye'));
+  assert.deepEqual(uniform(screenWet,'uReflection'),uniform(staticWet,'uReflection'));
+  assert.equal(gl.log.draws.length,3,'one opaque draw in each of the three frames');
  },true);
 });
 
