@@ -1,4 +1,4 @@
-/* Perspective renderer. Display terrain uses a 1.75x elevation gain while
+/* Perspective renderer. The surveyed Nordschleife uses true-scale relief. Other tracks use 1.75x while
  * source elevations and race physics retain real metres AMSL. Off-road heights and
  * individual tree shapes remain estimates. Vehicle assets carry their sources. */
 (function (root) {
@@ -288,7 +288,29 @@
       if(center){
         z=center.z;grade=center.grade;
         const half=(car?.wheelbaseM||car?.spec?.wheelbaseMm/1000||0)/2;
-        if(half>0){
+        const wheelTrack=car?.trackWidthM||1.6;
+        if(half>0 && this.roadGeometry.nearBank?.(center.s, 2*half+wheelTrack)){
+          // Place all four wheel contacts using the same roll-then-pitch
+          // rotation as the vehicle mesh. Axle and side means fit the rigid
+          // chassis even where the two axles straddle the slab differently.
+          const ca=Math.cos(p.angle),sa=Math.sin(p.angle);
+          for(let i=0;i<8;i++){
+            const cp=1/Math.hypot(1,grade),sp=grade*cp,cr=Math.cos(roll),sr=Math.sin(roll);
+            const heights=[];
+            for(const along of [-half,half]) for(const side of [-wheelTrack/2,wheelTrack/2]){
+              const forward=along*cp-side*sr*sp,lateral=side*cr;
+              const q=surface({...p,x:p.x+forward*ca-lateral*sa,y:p.y+forward*sa+lateral*ca,z,elevation:z},center.s);
+              if(q)heights.push(q.z);
+            }
+            if(heights.length!==4)break;
+            const [rearLeft,rearRight,frontLeft,frontRight]=heights;
+            const pitch=Math.asin(clamp((frontLeft+frontRight-rearLeft-rearRight)/(4*half),-.999,.999));
+            const nextRoll=Math.asin(clamp((rearRight+frontRight-rearLeft-frontLeft)/(2*wheelTrack*Math.cos(pitch)),-.999,.999));
+            const nextGrade=Math.tan(pitch),delta=Math.max(Math.abs(nextGrade-grade),Math.abs(nextRoll-roll));
+            grade=nextGrade;roll=nextRoll;z=(rearLeft+rearRight+frontLeft+frontRight)/4;
+            if(delta<1e-7)break;
+          }
+        }else if(half>0){
           // A rigid body rests on a finite wheelbase, not one tangent point.
           // Use the current support heights, without temporal pitch/height lag.
           let front,rear;
@@ -299,22 +321,6 @@
             grade=(front.z-rear.z)/(2*run);
           }
           if(front&&rear)z=(front.z+rear.z)/2;
-        }
-        if(car && this.roadGeometry.bankAt?.(center.s,-this.race.track.width/2).heightM){
-          // Support a car straddling the concrete/asphalt crease on its axles.
-          const width=car.trackWidthM||1.6, nx=-Math.sin(p.angle),ny=Math.cos(p.angle);
-          const stations=half>0?[-half,half]:[0],left=[],right=[];
-          for(const along of stations){
-            for(const sign of [-1,1]){
-              const run=along/Math.hypot(1,grade),side=sign*width/2;
-              const q=surface({...p,x:p.x+run*ny+side*nx,y:p.y-run*nx+side*ny,z,elevation:z},center.s);
-              if(q)(sign<0?left:right).push(q.z);
-            }
-          }
-          if(left.length===stations.length&&right.length===stations.length){
-            const l=left.reduce((a,b)=>a+b)/left.length,r=right.reduce((a,b)=>a+b)/right.length;
-            roll=Math.atan((r-l)/width);z=(r+l)/2;
-          }
         }
       }else if(this.roadGeometry?.stats?.method==='legacy-offset-fallback'){
         const support=root.DrivingPose?.curveBodySupport?.(this.race,car,p,this.elevationScale);
@@ -338,7 +344,7 @@
       }
       this.race=race;
       const metadata=root.TrackEnvironmentData?.[race.track.id]?.metadata;
-      this.elevationScale=metadata?.terrainVerticalScale===1?1:ELEVATION_EXAGGERATION;
+      this.elevationScale=(metadata?.terrainVerticalScale??race.circuit?.terrainVerticalScale)===1?1:ELEVATION_EXAGGERATION;
       // Scale only ground elevation. Scenery is rebuilt on this display track,
       // so cars, trees and buildings retain their original physical dimensions.
       this.displayTrack={...race.track,bankHeightScale:this.elevationScale,points:race.track.points.map(p=>({...p,z:this._displayHeight(p.z||0)})),

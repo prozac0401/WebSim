@@ -10200,6 +10200,7 @@
     "roadProfileFile": "elevation/de-20832-dgm1.json",
     "description": "독일 아이펠 산지를 한 바퀴 도는 20.832 km의 북쪽 순환 코스입니다. T13 부근에서 출발해 시계 방향으로 달립니다.",
     "sourceNote": "지도 중심선 20.746 km를 공식 랩 길이에 맞췄습니다. 도로 폭은 지도에 기록된 구간별 폭(7–12 m)을 구간 길이로 가중 평균한 8.66 m를 사용합니다.",
+    "terrainVerticalScale": 1,
     "bankedSections": [
       {
         "id": "caracciola-karussell-concrete",
