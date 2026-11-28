@@ -92,7 +92,7 @@ function prepareRace(note,keepWatch=false,continuation=false){
  $('pits').hidden=!renderer.pits?.focus;
  $('pit-note').replaceChildren(document.createTextNode(renderer.pits?.stats.features?'피트·서비스 시설: 실제 사진과 배치도를 참고한 근사 재구성입니다. 건물 높이와 세부 형태는 추정이며, 드라이빙센터의 대기·정비 구역은 레이스 피트와 구분합니다. ':'피트·서비스 시설: 위치가 확인된 자료가 충분하지 않아 시설을 임의로 배치하지 않았습니다. '));
  const pitLink=document.createElement('a');pitLink.href='data/pits/README.md';pitLink.textContent='피트 사진·시설별 출처 ↗';$('pit-note').append(pitLink);
- $('circuit-subtitle').textContent=c.country+' / '+c.nameEn+' / 지도 '+(c.lengthM/1000).toFixed(3)+' km';
+ $('circuit-subtitle').textContent=c.country+' / '+c.nameEn+' / '+(race.entryRoute?'BTG '+(race.entryRoute.timedLength/1000).toFixed(1)+' km · 전체 ':'지도 ')+(c.lengthM/1000).toFixed(3)+' km';
  $('circuit-description').textContent=[c.description,c.sourceNote].filter(Boolean).join(' ');
  $('map-source').href=c.sourceUrl;$('map-source').textContent=c.attribution||c.source;
  $('map-license').href=c.licenseUrl||(c.countryCode==='KR'?'data/LICENSE.ODbL-1.0.txt':'data/LICENSE.f1-circuits.txt');
@@ -134,6 +134,8 @@ function draw(){if(race){renderer.render({watch,mode:camera,showLine:$('show-lin
 function setCamera(mode){renderer.setView(mode);camera=renderer.mode;['overview','follow','follow-classic','top','eau-rouge','pits'].forEach(id=>$(id).setAttribute('aria-pressed',String(id===camera)));draw();}
 function updateElevation(){
  const t=race.track,car=watching(),points=t.points;$('elevation-plot').hidden=!t.hasElevation;
+ $('elevation-origin').textContent=car.entry?'T13 기준 0 km':'출발 0 km';
+ $('elevation-chart').setAttribute('aria-label',car.entry?'T13부터 한 바퀴의 고도. 세로선은 관찰 차량의 현재 위치입니다.':'출발선부터 한 바퀴까지의 지형 고도. 세로선은 선택 차량의 현재 위치입니다.');
  if(!t.hasElevation){$('elevation-range').textContent='고도 데이터 없음';return;}
  const low=t.elevationMin,high=t.elevationMax,range=Math.max(2,high-low);
  const coords=[...points,points[0]].map((p,i)=>(i/points.length*1000).toFixed(2)+','+(82-(p.z-low)/range*74).toFixed(2)),line='M'+coords.join(' L');
@@ -225,6 +227,36 @@ function updatePaintUI(car){
  if(select.dataset.vehicle!==key){select.replaceChildren(...colors.map(p=>new Option(p.name+(p.code?' · '+p.code:'')+(p.finish==='matte'&&!p.name.includes('무광')?' · 무광':''),p.id)));select.dataset.vehicle=key;}
  select.value=renderer.getPaintInfo(car)?.id||colors[0].id;
 }
+const ENTRY_PHASES = Object.freeze({
+ approach:'차단기 접근', waiting:'차단기 대기', opening:'차단기 올라가는 중', released:'진입로 서행',
+ outlap:'교량까지 이동', between:'BTG 구간 종료', returning:'차단기로 복귀', dnf:'주행 중단'
+});
+function entryLabel(car){
+ return car.entry && ENTRY_PHASES[car.entry.phase];
+}
+function updateTurnIndicator(car){
+ const lamp=$('turn-indicator'),side=car.entry?.indicator;
+ if(!side){if(!lamp.hidden)lamp.hidden=true;return;}
+ if(lamp.hidden||lamp.dataset.side!==side){
+  lamp.hidden=false;lamp.dataset.side=side;
+  lamp.textContent=side==='left'?'◀':'▶';
+  lamp.setAttribute('aria-label',side==='left'?'좌측 방향지시등':'우측 방향지시등');
+ }
+ lamp.classList.toggle('lit',car.entry.indicatorOn);
+}
+function updateTiming(car,leader){
+ const tourist=!!car.entry, phase=entryLabel(car);
+ $('tourist-hud').hidden=!tourist;
+ $('time-stat-label').textContent=tourist?'관찰 차량 BTG 누적':'레이스 시간';
+ const elapsed=tourist?race.elapsedForCar(car):race.time;
+ $('time-stat').textContent=elapsed>0?fTime(elapsed):'00:00.000';
+ $('lap-stat').textContent=leader.entry&&leader.timingStartedAt==null?'계측 대기':Math.min(race.laps,leader.lap+1)+' / '+race.laps;
+ if(!tourist)return;
+ const lapTime=race.lapElapsedForCar(car);
+ $('tourist-phase').textContent=car.finished?'BTG 완주':phase||'BTG · '+Math.min(race.laps,car.lap+1)+' / '+race.laps;
+ $('tourist-clock').textContent=lapTime>0?fTime(lapTime):'00:00.000';
+ updateTurnIndicator(car);
+}
 function updateUI(){
  if(!race)return;const order=race.standings(),car=watching(),leader=order[0],spec=car.spec,p=car.entrant,stock=stockMode(),ready=modelReady();
  updateModelStatus();
@@ -233,18 +265,18 @@ function updateUI(){
  $('reset').textContent=stock?'↻ 같은 구성 재주행':'↻ 같은 세대 재주행';
  $('start').setAttribute('aria-pressed',String(running));$('start').disabled=!ready;$('step').disabled=!ready||race.finished;$('evaluate').disabled=!ready||race.finished||fast;$('evaluate').textContent=fast?'평가 중…':stock?'출고 성능 빠른 평가':'이번 세대 빠른 평가';
  $('next-generation').disabled=!ready||stock||!race.finished;$('race-status').textContent=!ready?'차량 외형 준비':race.finished?(stock?'출고 비교 완료':'세대 평가 완료'):fast?'빠른 평가 중':running?'● 레이스 진행 중':race.time>0?'일시정지':'출발 준비';
- $('time-stat').textContent=race.time>0?fTime(race.time):'00:00.000';$('lap-stat').textContent=Math.min(race.laps,leader.lap+1)+' / '+race.laps;
+ updateTiming(car,leader);
  $('best-stat').textContent=fTime(Math.min(...race.cars.map(c=>c.bestLap||Infinity)));$('finish-stat').textContent=race.cars.filter(c=>c.finished).length+' / '+race.cars.length;
  const focus=$('standings').contains(document.activeElement)?document.activeElement:null;
- order.forEach((c,i)=>{const row=$('standings').querySelector('[data-car="'+c.id+'"]');row.classList.toggle('selected',c.id===car.id);row.querySelector('button').setAttribute('aria-pressed',String(c.id===car.id));row.querySelector('.rank').textContent=i+1;row.children[1].textContent=(c.speed*3.6).toFixed(0)+' km/h';row.children[2].textContent=c.dnf?'중단':c.finished?'완주':Math.min(race.laps,c.lap+1)+' / '+race.laps;row.children[3].textContent=fTime(c.bestLap);row.children[4].textContent=c.dnf?c.distance.toFixed(0)+' m':c.finished?fTime(c.finishTime):i===0?'LEADER':'+'+Math.max(0,(race.progressForCar(leader)-race.progressForCar(c))*race.track.centerlineLength).toFixed(0)+' m';if($('standings').children[i]!==row)$('standings').insertBefore(row,$('standings').children[i]||null);});
+ order.forEach((c,i)=>{const row=$('standings').querySelector('[data-car="'+c.id+'"]');row.classList.toggle('selected',c.id===car.id);row.querySelector('button').setAttribute('aria-pressed',String(c.id===car.id));row.querySelector('.rank').textContent=i+1;row.children[1].textContent=(c.speed*3.6).toFixed(0)+' km/h';row.children[2].textContent=c.dnf?'중단':c.finished?'완주':entryLabel(c)||Math.min(race.laps,c.lap+1)+' / '+race.laps;row.children[3].textContent=fTime(c.bestLap);row.children[4].textContent=c.dnf?c.distance.toFixed(0)+' m':c.finished?fTime(c.finishTime):c.entry&&c.timingStartedAt==null?'계측 대기':i===0?'LEADER':'+'+Math.max(0,(race.progressForCar(leader)-race.progressForCar(c))*(c.entry?race.entryRoute.timedLength:race.track.centerlineLength)).toFixed(0)+' m';if($('standings').children[i]!==row)$('standings').insertBefore(row,$('standings').children[i]||null);});
  if(focus&&document.activeElement!==focus)focus.focus({preventScroll:true});
  $('watch-number').textContent=String(car.index+1).padStart(2,'0');$('watch-name').textContent=vehicles.find(v=>v.id===car.vehicleId).name;$('drive-stat').textContent={fwd:'전륜',rwd:'후륜',awd:'사륜'}[spec.factoryDrive]||spec.factoryDrive;
  $('trim-stat').textContent=p.variantLabel;$('velocity-stat').textContent=(car.speed*3.6).toFixed(0);
  const phase=car.dnf?'dnf':car.finished?'finished':race.time===0?'ready':car.phase;
- $('phase-stat').textContent={ready:'출발 준비',finished:'완주',dnf:'주행 중단',accelerating:'가속 중',braking:'감속 중',cornering:'코너링',cruising:'속도 유지'}[phase]||'주행 중';$('phase-stat').dataset.phase=phase;
- $('car-progress').style.width=(car.finished?100:(race.progressForCar(car)%1)*100)+'%';$('power-stat').textContent=Math.round(car.powerPs)+' PS';$('mass-stat').textContent=Math.round(car.massKg).toLocaleString('ko-KR')+' kg';$('torque-stat').textContent=Math.round(car.torqueNm)+' Nm';$('last-lap-stat').textContent=fTime(car.lapTimes.at(-1));
+ $('phase-stat').textContent=entryLabel(car)||{ready:'출발 준비',finished:'완주',dnf:'주행 중단',accelerating:'가속 중',braking:'감속 중',cornering:'코너링',cruising:'속도 유지'}[phase]||'주행 중';$('phase-stat').dataset.phase=phase;
+ $('car-progress').style.width=(car.finished?100:Math.max(0,race.progressForCar(car)%1)*100)+'%';$('power-stat').textContent=Math.round(car.powerPs)+' PS';$('mass-stat').textContent=Math.round(car.massKg).toLocaleString('ko-KR')+' kg';$('torque-stat').textContent=Math.round(car.torqueNm)+' Nm';$('last-lap-stat').textContent=fTime(car.lapTimes.at(-1));
  const pos=race.sampleForCar(car,car.distance);$('elevation-stat').textContent=pos.elevation==null?'—':pos.elevation.toFixed(1)+' m';$('grade-stat').textContent=race.track.hasElevation?(pos.grade>=0?'+':'−')+Math.abs(pos.grade*100).toFixed(1)+'%':'—';
- const cursor=car.finished?1000:pos.centerS/race.track.centerlineLength*1000;$('elevation-cursor').setAttribute('x1',cursor);$('elevation-cursor').setAttribute('x2',cursor);
+ const cursor=car.finished&&!car.entry?1000:pos.centerS/race.track.centerlineLength*1000;$('elevation-cursor').setAttribute('x1',cursor);$('elevation-cursor').setAttribute('x2',cursor);
  $('vehicle-source').href=spec.sourceUrl||(window.CircuitVehicleSpecs||VehicleSpecs)[car.vehicleId].sourceUrl;$('vehicle-source').textContent='출고 사양 출처 ↗';
  if(imageId!==car.vehicleId){imageId=car.vehicleId;const art=VehicleArtwork[imageId];
   if(ManufacturerModels.requiresAsset(imageId)){const image=document.createElement('img');image.src='assets/reference/'+imageId+'-model-preview.png'+(['g70','supra'].includes(imageId)?'?v=20261027-handedness-2':['bmw_m2','gr86','k5'].includes(imageId)?'?v=20261019-finish-1':'');image.alt='';image.style.cssText='width:100%;height:100%;object-fit:contain';$('car-image').replaceChildren(image);}
@@ -297,7 +329,7 @@ function simulate(seconds){
   if(fast){fast=false;running=true;}
   for(const t of transitions)recordEvaluation(t.results,t.completedGeneration);
   generation=session.generation;stockRun=session.stockRun;population=session.population;
-  prepareRace(stockMode()?'출고 상태 '+stockRun+'회차 · 출발선에서 0 km/h로 다음 측정을 시작합니다.':generation+'세대 · 출발선에서 0 km/h로 다음 측정을 시작합니다.',true,true);
+  prepareRace(stockMode()?'출고 상태 '+stockRun+'회차 · 다음 측정을 시작합니다.':generation+'세대 · 다음 측정을 시작합니다.',true,true);
  }
  if(race.finished)finishGeneration();
 }
@@ -324,6 +356,7 @@ function frame(timestamp){
  // Gear changes and an MT's neutral interval follow this render's physical
  // snapshot, independently of the slower roster/statistics refresh.
  updatePowertrainHUD(watching());
+ if(watching().entry)updateTurnIndicator(watching());
  const cameraMoved=renderer.advanceCamera(delta,{watch,snap:fast||manual});
  if(running||fast||before!==race.time||cameraMoved)draw();requestAnimationFrame(frame);
 }
@@ -381,13 +414,14 @@ window.render_game_to_text=()=>JSON.stringify(!race?{mode:'loading',circuit:curr
  watchIdentity:{uid:watching().uid,variantId:watching().entrant.variantId,variantLabel:watching().entrant.variantLabel,speedKmh:watching().speed*3.6},
  patrolLights:renderer.getPatrolInfo?.()||[],
  brakeLights:renderer.getBrakeInfo?.()||[],
- coordinateSystem:'3D local metres: x east, y south, elevation AMSL. Performance-dependent per-car racing paths. Independent timed runs. Only the watched car is drawn. Centre-aligned standing starts.',
- evaluation:{start:'standing',complete:session.evaluationComplete,automaticBlocked:session.automaticBlocked},
- guidance:window.RacingGuidance?.preview(race,watching(),[watching().distance])[0],
+ coordinateSystem:(race.entryRoute?'Tourist access and BTG flying timing. ':'')+'3D local metres: x east, y south, elevation AMSL. Performance-dependent per-car racing paths. Independent timed runs. Only the watched car is drawn.',
+ tourist:watching().entry?{phase:watching().entry.phase,gateOpen:watching().entry.gateOpen,routeDistance:watching().entry.routeDistance,indicator:watching().entry.indicator,indicatorOn:watching().entry.indicatorOn,format:'BTG',startCenterS:race.entryRoute.timingStartCenterS,finishCenterS:race.entryRoute.timingFinishCenterS,lengthM:race.entryRoute.timedLength,lapSeconds:race.lapElapsedForCar(watching()),elapsedSeconds:race.elapsedForCar(watching())}:null,
+ evaluation:{start:race.entryRoute?'tourist-access':'standing',complete:session.evaluationComplete,automaticBlocked:session.automaticBlocked},
+ guidance:watching().entry&&watching().entry.phase!=='timed'?null:window.RacingGuidance?.preview(race,watching(),[watching().distance])[0],
  guidanceArrows:renderer.guidanceArrows||[],
  visualPath:DrivingPose.info(race,watching()),environment:renderer.environment?.stats||null,pitFacilities:renderer.pits?.stats||null,elevationProfile:race.track.elevationProfile||null,elevationRefinement:race.track.elevationRefinement||null,
  circuit:currentCircuit().id,vehicleId:$('vehicle-model').value,generation,seed:seedValue(),budget:Number($('budget').value),stockComparison:stockMode(),stockRun,lengthM:race.track.length,centerlineLengthM:race.track.centerlineLength||currentCircuit().lengthM,time:+race.time.toFixed(3),laps:race.laps,surface:race.surface,playback:Number($('speed').value),autoEvolve:!stockMode()&&$('auto-evolve').checked,autoRepeat:stockMode()&&$('auto-evolve').checked,watch,camera:renderer.getState(),showLine:$('show-line').checked,history:history.slice(-30),elevation:{available:race.track.hasElevation,minM:race.track.elevationMin,maxM:race.track.elevationMax},
- cars:race.standings().map((c,i)=>{const p=race.sampleForCar(c,c.distance),v=DrivingPose.sampleCar(race,c),e=c.entrant;return{id:c.id,uid:e.uid,vehicleId:c.vehicleId,variantId:e.variantId,variantLabel:e.variantLabel,position:i+1,condition:conditionSnapshot(c),lapConditions:(c.lapConditions||[]).slice(-5),serviceBrakeForceN:c.serviceBrakeForceN,regenBrakeForceN:c.regenBrakeForceN||0,frictionBrakeForceN:c.frictionBrakeForceN||0,levels:e.levels,credits:e.credits,cost:e.cost,budget:e.budget,maxLevels:e.maxLevels,massKg:c.massKg,powerPs:c.powerPs,drive:c.spec.factoryDrive,frontWeightFraction:c.spec.frontWeightFraction,x:+p.x.toFixed(2),y:+p.y.toFixed(2),elevationM:p.elevation,grade:p.grade,distanceM:+c.distance.toFixed(2),trackLengthM:c.trackLength,firstLapLengthM:c.firstLapLength,totalDistanceM:c.totalDistance,pathState:race.pathStateForCar(c),centerS:p.centerS,lineModel:c.racingLine?.method,linePerformance:c.racingLine?.performance,visual:{x:v.x,y:v.y,angle:v.angle},standingStart:c.standingStartDistance!==null,speedKmh:+(c.speed*3.6).toFixed(1),bestLap:c.bestLap,finished:c.finished,finishTime:c.finishTime,dnf:c.dnf};})
+ cars:race.standings().map((c,i)=>{const p=race.sampleForCar(c,c.distance),v=DrivingPose.sampleCar(race,c),e=c.entrant;return{id:c.id,uid:e.uid,vehicleId:c.vehicleId,variantId:e.variantId,variantLabel:e.variantLabel,position:i+1,condition:conditionSnapshot(c),lapConditions:(c.lapConditions||[]).slice(-5),serviceBrakeForceN:c.serviceBrakeForceN,regenBrakeForceN:c.regenBrakeForceN||0,frictionBrakeForceN:c.frictionBrakeForceN||0,levels:e.levels,credits:e.credits,cost:e.cost,budget:e.budget,maxLevels:e.maxLevels,massKg:c.massKg,powerPs:c.powerPs,drive:c.spec.factoryDrive,frontWeightFraction:c.spec.frontWeightFraction,x:+p.x.toFixed(2),y:+p.y.toFixed(2),elevationM:p.elevation,grade:p.grade,distanceM:+c.distance.toFixed(2),trackLengthM:c.trackLength,firstLapLengthM:c.firstLapLength,totalDistanceM:c.totalDistance,pathState:race.pathStateForCar(c),centerS:p.centerS,lineModel:c.racingLine?.method,linePerformance:c.racingLine?.performance,visual:{x:v.x,y:v.y,angle:v.angle},standingStart:c.standingStartDistance!==null,speedKmh:+(c.speed*3.6).toFixed(1),entryPhase:c.entry?.phase,indicator:c.entry?.indicator,indicatorOn:c.entry?.indicatorOn,timingStartedAt:c.timingStartedAt,lapTimes:c.lapTimes,bestLap:c.bestLap,finished:c.finished,finishTime:c.finishTime,dnf:c.dnf};})
 });
 await experiment();renderer.resize();draw();requestAnimationFrame(frame);
 })();

@@ -20,6 +20,8 @@
   const POWERTRAIN = root.PowertrainProfiles || (typeof require === 'function' ? require('./powertrain-profiles.js') : null);
   const TRANSMISSION = root.PowertrainDynamics || (typeof require === 'function' ? require('./powertrain-dynamics.js') : null);
   const NGS = root.NGrinShift || (typeof require === 'function' ? require('./n-grin-shift.js') : null);
+  const ENTRY = root.NordschleifeEntry || (typeof require === 'function' ? require('./nordschleife-entry.js') : null);
+  const TOURIST = root.NordschleifeTouristRun || (typeof require === 'function' ? require('./nordschleife-tourist-run.js') : null);
   const DRIVING = root.DrivingPose || (typeof require === 'function' ? require('./driving-pose.js') : null);
   const BRAKE_LIGHTS = root.BrakeLightState || (typeof require === 'function' ? require('./brake-light-state.js') : null);
   const CONDITION = root.VehicleCondition || (typeof require === 'function' ? require('./vehicle-condition.js') : null);
@@ -310,6 +312,7 @@
       const initialSpeed = options.initialSpeed ?? 0;
       if (!Number.isFinite(initialSpeed) || initialSpeed < 0 || initialSpeed > 200) throw new RangeError('initialSpeed must be between 0 and 200 m/s.');
       this.totalDistance = this.track.length * this.laps;
+      this.entryRoute = this.track.id === 'de-20832' && initialSpeed === 0 && options.touristEntry !== false ? ENTRY.build(this.track) : null;
       const gripFactor = this.surface === 'wet' ? .62 : 1;
       this.cars = ids.map((vehicleId, id) => {
         const base = BY_ID[vehicleId], entrant = entries ? entries[id] : null;
@@ -384,8 +387,14 @@
           car.trackLength = motion.flying.length;
           car.pathSpacing = motion.flying.spacing;
         }
-        car.firstLapLength = motion && car.standingStartDistance !== null ? motion.firstLapLength : car.trackLength;
-        car.totalDistance = car.firstLapLength + (this.laps - 1) * car.trackLength;
+        if (this.entryRoute) {
+          car.standingStartDistance = null; // access lane joins the flying line at Döttinger Höhe
+          car.entry = TOURIST.create(this.entryRoute,car,d=>this._sampleMain(car,d),this.track.centerlineLength);
+          car.distance = car.entry.layout.firstDistance;
+          car.timingStartedAt = null; car.lastLapAt = null; car.timedElapsed = 0;
+        }
+        car.firstLapLength = car.entry ? car.entry.layout.timedLength : motion && car.standingStartDistance !== null ? motion.firstLapLength : car.trackLength;
+        car.totalDistance = car.firstLapLength + (this.laps - 1) * (car.entry?.layout.cycle ?? car.trackLength);
         car.regenBrakeForceN = car.frictionBrakeForceN = 0;
         car.lapConditions = [];
         if (entrant && this.conditionsEnabled && CONDITION) car.condition = CONDITION.create(car, this.conditionOptions);
@@ -397,8 +406,8 @@
         if (motion && car.standingStartDistance !== null) car.launchSpeedProfile = this._makeSpeedProfile(car,
           car.ngs?.supported ? NGS.MODEL.powerMultiplier : 1, motion.launch);
         car.activePowerPs = car.powerPs;
-        car.targetSpeed = this._target(car, 0);
-        const initialPosition = this.sampleForCar(car, 0);
+        car.targetSpeed = this._target(car, car.distance);
+        const initialPosition = this.sampleForCar(car, car.distance);
         car.grade = initialPosition.grade; car.elevation = initialPosition.elevation;
         if (TELEMETRY) car.telemetry = TELEMETRY.create(car);
         return car;
@@ -412,6 +421,7 @@
       copy.cars = this.cars.map(car => {
         const next = { ...car, lapTimes: car.lapTimes.slice(), lapConditions: structuredClone(car.lapConditions),
           speedProfile: car.speedProfile.slice() };
+        if (car.entry) next.entry = { ...car.entry };
         if (car.launchSpeedProfile) next.launchSpeedProfile = car.launchSpeedProfile.slice();
         if (car.condition) next.condition = structuredClone(car.condition);
         if (car.transmission) next.transmission = TRANSMISSION.fork(car.transmission);
@@ -428,6 +438,14 @@
     }
 
     sampleForCar(car, distance) {
+      if (!car?.entry) return this._sampleMain(car, distance);
+      const pos = TOURIST.locate(car.entry, distance);
+      if (pos.path) return TOURIST.accessPose(pos, distance);
+      const p=this._sampleMain(car,pos.flying);
+      return { ...p, z:p.z ?? p.elevation ?? 0, absoluteDistance: distance, pathKind: 'flying' };
+    }
+
+    _sampleMain(car, distance) {
       if (car?.motionTrajectory) return car.motionTrajectory.sample(distance, car.standingStartDistance !== null);
       if (!Number.isFinite(distance)) throw new TypeError('distance must be finite.');
       const length = car?.trackLength || this.track.length, spacing = car?.pathSpacing || this.track.spacing;
@@ -443,6 +461,13 @@
     }
 
     pathStateForCar(car, distance = car?.distance || 0) {
+      if (car?.entry) {
+        const g = car.entry.layout, pos = TOURIST.locate(car.entry, distance);
+        const lapIndex = Math.max(0, Math.floor(pos.progress));
+        return { pathKind: pos.path ? 'entry' : 'flying', localDistance: pos.path ? pos.s : mod(pos.flying, car.trackLength),
+          flyingDistance: pos.flying ?? 0, lapIndex, lapStartDistance: lapIndex * g.cycle,
+          lapEndDistance: lapIndex * g.cycle + g.timedLength, progress: pos.progress };
+      }
       if (car?.motionTrajectory) return car.motionTrajectory.locate(distance, car.standingStartDistance !== null);
       const length = car?.trackLength || this.track.length, lapIndex = Math.max(0, Math.floor(distance / length));
       return { pathKind: 'flying', localDistance: mod(distance, length), flyingDistance: distance,
@@ -451,8 +476,18 @@
 
     progressForCar(car, distance = car.distance) { return this.pathStateForCar(car, distance).progress; }
 
+    elapsedForCar(car) {
+      if (!car.entry) return car.finishTime ?? car.retiredAt ?? this.time;
+      return car.timedElapsed + (car.lastLapAt === null ? 0 : (car.retiredAt ?? this.time) - car.lastLapAt);
+    }
+
+    lapElapsedForCar(car) {
+      if (car.finished) return car.lapTimes.at(-1);
+      return car.lastLapAt === null ? 0 : Math.max(0, (car.retiredAt ?? this.time) - car.lastLapAt);
+    }
+
     lapEndDistanceForCar(car, completedLapNumber) {
-      return completedLapNumber <= 0 ? 0 : (car.firstLapLength ?? car.trackLength) + (completedLapNumber - 1) * car.trackLength;
+      return completedLapNumber <= 0 ? 0 : (car.firstLapLength ?? car.trackLength) + (completedLapNumber - 1) * (car.entry?.layout.cycle ?? car.trackLength);
     }
 
     _equilibriumSpeed(car, grade, powerMultiplier = 1) {
@@ -683,6 +718,11 @@
     }
 
     _target(car, distance) {
+      if (car.entry) {
+        const pos = TOURIST.locate(car.entry, distance), cap = TOURIST.speedLimit(car,pos);
+        if (pos.path) return cap;
+        return Math.min(cap,this._targetProfile(car.speedProfile,car.pathSpacing,pos.flying));
+      }
       const launch = car.motionTrajectory?.launch;
       if (launch && car.standingStartDistance !== null && distance < launch.length)
         return this._targetProfile(car.launchSpeedProfile, launch.spacing, Math.max(0, distance), false);
@@ -703,7 +743,9 @@
       this._refreshConditionProfiles(car, now);
       const oldDistance = car.distance, oldSpeed = car.speed;
       const oldPosition = this.sampleForCar(car, oldDistance), grade = oldPosition.grade, normal = 1 / Math.hypot(1, grade), sine = grade * normal;
-      const target = this._target(car, oldDistance + Math.max(.1, oldSpeed * dt));
+      const access = car.entry ? TOURIST.state(car, now) : null;
+      const target = access?.path ? Math.min(this._target(car,oldDistance),oldSpeed+1.3*dt)
+        : this._target(car, oldDistance + Math.max(.1, oldSpeed * dt));
       const drag = .5 * 1.225 * car.dragArea * oldSpeed * oldSpeed;
       const rolling = car.rollingCoefficient * car.massKg * G * normal;
       const gravity = car.massKg * G * sine;
@@ -762,7 +804,13 @@
       car.brakeDemand = brakingCapacity > 0 ? clamp(car.serviceBrakeForceN / (car.massKg * brakingCapacity), 0, 1) : 0;
       if (BRAKE_LIGHTS) BRAKE_LIGHTS.update(car.brakeLightState, dt, { brakeForceN: car.serviceBrakeForceN, massKg: car.massKg });
       car.speed = Math.max(0, oldSpeed + acceleration * dt);
-      const travel = (oldSpeed + car.speed) * .5 * dt;
+      let travel = (oldSpeed + car.speed) * .5 * dt;
+      if (access?.route && car.entry.waitingSince === null) {
+        const gap = TOURIST.gateStop(car,access.route) - access.s;
+        if (gap >= 0 && travel+1e-8 >= gap) {
+          travel=gap; car.speed=0;
+        }
+      }
       car.distance = Math.min(car.totalDistance, oldDistance + travel);
       const remainingDistance = car.totalDistance - oldDistance;
       const usedDt = travel > remainingDistance ? clamp(2 * remainingDistance / Math.max(1e-12, oldSpeed + Math.sqrt(Math.max(0, oldSpeed * oldSpeed + 2 * acceleration * remainingDistance))), 0, dt) : dt;
@@ -813,7 +861,16 @@
         car.activePowerPs = car.powerPs;
         if (BRAKE_LIGHTS) BRAKE_LIGHTS.update(car.brakeLightState, 0, { brakeForceN: 0, massKg: car.massKg, dnf: true });
         if (TELEMETRY) TELEMETRY.stop(car.telemetry);
+        if (car.entry) TOURIST.state(car, car.retiredAt);
         return;
+      }
+      if (car.entry && car.lastLapAt === null) {
+        const start = car.lap * car.entry.layout.cycle;
+        if (oldDistance <= start && car.distance >= start) {
+          const gap = start - oldDistance, v = Math.sqrt(Math.max(0,oldSpeed*oldSpeed+2*acceleration*gap));
+          car.lastLapAt = now + clamp(2*gap/Math.max(1e-12,oldSpeed+v),0,dt);
+          if (car.timingStartedAt === null) car.timingStartedAt = car.lastLapAt;
+        }
       }
       while (car.lap < this.laps && car.distance + 1e-9 >= this.lapEndDistanceForCar(car, car.lap + 1)) {
         const remaining = this.lapEndDistanceForCar(car, car.lap + 1) - oldDistance;
@@ -821,11 +878,12 @@
         const endSpeedAtLine = Math.sqrt(Math.max(0, oldSpeed * oldSpeed + 2 * acceleration * remaining));
         const crossingDt = clamp(2 * remaining / Math.max(1e-12, oldSpeed + endSpeedAtLine), 0, dt);
         const crossingTime = now + crossingDt, lapTime = crossingTime - car.lastLapAt;
-        if (car.condition) car.lapConditions.push({lap:car.lap+1,time:crossingTime,...CONDITION.snapshot(car.condition)});
+        if (car.condition) car.lapConditions.push({lap:car.lap+1,time:car.entry ? car.timedElapsed+lapTime : crossingTime, ...CONDITION.snapshot(car.condition)});
         car.lapTimes.push(lapTime); car.bestLap = car.bestLap === null ? lapTime : Math.min(car.bestLap, lapTime);
-        car.lastLapAt = crossingTime; car.lap++; car.currentLap = Math.min(this.laps, car.lap + 1);
+        if (car.entry) car.timedElapsed += lapTime;
+        car.lastLapAt = car.entry ? null : crossingTime; car.lap++; car.currentLap = Math.min(this.laps, car.lap + 1);
         if (car.lap === this.laps) {
-          car.finished = true; car.finishTime = crossingTime; car.finishSpeed = endSpeedAtLine; car.finishRemainderSeconds = dt - crossingDt; car.distance = car.totalDistance;
+          car.finished = true; car.finishedAt = crossingTime; car.finishTime = car.entry ? car.timedElapsed : crossingTime; car.finishSpeed = endSpeedAtLine; car.finishRemainderSeconds = dt - crossingDt; car.distance = car.totalDistance;
           car.serviceBrakeForceN = car.brakeDemand = car.regenBrakeForceN = car.frictionBrakeForceN = 0;
           if (car.condition) CONDITION.stop(car.condition);
           if (NGS && car.ngs) NGS.update(car, car.ngs, 0, { finished: true });
@@ -834,6 +892,7 @@
           if (TELEMETRY) TELEMETRY.stop(car.telemetry);
         }
       }
+      if (car.entry) TOURIST.state(car, now + usedDt);
     }
 
     step(dt) {
@@ -846,7 +905,7 @@
         this._ticks++; this._accumulator = Math.max(0, this._accumulator - FIXED_DT);
         this.time = this._ticks * FIXED_DT;
         this.finished = this.cars.every(car => car.finished || car.dnf);
-        if (this.finished) { this.time = Math.max(...this.cars.map(car => car.finishTime === null ? car.retiredAt : car.finishTime)); this._accumulator = 0; }
+        if (this.finished) { this.time = Math.max(...this.cars.map(car => car.finishedAt ?? car.retiredAt)); this._accumulator = 0; }
       }
       return this;
     }

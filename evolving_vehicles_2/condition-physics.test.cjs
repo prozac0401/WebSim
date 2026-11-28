@@ -55,10 +55,10 @@ test('an initially hot tyre state does not permanently lower the recovered healt
  for(let i=0;i<warm.cars[0].speedProfile.length;i++)assert(Math.abs(warm.cars[0].speedProfile[i]-hot.cars[0].speedProfile[i])<1e-9,'recovered profile must not retain its initial tyre temperature');
 });
 
-test('stock Supra keeps accelerating through seventh on Döttinger Höhe and brakes for Tiergarten',()=>{
+test('full T13 course: stock Supra keeps accelerating through seventh on Döttinger Höhe and brakes for Tiergarten',()=>{
  const circuit=circuits.find(c=>c.id==='de-20832');
  const entrants=Tune.createPopulation({vehicleId:'supra',budget:0,seed:31415});
- const race=new Race({circuit,entrants,laps:1,surface:'dry'}), car=race.cars[0];
+ const race=new Race({circuit,entrants,laps:1,surface:'dry',touristEntry:false}), car=race.cars[0];
  let sixth=false, seventhAt=0, peak=0, braked=false;
  while(!race.finished && race.time<700){
   race.step(.25);

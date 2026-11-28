@@ -4,6 +4,8 @@
 (function (root) {
   'use strict';
   const TAU = Math.PI * 2;
+  const TURN_SIGNALS = root.VehicleTurnSignals || (typeof require === 'function' ? require('./vehicle-turn-signals.js') : null);
+  const ENTRY_SCENE = root.TouristEntryScene || (typeof require === 'function' ? require('./tourist-entry-scene.js') : null);
   // Local axes are east and south. The low WNW sun also matches the existing tree shadows.
   const lighting = root.SunsetLighting || (typeof require === 'function' ? require('./sunset-lighting.js') : null);
   const SUN_SLOPE = lighting?.slope ?? Math.tan(7 * Math.PI / 180);
@@ -282,6 +284,15 @@
     _displayHeight(z){const datum=this.race?.track.elevationMin||0;return datum+(z-datum)*this.elevationScale;}
     _displayPose(p,car){
       let z=this._displayHeight(p.elevation??p.z??0),grade=(p.grade||0)*this.elevationScale,roll=0;
+      if(p.pathKind==='entry' && this.entryScene){
+        const support=this.entryScene.surface,half=(car?.wheelbaseM||car?.spec?.wheelbaseMm/1000||2.6)/2;
+        const c=Math.cos(p.angle),s=Math.sin(p.angle);
+        const front=support(p.x+half*c,p.y+half*s,z+half*grade),rear=support(p.x-half*c,p.y-half*s,z-half*grade);
+        const lateral=(car?.trackWidthM||1.6)/2;
+        const left=support(p.x+s*lateral,p.y-c*lateral,z),right=support(p.x-s*lateral,p.y+c*lateral,z);
+        z=(front.z+rear.z)/2;grade=(front.z-rear.z)/(2*half);roll=Math.atan2(right.z-left.z,2*lateral);
+        return {...p,z,elevation:z,grade,roll};
+      }
       const surface=(q,seed)=>root.DrivingPose?.surfaceAt?.(this.roadGeometry,q,seed),center=surface({...p,z,elevation:z});
       if(center){
         z=center.z;grade=center.grade;
@@ -330,6 +341,7 @@
       this._guidanceGeometry=null;
       if(preserveCamera&&this.race?.circuit===race.circuit){
         const oldCar=this.race.cars.find(c=>c.id===this.watch)||this.race.cars[0];
+        if(race.entryRoute){this._followState=null;this._classicFollowState=null;}
         if(this._followState&&oldCar){const lap=oldCar.totalDistance??this.race.totalDistance;for(const key of ['distance','eyeDistance','goalEyeDistance','sampleDistance'])this._followState[key]-=lap;}
         if(this._classicFollowState&&oldCar)this._classicFollowState.distance-=oldCar.totalDistance??this.race.totalDistance;
         this.race=race;return;
@@ -354,10 +366,17 @@
       this.reliefField=relief?.compile(root.TrackEnvironmentData?.[race.track.id],z=>this._displayHeight(z),this.displayTrack)||null;
       this.pits=root.PitFacilities?.build(this.displayTrack,root.PitFacilityData?.[race.track.id])||null;
       this.environment=root.TrackEnvironment?.build(this.displayTrack,race.track.id,undefined,{excludeTree:(x,y,r)=>this.pits?.contains(x,y,r)})||null;
-      this._makeContextGround();this.markerPositions=[];this._lastCamera=null;this._followState=null;this._classicFollowState=null;this.landmark=null;
+      this._makeContextGround();
+      const accessRoadEdge=(s,x,y)=>{
+        const main=this.roadGeometry?.sample(s);if(!main)return null;
+        const offset=-(x-main.x)*Math.sin(main.angle)+(y-main.y)*Math.cos(main.angle);
+        return {distance:offset-this.displayTrack.width/2-Math.min(1.1,this.displayTrack.width*.065),z:main.z};
+      };
+      this.entryScene=ENTRY_SCENE?.build(race.entryRoute,(x,y)=>this.terrainGeometry?.sampleHeight(x,y),accessRoadEdge)||null;
+      this.markerPositions=[];this._lastCamera=null;this._followState=null;this._classicFollowState=null;this.landmark=null;
       if((this.reliefField||metadata?.groundSceneryOnTerrain===true)&&this.terrainGeometry&&this.environment){
         const fallback=this.environment.groundHeight,terrain=this.terrainGeometry;
-        this.environment=root.TrackEnvironment.build(this.displayTrack,race.track.id,undefined,{excludeTree:(x,y,r)=>this.pits?.contains(x,y,r),groundHeight:(x,y)=>terrain.sampleHeight(x,y)??fallback(x,y)});
+        this.environment=root.TrackEnvironment.build(this.displayTrack,race.track.id,undefined,{excludeTree:(x,y,r)=>this.pits?.contains(x,y,r)||this.entryScene?.contains(x,y,r),groundHeight:(x,y)=>terrain.sampleHeight(x,y)??fallback(x,y)});
       }
       // The spatial index and the static batch share these per-race faces.
       // Bake their directional colour once, after the terrain is draped.
@@ -371,7 +390,7 @@
       this._sceneryOverviewFaces=this._sceneryFollowFaces?.filter(f=>f.kind!=='tree-shadow');
       const boards=root.TracksideBoards||(typeof require==='function'?require('./trackside-boards.js'):null);
       this.tracksideBoards=boards&&this.roadGeometry&&this.environment?boards.build({...this.roadGeometry,length:this.roadSourceTrack.centerlineLength||this.roadSourceTrack.length},metadata,{groundHeight:this.environment.groundHeight,roadDistance:this.environment.roadDistance,roadClearance:this.environment.clearanceM}):null;
-      this._staticWorldScene=metadata?.staticWorldGeometry?{spatialLOD:metadata.spatialLOD===true,terrainGrid:this.terrainGeometry?{...this.terrainGeometry.grid,minX:this.terrainGeometry.bounds.minX,minY:this.terrainGeometry.bounds.minY}:null,faces:[...this.contextGround,...(this._sceneryFollowFaces||[]),...this.roadFaces,...(this.pits?.faces||[]),...(this.tracksideBoards?.faces||[])]}:null;
+      this._staticWorldScene=metadata?.staticWorldGeometry?{spatialLOD:metadata.spatialLOD===true,terrainGrid:this.terrainGeometry?{...this.terrainGeometry.grid,minX:this.terrainGeometry.bounds.minX,minY:this.terrainGeometry.bounds.minY}:null,faces:[...this.contextGround,...(this._sceneryFollowFaces||[]),...this.roadFaces,...(this.pits?.faces||[]),...(this.tracksideBoards?.faces||[]),...(this.entryScene?.faces||[])]}:null;
     }
     _isFollowView(){return this.mode==='follow'||this.mode==='follow-classic';}
     _hasAtmosphere(){return this._isFollowView()||this.mode==='pits'||this.mode==='eau-rouge';}
@@ -899,7 +918,8 @@
       if(!projected||mesh.length*projected.scale>=9){
         if(!this.surfaceRenderer&&root.VehicleSurfaces)this.surfaceRenderer=new root.VehicleSurfaces(()=>this._changed(),lighting);
         const effect=root.G70PatrolLights?.create(this.race,car,mesh);
-        const layer=this.surfaceRenderer?.render([{car,mesh,position,selected:true,effect}],camera,this.width,this.height,this.dpr);
+        const turnSignal=this.surfaceRenderer?.available&&TURN_SIGNALS?.create(car,mesh,true);
+        const layer=this.surfaceRenderer?.render([{car,mesh,position,selected:true,effect,turnSignal}],camera,this.width,this.height,this.dpr);
         if(layer){
           this._queueVehicleShadow(mesh,position,camera,queue,false);
           this._paint(queue);this.ctx.drawImage(layer,0,0,this.width,this.height);return;
@@ -915,11 +935,12 @@
       const height=world?(mesh.height??mesh.width*.8):0;
       const surface=(q,seed)=>root.DrivingPose?.surfaceAt?.(this.roadGeometry,q,seed);
       // Inset models have no world z. Their neutral shadow stays on the preview floor.
-      const center=world&&!distant?surface(p):null;
+      const entry=p.pathKind==='entry'&&this.entryScene;
+      const center=world&&!distant&&!entry?surface(p):null;
       const ground=(dx,dy)=>{
         const q=point(p.x+dx,p.y+dy,(p.elevation??p.z??0)+(dx*c+dy*s)*(p.grade||0));
         const support=center&&surface({...q,angle:p.angle},center.s);
-        q.z=(support?.z??q.z)+.025;
+        q.z=(entry?entry.surface(q.x,q.y,q.z).z:support?.z??q.z)+.025;
         return q;
       };
       const cast=[],contact=[];
@@ -943,13 +964,22 @@
       const apparent=this._project(point(position.x,position.y,position.elevation||0),camera);
       if(apparent&&mesh.length*apparent.scale<9){
         this._queue({vertices:[point(-mesh.length*.5,-mesh.width*.40,.5),point(mesh.length*.45,-mesh.width*.42,.5),point(mesh.length*.5,0,.5),point(mesh.length*.45,mesh.width*.42,.5),point(-mesh.length*.5,mesh.width*.40,.5)].map(transform),fill:car.color||'#aacbb9'},camera,queue);
+        if(mesh.length*apparent.scale>=4&&selected&&car.entry?.indicatorOn){
+          const side=car.entry.indicator==='left'?-1:1;
+          for(const end of [-1,1]){
+            const lamp=[point(end*mesh.length*.42,side*mesh.width*.47,.53),point(end*mesh.length*.47,side*mesh.width*.26,.53),point(end*mesh.length*.47,side*mesh.width*.26,.61)];
+            this._queue({vertices:lamp.map(transform),fill:'#ffad18',stroke:'#ffad18',width:1,priority:1},camera,queue);
+          }
+        }
         return mesh;
       }
       root.VehicleWheels?.prepareFaces(mesh);
       const effect=selected&&car.id===this.watch?root.G70PatrolLights?.create(this.race,car,mesh):null;
       const eye=lighting&&camera.target?point(camera.target.x-camera.sinYaw*camera.cosPitch*camera.distance,
         camera.target.y+camera.cosYaw*camera.cosPitch*camera.distance,camera.target.z+camera.sinPitch*camera.distance):null;
-      for(const face of effect?[...mesh.faces,...effect.faces]:mesh.faces){
+      const signal=selected&&car.id===this.watch?TURN_SIGNALS?.create(car,mesh,false):null;
+      const faces=effect||signal?mesh.faces.concat(effect?.faces||[],signal?.faces||[]):mesh.faces;
+      for(const face of faces){
         const brake=face.brakeLight?clamp(car.brakeLightState?.intensity||0,0,1):0;
         if(face.brakeLight?.overlay&&!brake)continue;
         const wheel=face.wheel&&root.VehicleWheels?.localWheel(mesh,face.wheel),spin=wheel?root.VehicleWheels.angle(mesh,face.wheel,car):0;
@@ -1149,9 +1179,17 @@
       // camera frustum rather than appearing abruptly at a 440 m radius.
       this._queueWorldFaces(this.pits?.faces,camera,queue,true);
       this._queueWorldFaces(this.tracksideBoards?.faces,camera,queue);
+      this._queueWorldFaces(this.entryScene?.faces,camera,queue);
+      }
+      if(this.entryScene){
+        const gate=this._project(this.entryScene.location,camera);
+        if(gate && gate.scale*this.race.entryRoute.width>=1 && gate.x>=-gate.scale*6 && gate.x<=this.width+gate.scale*6 &&
+          gate.y>=-gate.scale*6 && gate.y<=this.height+gate.scale*6){
+          for(const f of this.entryScene.armFaces(car.entry?.gateOpen||0))this._queue(f,camera,queue);
+        }
       }
       this._startLine(camera,queue);
-      if(showLine&&this.mode!=='pits')this._queueRacingGuidance(car,camera,queue);
+      if(showLine&&this.mode!=='pits'&&(!car.entry||car.entry.phase==='timed'))this._queueRacingGuidance(car,camera,queue);
       const world=this._paintWorld(queue,camera,useStatic);
       if(sun)this._drawVisibleFlare(sun,world,queue);
       const sample=root.DrivingPose?.sampleCar?.(this.race,car)||root.DrivingPose?.sample(this.race,car.distance)||this.race.sampleForCar?.(car,car.distance)||this.race.sample(car.distance);

@@ -1,5 +1,7 @@
 # 서킷 주변 환경의 사진 근거와 추정 배경
 
+노르트슐라이페의 관광주행 진입로, 고정 차단기와 BTG 계측 지점의 좌표 및 출처는 [진입로 자료](NORDSCHLEIFE-ENTRY.md)에 정리했다.
+
 두 카루셀에서는 바깥쪽 아스팔트를 기준으로 안쪽 판재가 낮아진다. T13 기준 약 12.10 km에서 카라치올라 카루셀의 추정 횡경사는 18.1°, 약 17.04 km에서 작은 카루셀은 13.5°다. 정사영상에서 판재 경계를 찾고 그 너비를 가로질러 주 측량청의 1 m 지형고도에 직선을 맞춘 결과다. 진입·진출부의 아스팔트도 같은 방향으로 기울어진 곳까지 연결했다. 판재마다 다른 밝기와 이음선을 표시하며 개별 판재의 교체 연도는 확인되지 않았다. [횡단 측점·좌표·높이와 산출 방법](../elevation/de-20832-karussell-banking.json)
 
 노르트슐라이페의 노면 그림은 라인란트팔츠 주 측량청 DOP20 정사영상에서 좌우 도로 가장자리와 노면을 따라 판독했다. 카라치올라 카루셀 바깥 차로(약 12.05 km), 14.29–14.35 km의 도색 밀집 구역, 15.12 km 부근의 원형 도안, 클라이네스 카루셀(약 17.03 km) 등 33곳에 바랜 손글씨·숫자·하트·윤곽 그림을 배치했다. 실제 글귀와 서명은 옮기지 않고 14개의 도안을 새로 그렸다. 위치·크기·방향·색조는 영상에서 읽은 근사값이며, 도색 상태는 시기에 따라 달라진다. 이음새가 보이는 두 카루셀 안쪽의 콘크리트 판과 T13의 흰 횡단선도 같은 영상으로 확인했다. [주 측량청 DOP20](https://www.geoportal.rlp.de/mapbender/php/mod_showMetadata.php?id=61675&languageCode=en&layout=tabs&resource=layer) · [Porsche 카루셀 현장 사진](https://newsroom.porsche.com/en/2020/motorsports/porsche-nuerburgring-nordschleife-caracciola-karussell-22455.html) · [도안과 구간별 좌표·출처](overseas/de-20832-features.json)
