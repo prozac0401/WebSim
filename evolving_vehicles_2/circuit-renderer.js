@@ -691,7 +691,7 @@
       for(let j=0;j<=ny;j++){const row=[];for(let i=0;i<=nx;i++){const x=b.minX-margin+i*cell,y=b.minY-margin+j*cell;row.push(point(x,y,ground(x,y)-.22));}vertices.push(row);}
       for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){
         const a=vertices[j][i],b=vertices[j][i+1],c=vertices[j+1][i+1],d=vertices[j+1][i];
-        for(const points of [[a,b,c],[a,c,d]])this.contextGround.push({vertices:points,fill:'#829569',stroke:'#829569',width:.7,center:{x:(a.x+c.x)/2,y:(a.y+c.y)/2}});
+        for(const points of [[a,b,c],[a,c,d]])this.contextGround.push({kind:'context-ground',vertices:points,fill:'#829569',stroke:'#829569',width:.7,center:{x:(a.x+c.x)/2,y:(a.y+c.y)/2}});
       }
     }
     _camera(watch){
@@ -749,7 +749,12 @@
       if(clipped.length<3)return;
       const p=clipped.map(v=>this._project(v,camera));if(p.some(v=>!v))return;
       if(p.every(v=>v.x<-20)||p.every(v=>v.x>this.width+20)||p.every(v=>v.y<-20)||p.every(v=>v.y>this.height+20))return;
-      queue.push({points:p,depth:p.reduce((s,v)=>s+v.depth,0)/p.length,fill:face.fill,stroke:face.stroke,width:face.width||.5,priority:face.priority||0});
+      const projected={points:p,depth:p.reduce((s,v)=>s+v.depth,0)/p.length,fill:face.fill,stroke:face.stroke,width:face.width||.5,priority:face.priority||0};
+      if(face.kind&&root.SceneryMaterials){
+        const mapping=root.SceneryMaterials.mappingFor(face);
+        if(mapping)root.TerrainSurfaces?.attachMapping(projected,clipped,mapping);
+      }
+      queue.push(projected);
     }
     _paint(queue){
       const ctx=this.ctx;queue.sort((a,b)=>b.depth-a.depth||a.priority-b.priority);
