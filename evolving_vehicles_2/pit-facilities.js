@@ -161,11 +161,12 @@
       }
       stats.gantries++;return true;
     }
-    function roofedBridge(line,p,id){
+    function bridge(line,p,id){
       if(line.length!==2)return false;
+      const openRoad=p.kind==='road-bridge';
       const f=frame([line[0],line[1],point(line[1].x-(line[1].y-line[0].y),line[1].y+(line[1].x-line[0].x))],0);
       if(!f||f.length<12||f.length>160)return false;
-      const width=clamp(Number(p.deckWidth)||5,3,8),pier=clamp(Number(p.pierWidth)||1.6,.8,3),clearance=clamp(Number(p.deckClearance)||7,7,16);
+      const width=clamp(Number(p.deckWidth)||5,3,openRoad?15:8),pier=clamp(Number(p.pierWidth)||1.6,.8,3),clearance=clamp(Number(p.deckClearance)||7,openRoad?4.5:7,16);
       const wall=clamp(Number(p.wallHeight)||2.5,1.8,4),rise=clamp(Number(p.roofRise)||1.5,.6,3.5),pavilion=clamp(Number(p.pavilionLength)||6,4,Math.min(10,f.length*.25));
       const pavilionRise=clamp(Number(p.pavilionRise)||1.2,.3,2.5),drop=clamp(Number(p.archDrop)||2,.5,3),thickness=.45;
       const roofColor=color(p.roofColor,'#4d5b5e'),timber=color(p.frameColor,'#8b4030'),stone=color(p.pierColor,'#bcbdb3');
@@ -186,11 +187,37 @@
         const a=path.points[i],b=path.points[(i+1)%path.points.length];
         if(inside(a,ring)||inside(b,ring)||ring.some((q,j)=>segmentGap(q,ring[(j+1)%ring.length],a,b)<path.margin))return false;
       }
-      let ground=Math.max(...feet.flatMap(ring=>ring.map(q=>heightAt(q.x,q.y))));
+      const bankHeight=Math.max(...feet.flatMap(ring=>ring.map(q=>heightAt(q.x,q.y))));
+      let roadHeight=-Infinity;
       for(let i=0;i<track.points.length;i++){
         const a=track.points[i],b=track.points[(i+1)%track.points.length],aa=f.local(a),bb=f.local(b),band=track.width*.5+width*.5;
-        if(Math.min(aa.u,bb.u)<=f.length+band&&Math.max(aa.u,bb.u)>=-band&&Math.min(aa.v,bb.v)<=band&&Math.max(aa.v,bb.v)>=-band)ground=Math.max(ground,a.z||0,b.z||0);
+        if(Math.min(aa.u,bb.u)<=f.length+band&&Math.max(aa.u,bb.u)>=-band&&Math.min(aa.v,bb.v)<=band&&Math.max(aa.v,bb.v)>=-band)roadHeight=Math.max(roadHeight,a.z||0,b.z||0);
       }
+      if(openRoad){
+        if(!Number.isFinite(roadHeight))return false;
+        const underside=Math.max(roadHeight+clearance,bankHeight),top=underside+.6;
+        for(const ring of feet){
+          prism(ring,q=>heightAt(q.x,q.y),underside,'#92948d','road-bridge-abutment',id);
+          occupied.push({ring});
+        }
+        const deck=rect(-pier/2,f.length+pier/2,-width/2,width/2);
+        // A solid slab carries the asphalt. Its only supports are the two banks.
+        for(let i=0;i<4;i++){
+          const a=deck[i],b=deck[(i+1)%4];
+          face([point(a.x,a.y,underside),point(b.x,b.y,underside),point(b.x,b.y,top),point(a.x,a.y,top)],'#93938a','road-bridge-deck',id);
+        }
+        for(const t of triangulate(deck)){
+          face(t.map(q=>point(q.x,q.y,top)),'#6b6e68','road-bridge-surface',id);
+          face(t.map(q=>point(q.x,q.y,underside)).reverse(),'#777b74','road-bridge-soffit',id);
+        }
+        for(const v of [-width/2,width/2]){
+          spar(f.at(0,v,top+.8),f.at(f.length,v,top+.8),.14,'#999e95','road-bridge-rail',id);
+          const count=Math.ceil(f.length/3);
+          for(let i=0;i<=count;i++)spar(f.at(i*f.length/count,v,top),f.at(i*f.length/count,v,top+.8),.09,'#858b82','road-bridge-post',id);
+        }
+        stats.roadBridges=(stats.roadBridges||0)+1;return true;
+      }
+      const ground=Math.max(bankHeight,roadHeight);
       // Clearance includes the lowest arched rib, not only the deck. Every
       // overhead part is separate convex geometry; no polygon fills the void.
       const opening=ground+clearance,deckBottom=opening+drop,deckTop=deckBottom+thickness;
@@ -301,7 +328,7 @@
       if(p.kind==='pit-building'&&g.type==='Polygon')building(coords,p,id);
       else if(p.kind==='grandstand'&&g.type==='Polygon'){if(!grandstand(coords,p,id)){stats.features--;stats.rejected++;}}
       else if(p.kind==='timing-gantry'&&g.type==='LineString'){if(!gantry(coords,p,id)){stats.features--;stats.rejected++;}}
-      else if(p.kind==='roofed-bridge'&&g.type==='LineString'){if(!roofedBridge(coords,p,id)){stats.features--;stats.rejected++;}}
+      else if((p.kind==='roofed-bridge'||p.kind==='road-bridge')&&g.type==='LineString'){if(!bridge(coords,p,id)){stats.features--;stats.rejected++;}}
       else if(p.kind==='pit-apron'&&g.type==='Polygon'){surface(coords,color(p.color,'#6d746f'),p.kind,id);occupied.push({ring:coords});focusPoints.push(...coords);}
       else if(p.kind==='pit-lane'&&g.type==='LineString'){
         const width=clamp(Number(p.width)||6,2,24),pairs=ribbon(coords,width,color(p.color,'#68726f'),p.kind,id);if(p.edgeMarkings)for(const side of [0,1])ribbon(pairs.map(pair=>pair[side]),.13,color(p.markingColor,'#f1eee2'),'pit-marking',id,.065);

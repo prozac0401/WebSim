@@ -37,8 +37,8 @@ function readRaw(filename) {
   const record = JSON.parse(fs.readFileSync(path.join(dir, filename), 'utf8'));
   if (!Array.isArray(record.coordinates) || record.coordinateHash !== coordinateHash(record.coordinates) || !Array.isArray(record.response?.elevation)
       || record.coordinates.length !== record.response.elevation.length || record.response.elevation.some(z => !valid(z))) throw new Error('Invalid cached elevation record: ' + filename);
-  record.coordinates.forEach((p, i) => samples.set(key(p), record.response.elevation[i]));
   if (typeof record.retrievedAt !== 'string' || !Number.isFinite(Date.parse(record.retrievedAt))) throw new Error('Missing retrieval timestamp: ' + filename);
+  record.coordinates.forEach((p, i) => samples.set(key(p), { elevation: record.response.elevation[i], retrievedAt: record.retrievedAt }));
   if (record.retrievedAt > latestRetrievedAt) latestRetrievedAt = record.retrievedAt;
   usedRawFiles.add(filename);
   return record;
@@ -75,17 +75,28 @@ async function getBatch(points, index) {
   for (let i = 0; i < batches.length; i += 2) await Promise.all(batches.slice(i, i + 2).map((points, j) => getBatch(points, i + j)));
   metadata.elevationRetrievedOn = latestRetrievedAt.slice(0, 10);
   for (const { c, coordinates, sourceCoordinates } of tracks) {
-    const elevations = coordinates.map(p => samples.get(key(p)));
+    const trackSamples = coordinates.map(p => samples.get(key(p)));
+    const elevations = trackSamples.map(sample => sample?.elevation);
     if (elevations.some(z => !valid(z))) throw new Error(c.id + ': DEM incomplete.');
     if (elevations[0] !== elevations.at(-1)) throw new Error(c.id + ': inconsistent closure.');
     const elevationFile = `elevation/${c.id}.json`;
+    const latestTrackSample = trackSamples.reduce((latest, sample) => sample.retrievedAt > latest ? sample.retrievedAt : latest, '');
     fs.writeFileSync(path.join(__dirname, elevationFile), JSON.stringify({ circuitId: c.id, sourceCoordinateHash: coordinateHash(sourceCoordinates), coordinateHash: coordinateHash(coordinates), sourcePointCount: sourceCoordinates.length, coordinates,
-      metadata, elevations }, null, 2) + '\n');
-    c.elevationFile = elevationFile;
+      metadata: { ...metadata, elevationRetrievedOn: latestTrackSample.slice(0, 10) }, elevations }, null, 2) + '\n');
     console.log(`${c.id}: ${sourceCoordinates.length} source -> ${coordinates.length} samples, elevation ${Math.min(...elevations)}–${Math.max(...elevations)}m`);
   }
   fs.writeFileSync(path.join(dir, 'acquisition.json'), JSON.stringify({ ...metadata, uniqueCoordinates: unique.length, circuitCount: tracks.length, rawFiles: [...usedRawFiles].sort(),
     method: 'All original vertices retained; original straight line segments subdivided by linear coordinate interpolation until spacing <=75m. Every resulting unique coordinate queried against Open-Meteo. Repeated coordinates share their exact API sample. No interpolation of missing API values.' }, null, 2) + '\n');
-  fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n');
+  const currentManifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+  const sampledFiles = new Map(tracks.map(({ c }) => [c.id, c.file]));
+  let changed = false;
+  for (const circuit of currentManifest.circuits) {
+    const elevationFile = `elevation/${circuit.id}.json`;
+    if (sampledFiles.get(circuit.id) === circuit.file && circuit.elevationFile !== elevationFile) {
+      circuit.elevationFile = elevationFile;
+      changed = true;
+    }
+  }
+  if (changed) fs.writeFileSync(manifestPath, JSON.stringify(currentManifest, null, 2) + '\n');
   require('./build-circuits.cjs');
 })().catch(error => { console.error(error); process.exitCode = 1; });

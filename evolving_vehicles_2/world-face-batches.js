@@ -3,6 +3,28 @@
 (function (root) {
   'use strict';
   const CELL = 64, MARGIN = 20;
+  function frustumPlanes(camera, width, height) {
+    const { target, cosYaw: cy, sinYaw: sy, cosPitch: cp, sinPitch: sp, distance, f, cx, cy: screenY } = camera || {};
+    if (!target || ![target.x, target.y, target.z, cy, sy, cp, sp, distance, f, cx, screenY, width, height].every(Number.isFinite) || !(f > 0 && width > 0 && height > 0)) return null;
+    // The renderer uses depth = distance + D dot (world - target),
+    // screen = centre + f * (R,V) / depth. These linear halfspaces include
+    // its 20 px screen margin and its exact near clipping threshold.
+    const D = [sy * cp, -cy * cp, -sp], R = [cy, sy, 0], V = [-sy * sp, cy * sp, -cp];
+    const plane = (axis, scale, margin) => [scale * axis[0] + margin * D[0], scale * axis[1] + margin * D[1], scale * axis[2] + margin * D[2], margin * distance];
+    return [[...D, distance - Math.max(.3, distance * .018) - .001],
+      plane(R, f, cx + MARGIN), plane(R, -f, width + MARGIN - cx),
+      plane(V, f, screenY + MARGIN), plane(V, -f, height + MARGIN - screenY)];
+  }
+  function inFrustum(g, target, planes) {
+    const x = g.x - target.x, y = g.y - target.y, z = g.z - target.z;
+
+    if (!g.unbounded) for (const [nx, ny, nz, constant] of planes) {
+      const center = nx * x + ny * y + nz * z + constant, radius = Math.abs(nx) * g.ex + Math.abs(ny) * g.ey + Math.abs(nz) * g.ez;
+      // Roundoff near a tangent plane only retains extra faces.
+      if (center + radius < -1e-9 * (1 + Math.abs(center) + radius)) return false;
+    }
+    return true;
+  }
   function build(faces) {
     if (!Array.isArray(faces)) throw new TypeError('World face batches require an array.');
     const cells = new Map(), groups = [], membership = new Uint32Array(faces.length);
@@ -32,25 +54,11 @@
     }
     const visible = new Uint8Array(groups.length), stats = { faces: faces.length, batches: groups.length, candidateFaces: faces.length, rejectedBatches: 0 };
     function query(camera, width, height) {
-      const { target, cosYaw: cy, sinYaw: sy, cosPitch: cp, sinPitch: sp, distance, f, cx, cy: screenY } = camera || {};
-      if (!target || ![target.x, target.y, target.z, cy, sy, cp, sp, distance, f, cx, screenY, width, height].every(Number.isFinite) || !(f > 0 && width > 0 && height > 0)) return faces;
-      // The renderer uses depth = distance + D dot (world - target),
-      // screen = centre + f * (R,V) / depth. These linear halfspaces include
-      // its 20 px screen margin and its exact near clipping threshold.
-      const D = [sy * cp, -cy * cp, -sp], R = [cy, sy, 0], V = [-sy * sp, cy * sp, -cp];
-      const plane = (axis, scale, margin) => [scale * axis[0] + margin * D[0], scale * axis[1] + margin * D[1], scale * axis[2] + margin * D[2], margin * distance];
-      const planes = [[...D, distance - Math.max(.3, distance * .018) - .001],
-        plane(R, f, cx + MARGIN), plane(R, -f, width + MARGIN - cx),
-        plane(V, f, screenY + MARGIN), plane(V, -f, height + MARGIN - screenY)];
+      const planes = frustumPlanes(camera, width, height);
+      if (!planes) return faces;
       let count = 0, rejected = 0;
       for (const g of groups) {
-        const x = g.x - target.x, y = g.y - target.y, z = g.z - target.z;
-        let outside = false;
-        if (!g.unbounded) for (const [nx, ny, nz, constant] of planes) {
-          const center = nx * x + ny * y + nz * z + constant, radius = Math.abs(nx) * g.ex + Math.abs(ny) * g.ey + Math.abs(nz) * g.ez;
-          // Roundoff near a tangent plane only retains extra faces.
-          if (center + radius < -1e-9 * (1 + Math.abs(center) + radius)) { outside = true; break; }
-        }
+        const outside = !inFrustum(g, camera.target, planes);
         visible[g.id] = outside ? 0 : 1;
         if (outside) rejected++; else count += g.count;
       }
@@ -63,7 +71,7 @@
     }
     return { query, stats };
   }
-  const api = { build };
+  const api = { build, frustumPlanes, inFrustum };
   root.WorldFaceBatches = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

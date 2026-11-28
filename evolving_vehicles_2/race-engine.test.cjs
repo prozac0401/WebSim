@@ -105,7 +105,8 @@ test('real imported circuits have braking-feasible speed profiles across the sta
       assert.ok(profile[i] ** 2 * Math.abs(point.curvature) <= car.grip * normal + 1e-7, circuit.id + ' corner grip and normal load');
     }
     let observedBraking = false;
-    for (let i = 0; i < 2400 && !race.finished; i++) {
+    const maxLapSeconds = Math.max(600, circuit.lengthM / 10);
+    for (let elapsed = 0; elapsed < maxLapSeconds && !race.finished; elapsed += .25) {
       race.step(.25);
       observedBraking ||= car.phase === 'braking';
       assert.ok(Number.isFinite(car.speed) && car.speed >= 0);
@@ -267,8 +268,8 @@ test('a downhill approach plans and starts braking earlier than the same flat co
   assert.ok(brakingStarts[2] > brakingStarts[1] + 10, 'uphill gravity allows a later braking point');
 });
 
-test('all 18 vehicles reach a terminal result on all 11 circuits in dry/wet and factory/160% conditions', t => {
-  assert.equal(circuits.length, 11);
+test('all 18 vehicles reach a terminal result on all circuits in dry/wet and factory/160% conditions', t => {
+  assert.equal(circuits.length, 12);
   const retirements = [];
   for (const circuit of circuits) {
     for (const surface of ['dry', 'wet']) for (const tuning of [1, 1.6]) {

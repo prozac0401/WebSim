@@ -198,7 +198,19 @@
     // The official Spa plan supplies published altitude markers along
     // the correctly aligned 7004 m route. Retain the DEM and original API data;
     // only this track's simulated z is replaced by the bounded interpolation.
-    const elevationProfile = hasElevation ? SPA_PROFILE?.forCircuit(circuit) : null;
+    let elevationProfile = hasElevation ? SPA_PROFILE?.forCircuit(circuit) : null;
+    const surveyed = hasElevation && circuit.roadElevationProfile;
+    if (surveyed) {
+      const { metadata, heightsAMSL } = surveyed;
+      if (!metadata || metadata.courseLengthM !== length || !Array.isArray(heightsAMSL) ||
+          heightsAMSL.length < 3 || heightsAMSL.length !== metadata.stationCount || !heightsAMSL.every(Number.isFinite)) {
+        throw new TypeError('A surveyed road profile needs finite, evenly spaced heights around the full lap.');
+      }
+      elevationProfile = { metadata, sample(s) {
+        const position = s * heightsAMSL.length / length, i = Math.floor(position), t = position - i;
+        return { elevation: heightsAMSL[i] * (1 - t) + heightsAMSL[(i + 1) % heightsAMSL.length] * t };
+      } };
+    }
     if (elevationProfile) for (const p of points) {
       p.demZ = p.z;
       p.z = elevationProfile.sample(p.s).elevation;
@@ -225,16 +237,17 @@
     const width = Number.isFinite(circuit.widthM) ? clamp(circuit.widthM, 6, 30) : 14;
     const racingLine = optimizeRacingLine(points, length, width, hasElevation);
     return { points, length, spacing, width, racingLine, centerlineLength: length, centerlineSpacing: spacing,
+      ...(circuit.bankedSections?.length ? {bankedSections:circuit.bankedSections} : {}),
       bounds, rawLength, scale, id: circuit.id, name: circuit.name, hasElevation,
       projection: { origin: origin.slice(0, 2), latitudeRad: latitude, metresPerDegree, offset: { x: offset.x, y: offset.y }, scale },
       elevationMin: hasElevation ? elevationMin : null, elevationMax: hasElevation ? elevationMax : null,
       elevationGainM: hasElevation ? elevationGainM : null, elevationLossM: hasElevation ? elevationLossM : null,
-      elevationSmoothingSigmaM: elevationProfile ? 0 : elevationSmoothingSigmaM,
+      elevationSmoothingSigmaM: elevationProfile ? elevationProfile.metadata.smoothingSigmaM || 0 : elevationSmoothingSigmaM,
       elevationSmoothingMethod: elevationProfile ? elevationProfile.metadata.method : elevationSmoothingSigmaM ? 'periodic-gaussian' : 'local-geometric',
       elevationProfile: elevationProfile ? elevationProfile.metadata : null,
       ...(elevationRefinement ? { elevationRefinement } : {}),
       elevationSource: elevationProfile ? elevationProfile.metadata.source : hasElevation ? circuit.elevationSource || null : null,
-      elevationResolutionM: elevationProfile ? null : hasElevation ? circuit.elevationResolutionM || null : null };
+      elevationResolutionM: elevationProfile ? elevationProfile.metadata.sourceResolutionM || null : hasElevation ? circuit.elevationResolutionM || null : null };
   }
 
   class TrackRace {

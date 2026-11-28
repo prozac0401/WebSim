@@ -71,7 +71,7 @@ DLA의 공개 실행본은 `dla_simulator/standalone.html`입니다. `dla_simula
 
 진화하는 탈것 2는 한 차종의 출고 사양과 튜닝을 비교하는 별도 원메이크 진화 실험입니다. 13개 차체의 31개 확인된 출고 조합에서 엔진·배기량·구동계·중량을 추첨하고, 가속·최고속도·브레이크·다운포스와 그립의 비용 단계 및 사양별 보정 예산으로 세대를 진화시킵니다. 최고 세팅을 보존하고 교배·돌연변이·새 후보로 탐색하며, 고정 시드로 재현할 수 있습니다. [사양과 튜닝 규칙](evolving_vehicles_2/VARIANTS.md)에 제조사 출처와 무게배분·공력 등 추정값을 구분했습니다.
 
-국내 7개 시설의 8개 코스(용인·인제·영암 GP/상설·태백·BMW·HMG·포천)와 해외 3개 코스(몬차·실버스톤·스파)를 포함합니다. 실제 지도는 OSM(ODbL)·f1-circuits(MIT), 고도는 Open-Meteo/Copernicus GLO-90입니다. 회전·확대할 수 있는 3D 도로와 차종별 외형 모형을 표시하고, 도로 폭 안에서 계산한 하나의 레이싱 라인을 모든 차량이 따릅니다. 원본 좌표·고도·라이선스는 [서킷 데이터 안내](evolving_vehicles_2/SOURCES.md)에 있습니다. 90m 지표면 고도를 평활화하며 노면 실측·교량 높이·공식 레코드 라인을 재현하지는 않습니다. `node --test evolving_vehicles_2/race-engine.test.cjs evolving_vehicles_2/tuning-evolution.test.cjs evolving_vehicles_2/data/circuit-data.test.cjs`로 물리·경로·예산·세대 진화를 검증합니다. 충돌 없는 고스트 레이스이며 실제 경기 기록을 예측하지 않습니다.
+국내 7개 시설의 8개 코스(용인·인제·영암 GP/상설·태백·BMW·HMG·포천)와 해외 4개 코스(몬차·실버스톤·스파·뉘르부르크링 노르트슐라이페)를 포함합니다. 실제 지도는 OSM(ODbL)·f1-circuits(MIT), 고도는 Open-Meteo/Copernicus GLO-90입니다. 회전·확대할 수 있는 3D 도로와 차종별 외형 모형을 표시하고, 도로 폭 안에서 계산한 하나의 레이싱 라인을 모든 차량이 따릅니다. 원본 좌표·고도·라이선스는 [서킷 데이터 안내](evolving_vehicles_2/SOURCES.md)에 있습니다. 90m 지표면 고도를 평활화하며 노면 실측·교량 높이·공식 레코드 라인을 재현하지는 않습니다. `node --test evolving_vehicles_2/race-engine.test.cjs evolving_vehicles_2/tuning-evolution.test.cjs evolving_vehicles_2/data/circuit-data.test.cjs`로 물리·경로·예산·세대 진화를 검증합니다. 충돌 없는 고스트 레이스이며 실제 경기 기록을 예측하지 않습니다.
 
 그림자 투영·최소 블록, 회전 구조의 연결·변형, 시간차 촬영·사진 비교 검증은 `node --test shadow_sculpture/shadow-engine.test.cjs auxetic_workshop/auxetic-engine.test.cjs rolling_shutter/shutter-engine.test.cjs`로 실행합니다. 세 실험은 외부 라이브러리나 빌드 없이 동작합니다.
 

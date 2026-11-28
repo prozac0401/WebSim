@@ -1,17 +1,19 @@
-/* Cited road paint only: partition existing asphalt triangles on their original
+/* Cited road paint and pavement: partition existing asphalt triangles on their original
  * planes. Canonical centreline metres and positive-right offsets are display
  * coordinates; no physics path, road width or elevation is changed. */
 (function(root){
   'use strict';
   const MAX_FEATURES=500,MAX_OVERLAYS=20000,STEP=2;
-  const TYPES=new Set(['line','cross-line','checker','grid-box']);
+  const TYPES=new Set(['line','cross-line','checker','grid-box','concrete-slabs','pavement-art']);
   const mod=(n,d)=>((n%d)+d)%d;
   const color=value=>typeof value==='string'&&/^#[0-9a-f]{6}$/i.test(value);
   const finite=value=>typeof value==='number'&&Number.isFinite(value);
   const present=value=>typeof value==='string'&&value.trim().length>0;
   function apply(faces,road,metadata,trackWidth){
     if(!Array.isArray(faces))throw new TypeError('RoadMarkings requires a face array.');
-    const rules=Array.isArray(metadata?.roadMarkings)?metadata.roadMarkings:[];
+    const markings=Array.isArray(metadata?.roadMarkings)?metadata.roadMarkings:[];
+    const surfaces=Array.isArray(metadata?.roadSurfaceSections)?metadata.roadSurfaceSections:[];
+    const rules=surfaces.length?[...surfaces,...markings]:markings;
     const stats={features:0,overlayFaces:0,paintedFaces:0,rejected:0,byType:{},limitReached:false};
     const unchanged=()=>({faces,stats});
     if(!rules.length)return unchanged();
@@ -34,8 +36,13 @@
       if(!rule||!TYPES.has(type)||!present(rule.sourceId)||!present(rule.evidence)){
         stats.rejected++;continue;
       }
-      const pending=[],featureId='road-marking:'+index,available=MAX_OVERLAYS-overlays.length;
+      const kind=type==='concrete-slabs'?'road-concrete':type==='pavement-art'?'road-artwork':'road-marking';
+      const pending=[],featureId=kind+':'+index,available=MAX_OVERLAYS-overlays.length;
       let oversized=false;
+      function quad(vertices,fill){
+        pending.push({vertices:[vertices[0],vertices[1],vertices[2]],fill,kind,featureId},
+          {vertices:[vertices[0],vertices[2],vertices[3]],fill,kind,featureId});
+      }
       function patch(from,to,left,right,fill){
         if(![from,to,left,right].every(finite)||to<=from||right<=left||!color(fill))throw new TypeError('Invalid marking patch.');
         const count=Math.ceil((to-from)/STEP);
@@ -43,8 +50,7 @@
         for(let part=0;part<count;part++){
           const a=from+(to-from)*part/count,b=from+(to-from)*(part+1)/count;
           const vertices=[at(a,left),at(b,left),at(b,right),at(a,right)];
-          pending.push({vertices:[vertices[0],vertices[1],vertices[2]],fill,kind:'road-marking',featureId},
-            {vertices:[vertices[0],vertices[2],vertices[3]],fill,kind:'road-marking',featureId});
+          quad(vertices,fill);
         }
       }
       function span(){
@@ -59,7 +65,43 @@
       }
       try{
         const fill=number(rule.color,'#e9e9df');
-        if(type==='line'){
+        if(type==='pavement-art'){
+          // Art is authored in its own small drawing plane. Convert both ends of
+          // every brush stroke into road stations, then clip to the asphalt mesh.
+          const design=metadata.roadArtworkDesigns?.[rule.design];
+          if(!design||!Array.isArray(design.strokes)||!Array.isArray(rule.colors)||!rule.colors.every(color)||
+            !within(rule.lengthM,.3,20)||!within(rule.widthM,.3,trackWidth)||!within(rule.angleDeg,-180,180)||
+            !within(rule.offsetM,-trackWidth/2,trackWidth/2)||!finite(rule.atM)||!within(rule.strokeM,.05,.65))throw new TypeError('Invalid road artwork.');
+          const angle=rule.angleDeg*Math.PI/180,cos=Math.cos(angle),sin=Math.sin(angle);
+          const roadPoint=(s,t)=>at(rule.atM+s*cos-t*sin,rule.offsetM+s*sin+t*cos);
+          for(const stroke of design.strokes){
+            const ink=rule.colors[stroke.ink],points=stroke.points;
+            if(!color(ink)||!Array.isArray(points)||points.length<2||points.some(p=>!Array.isArray(p)||p.length!==2||!p.every(x=>within(x,0,1))))throw new TypeError('Invalid artwork stroke.');
+            if(pending.length+2*(points.length-1)>available){oversized=true;throw new RangeError('Artwork overlay budget.');}
+            const local=points.map(([x,y])=>[(.5-y)*rule.lengthM,(x-.5)*rule.widthM]);
+            const normals=local.slice(1).map(([s,t],i)=>{
+              const ds=s-local[i][0],dt=t-local[i][1],len=Math.hypot(ds,dt);
+              if(len<.001)throw new TypeError('Collapsed artwork stroke.');
+              return [-dt/len,ds/len];
+            });
+            // Bounded mitres connect the two edges without gaps at a brush turn.
+            const edges=local.map(([s,t],i)=>{
+              const prev=normals[Math.max(0,i-1)],next=normals[Math.min(i,normals.length-1)];
+              const scale=rule.strokeM/(2*Math.max(.55,1+prev[0]*next[0]+prev[1]*next[1]));
+              const ds=(prev[0]+next[0])*scale,dt=(prev[1]+next[1])*scale;
+              return [roadPoint(s-ds,t-dt),roadPoint(s+ds,t+dt)];
+            });
+            for(let i=1;i<edges.length;i++)quad([edges[i-1][0],edges[i][0],edges[i][1],edges[i-1][1]],ink);
+          }
+        }else if(type==='concrete-slabs'){
+          const {start,distance}=span(),{left,right}=across();
+          const {slabLengthM,colors,panelColorOrder}=rule;
+          if(!within(slabLengthM,2,12)||!Array.isArray(colors)||!colors.length||!colors.every(color))throw new TypeError('Invalid concrete paving.');
+          const count=Math.ceil(distance/slabLengthM);
+          if(panelColorOrder&&(!Array.isArray(panelColorOrder)||panelColorOrder.length!==count||panelColorOrder.some(i=>!Number.isInteger(i)||i<0||i>=colors.length)))throw new TypeError('Invalid concrete panel sequence.');
+          if(count*2>available){oversized=true;throw new RangeError('Concrete slab budget.');}
+          for(let i=0;i<count;i++)patch(start+i*slabLengthM,start+Math.min(distance,(i+1)*slabLengthM),left,right,colors[panelColorOrder?.[i]??i%colors.length]);
+        }else if(type==='line'){
           const {start,distance}=span(),offset=number(rule.offset,0),width=number(rule.width,.12);
           if(!within(offset,-trackWidth*2,trackWidth*2)||!within(width,.01,trackWidth*2)||!color(fill))throw new TypeError('Invalid line width or color.');
           if(rule.dashLength===undefined&&rule.gapLength===undefined)patch(start,start+distance,offset-width/2,offset+width/2,fill);
@@ -110,9 +152,9 @@
     const painted=terrain.paintSurface(wrapped,overlays).map(face=>{
       const original=face[sourceKey];
       if(face.vertices===original.vertices)return original;
-      const {[sourceKey]:unused,...fragment}=face,paint=face.kind==='road-marking';
+      const {[sourceKey]:unused,...fragment}=face,paint=face.kind==='road-marking'||face.kind==='road-concrete'||face.kind==='road-artwork';
       if(paint)stats.paintedFaces++;
-      return {...fragment,kind:paint?'road-marking':original.kind,road:original.road,
+      return {...fragment,kind:paint?face.kind:original.kind,road:original.road,
         ...(original.stroke!==undefined?{stroke:fragment.fill}:{}),...(paint?sources.get(face.featureId):{})};
     });
     return {faces:stats.paintedFaces?painted:faces,stats};

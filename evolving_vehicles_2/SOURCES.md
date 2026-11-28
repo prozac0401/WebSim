@@ -1,6 +1,6 @@
 # 서킷 데이터와 재현 범위
 
-이 시뮬레이터는 국내 코스에 [OpenStreetMap](https://www.openstreetmap.org/copyright), 해외 세 서킷에 Tomislav Bacinger의 [f1-circuits](https://github.com/bacinger/f1-circuits) 공개 지도 좌표를 사용합니다. 원본의 도로 좌표를 이용하며, 임의로 그린 경로를 실제 서킷 데이터로 표시하지 않습니다. 지도 자료는 비공식이며 운영사나 Formula 1의 인증 측량 데이터가 아닙니다.
+이 시뮬레이터는 국내 코스와 독일 노르트슐라이페에 [OpenStreetMap](https://www.openstreetmap.org/copyright), 몬차·실버스톤·스파에 Tomislav Bacinger의 [f1-circuits](https://github.com/bacinger/f1-circuits) 공개 지도 좌표를 사용합니다. 원본의 도로 좌표를 이용하며, 임의로 그린 경로를 실제 서킷 데이터로 표시하지 않습니다. 지도 자료는 비공식이며 운영사나 Formula 1의 인증 측량 데이터가 아닙니다.
 
 ## 국내 OpenStreetMap 자료
 
@@ -25,6 +25,12 @@
 | 태안 HMG 마른 노면 서킷 | 3,400 m | 운영사 공표 제원, 고속주회로와 별개 |
 | 포천 레이스웨이 | 3,159 m | 개장 당시 현장 취재 제원. 주행·시승 행사 활용 코스이며 길이 출처와 행사 사용 근거를 구분 |
 
+## 뉘르부르크링 노르트슐라이페
+
+독일 노르트슐라이페 본선 53개 구간을 OSM 노드 ID가 일치하는 순서로 연결해 시계 방향으로 닫았습니다. 첫 좌표는 지도에 표시된 T13 출발·결승 지점에서 9.56 m 떨어진 본선 노드입니다. 원래 중심선의 수평거리는 20,746.16 m이며 EV2는 운영사가 발표한 풀랩 길이 20,832 m를 적용합니다. [OSM 경로](https://www.openstreetmap.org/relation/38566) · [T13 표지](https://www.openstreetmap.org/node/344795876) · [운영사 기록 기준](https://nuerburgring.de/info/nuerburgring/records?locale=en)
+
+본선 좌표 1,067개와 폐루프 끝점, 구간별 OSM 버전과 폭을 GeoJSON에 보관했습니다. EV2에서 적용한 일정한 폭 8.66 m는 구간별 지도 폭 7–12 m의 거리 가중 평균입니다. 중심선 데이터는 © OpenStreetMap contributors, ODbL 1.0으로 제공합니다. [로컬 GeoJSON](data/osm/de-20832.geojson) · [라이선스](data/LICENSE.ODbL-1.0.txt)
+
 ## 해외 f1-circuits 자료
 
 - 고정 버전: `394d8fbe70ef2c0b0c8d23ff7bee61fa09606055`
@@ -38,13 +44,13 @@
 | 실버스톤 | 5,891 m | [gb-1948.geojson](https://github.com/bacinger/f1-circuits/blob/394d8fbe70ef2c0b0c8d23ff7bee61fa09606055/circuits/gb-1948.geojson) | [Formula 1](https://www.formula1.com/en/information/great-britain-silverstone-circuit.2DtFVI1FjkYgLVdGhbAIv0) |
 | 스파 프랑코르샹 | 7,004 m | [be-1925.geojson](https://github.com/bacinger/f1-circuits/blob/394d8fbe70ef2c0b0c8d23ff7bee61fa09606055/circuits/be-1925.geojson) | [Formula 1](https://www.formula1.com/en/information/belgium-circuit-de-spa-francorchamps.3LltuYaAXVRU8iezEsjzGw) |
 
-원본 해외 세 GeoJSON은 `data/`에 그대로 보관합니다. 이 MIT 자료의 원래 라이선스는 유지됩니다. 국내 OSM 자료는 위의 별도 ODbL 출처와 라이선스를 따릅니다.
+원본 해외 세 GeoJSON은 `data/`에 그대로 보관합니다. 이 MIT 자료의 원래 라이선스는 유지됩니다. OSM 자료는 위의 별도 ODbL 출처와 라이선스를 따릅니다.
 
 ## 실제 지형 고도 자료
 
-국내 8개 코스와 해외 3개 서킷 모두 [Open-Meteo Elevation API](https://open-meteo.com/en/docs/elevation-api)로 조회한 **Copernicus DEM 2021 GLO-90** 고도를 사용합니다. 고도는 90 m 해상도의 지표면 모델(DSM)이며 EGM2008 지오이드 기준 미터 단위입니다. 자료의 2021은 배포판을 의미하며, 주요 관측은 2011–2015년에 이루어졌습니다. [Copernicus 자료 설명](https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM), [자료 DOI](https://doi.org/10.5270/ESA-c5d3d65)를 참고하세요.
+국내 8개 코스와 해외 4개 서킷의 공통 기초 자료는 **Copernicus DEM 2021 GLO-90**입니다. 고도는 90 m 해상도의 지표면 모델(DSM)이며 EGM2008 지오이드 기준 미터 단위입니다. 자료의 2021은 배포판을 의미하며, 주요 관측은 2011–2015년에 이루어졌습니다. [Open-Meteo Elevation API](https://open-meteo.com/en/docs/elevation-api), [Copernicus 자료 설명](https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM), [자료 DOI](https://doi.org/10.5270/ESA-c5d3d65)
 
-- 취득일: 2026-10-14. 총 11개 코스, 중복을 제외한 실제 조회 좌표 1,703개.
+- 2026-10-14에 기존 11개 코스의 1,703개 좌표를 조회했고, 2026-11-28에 노르트슐라이페의 1,128개 좌표를 추가했습니다. 전체 고유 조회 좌표는 2,831개입니다.
 - 원본 GeoJSON은 그대로 보존합니다. 모든 원본 점을 유지하고 긴 선분에 같은 직선 위의 점을 추가해 조회 간격을 75 m 이하로 줄였습니다. 긴 직선 중간의 지형 변화도 조회하기 위한 처리입니다.
 - [data/elevation/acquisition.json](data/elevation/acquisition.json)에 요청·라이선스·변환 정보를 기록합니다. 같은 폴더의 `open-meteo-*.raw.json`은 실제 요청 URL, 좌표, 취득 시각과 API 원 응답을 보존합니다. 코스별 JSON은 각 좌표와 고도 배열, 원본과 보간 좌표의 SHA-256 해시를 포함합니다. 누락된 고도를 생성하거나 다른 값으로 대신하지 않습니다.
 - 시뮬레이션은 먼저 좌표와 고도를 같은 비율로 보간합니다. 원본 DEM 셀의 단차가 수 미터 구간의 급경사로 바뀌지 않도록 **고도만 거리 기준 주기 Gaussian σ=90 m, 범위 ±270 m로 평활화**합니다. 경로 평면 좌표는 이 고도 필터로 변하지 않으며, 원 응답도 수정하지 않습니다. 출발선을 가로지르는 구간도 같은 주기 필터를 적용합니다.
@@ -55,6 +61,14 @@
 Open-Meteo 제공 자료는 [CC BY 4.0](https://open-meteo.com/en/licence), Copernicus DEM 원 자료는 해당 무료 이용 라이선스와 출처 표시 조건을 따릅니다. 두 제공자 모두 표시합니다: **Open-Meteo / Copernicus DEM GLO-90 (2021), European Union and ESA**. 가공된 고도에 대한 원 자료 고지문은 다음과 같으며 코스별 메타데이터에도 보존합니다.
 
 > produced using Copernicus WorldDEM-90 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved
+
+### 노르트슐라이페의 실측 산지 지형과 주행 고도
+
+라인란트팔츠 측량청의 2025년 DGM1 GeoTIFF 70개에서 1 m 격자 지면 고도를 추출했습니다. 좌표계는 ETRS89/UTM 32N, 높이는 DHHN2016 기준입니다. 중심선은 4 m 간격으로 표본화해 6 m 거리 기준으로 평활화했습니다. 지면만 측정한 교량 5곳은 양 끝 접속부 사이를 보간했습니다. 주행 노면의 높이는 334.85–627.38 m입니다. © GeoBasis-DE / LVermGeoRP 2026, dl-de/by-2-0, www.lvermgeo.rlp.de [Daten bearbeitet]. [DGM1 공개 자료](https://geoshop.rlp.de/opendata-dgm1.html), [이용 조건](https://www.govdata.de/dl-de/by-2-0), [원본 타일·해시·가공 기록](data/elevation/de-20832-dgm1.json)
+
+도로 양쪽 사면은 한 바퀴를 따라 약 10 m마다 채취한 2,084개 단면으로 표현합니다. 각 단면에는 중심과 양옆 5·6.5·8·10·14·20·40·80·160 m 지점이 들어 있습니다. 먼 산과 골짜기는 코스 경계에서 최소 960 m까지 80 m 격자로 표본화했습니다. [주변 지형의 표본과 좌표](data/environment/overseas/de-20832-relief.json)
+
+카루셀 두 곳은 주 측량청의 20 cm 정사영상에서 밝은 콘크리트 판재의 안쪽과 바깥쪽을 식별해 DGM1 높이 차를 계산했습니다. 큰 카루셀에서 가장 가파른 횡단 표본은 바깥쪽이 약 18.1°, 작은 카루셀은 약 13.5° 높습니다. 이는 서로 다른 위치와 시점의 영상·지형 격자를 맞춰 추정한 각도입니다. [판재별 표본 좌표·고도·경사](data/elevation/de-20832-karussell-banking.json)
 
 ### 태백 첫 오르막의 추정 노면 조정
 
@@ -86,11 +100,11 @@ Open-Meteo 제공 자료는 [CC BY 4.0](https://open-meteo.com/en/licence), Cope
 
 ### 원메이크 모드의 주행선과 3D 표시
 
-원본 중심선과 고도는 그대로 보존합니다. 원메이크 모드는 근사 도로 폭 안에서 곡률 에너지를 줄이는 레이싱 라인을 계산합니다. 차량 여유 폭을 두고 경로 이탈을 제한하며 차종·사양·튜닝에 따른 성능별 주행선을 사용합니다. 이는 실측 레코드 랩 궤적이나 검증된 전역 최적해가 아닙니다. 주행 거리·랩 시간은 계산된 선의 실제 평면 길이를 사용하므로 표의 코스 중심선 길이와 조금 다릅니다. 고도는 같은 도로 위치에서 보간합니다. 3D 표시에서는 고저차를 1.75배로 강조하며, 고도·경사 수치와 주행 계산은 화면에서 강조하기 전의 노면 고도를 사용합니다.
+원본 중심선과 고도는 그대로 보존합니다. 원메이크 모드는 근사 도로 폭 안에서 곡률 에너지를 줄이는 레이싱 라인을 계산합니다. 차량 여유 폭을 두고 경로 이탈을 제한하며 차종·사양·튜닝에 따른 성능별 주행선을 사용합니다. 이는 실측 레코드 랩 궤적이나 검증된 전역 최적해가 아닙니다. 주행 거리·랩 시간은 계산된 선의 실제 평면 길이를 사용하므로 표의 코스 중심선 길이와 조금 다릅니다. 고도는 같은 도로 위치에서 보간합니다. 3D 표시는 노르트슐라이페에서 고저차를 실척으로, 다른 서킷에서 1.75배로 표시하며, 고도·경사 수치와 주행 계산은 화면에서 강조하기 전의 노면 고도를 사용합니다.
 
 회전 가능한 3D 화면의 도로 높이는 이 자료에 근거하며, **스파는 2026 공식 지도에 표시된 거리별 고도 측점으로 보강**했습니다. [사진 기반 주변 환경과 스파 고도 안내](data/environment/README.md)에 원문과 재현 범위가 있습니다. 사진에서 식별한 잔디·숲·런오프에 더해 빈 지면에 기본 지표색과 코스별 설정에 따른 추정 배경 수목을 표시합니다. 배경 식생의 위치와 지표면 높이는 시각적 근사이며 사진으로 확인한 실제 식생과 구분합니다. 차종별 외형 메시와 무게배분·공력·접지 등 모형 가정 및 공식 출고 조합의 출처는 [VARIANTS.md](VARIANTS.md)에 설명합니다.
 
-11개 코스의 피트·서비스 시설은 [사진·도면별 근거](data/pits/README.md)와 개별 JSON의 관찰/추정 기록을 사용합니다. 용인·인제·영암 GP·영암 상설의 OSM 파생 피트 좌표는 **© OpenStreetMap contributors, ODbL 1.0**으로 제공합니다. BMW·HMG의 서비스·대기 구역은 레이스 피트와 구분합니다. 높이·세부 구조·일부 작업 구획은 사진을 참고한 근사이며 실측 피트 지도가 아닙니다. 원본 사진/PDF는 공개 앱에 포함하지 않고, 출처와 시설 좌표를 오프라인 번들로 제공합니다. 이 시설은 주행선이나 피트 정차 전략을 바꾸지 않습니다.
+12개 코스의 피트·서비스 시설은 [사진·도면별 근거](data/pits/README.md)와 개별 JSON의 관찰/추정 기록을 사용합니다. 용인·인제·영암 GP·영암 상설·노르트슐라이페 T13의 OSM 파생 피트 좌표는 **© OpenStreetMap contributors, ODbL 1.0**으로 제공합니다. BMW·HMG의 서비스·대기 구역은 레이스 피트와 구분합니다. 높이·세부 구조·일부 작업 구획은 사진을 참고한 근사이며 실측 피트 지도가 아닙니다. 원본 사진/PDF는 공개 앱에 포함하지 않고, 출처와 시설 좌표를 오프라인 번들로 제공합니다. 이 시설은 주행선이나 피트 정차 전략을 바꾸지 않습니다.
 
 차량 주행선은 주기 3차 B-스플라인을 사용합니다. 급커브의 짧은 회전 강도 진동을 줄이기 위해 2·4·6·10·14·18m 거리 척도의 국소 곡선 맞춤 뒤, 수평 제어점의 3차 차분 에너지와 약한 2차 차분 항을 제한 조건 안에서 줄입니다. 연속 구간 전체의 원래 계산 주행선 대비 차이는 수평 0.70m, 수직 0.025m 이내로 제한하며, 최초 중앙 정렬 합류는 별도 경로입니다. 차체 방향은 위치 곡선의 접선을 사용합니다. 2026-10-28부터 이 곡선의 실제 XY 길이를 계산해 물리 주행·랩 시간·차량·안내 화살표·카메라가 같은 거리 매개변수를 사용합니다. 기존 중심선과 원본 고도 자료는 보존하지만, 새 주행 곡률과 길이에 따라 이전 버전의 랩 기록과 차이가 날 수 있습니다.
 

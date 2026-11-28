@@ -1,0 +1,585 @@
+{
+  "type": "FeatureCollection",
+  "circuitId": "de-20832",
+  "coordinateSystem": "wgs84",
+  "sources": [
+    {
+      "id": "osm-t13-pit-lane",
+      "title": "OpenStreetMap contributors - Boxengasse an T13",
+      "url": "https://www.openstreetmap.org/way/31009257",
+      "ways": [
+        {
+          "url": "https://www.openstreetmap.org/way/31009257",
+          "version": 22
+        },
+        {
+          "url": "https://www.openstreetmap.org/way/32894824",
+          "version": 12
+        },
+        {
+          "url": "https://www.openstreetmap.org/way/32894825",
+          "version": 14
+        },
+        {
+          "url": "https://www.openstreetmap.org/way/710354617",
+          "version": 1
+        },
+        {
+          "url": "https://www.openstreetmap.org/way/199642469",
+          "version": 5
+        },
+        {
+          "url": "https://www.openstreetmap.org/way/199642470",
+          "version": 5
+        }
+      ],
+      "attribution": "© OpenStreetMap contributors",
+      "license": "ODbL 1.0",
+      "licenseUrl": "https://opendatacommons.org/licenses/odbl/1-0/",
+      "reviewedDate": "2026-11-28"
+    },
+    {
+      "id": "t13-operator",
+      "title": "Nürburgring - Pitstop area at the tourist drives",
+      "url": "https://nuerburgring.de/news/pitstop-area-bei-den-touristenfahren-tanken-und-pause-machen-direkt-an-der-nordschleife?locale=en",
+      "imageUrl": "https://s3nbrg01prod.s3.eu-central-1.amazonaws.com/media_manager_uploads/store/image/6846/file/medium-0c59f5669143b1f1c41574fdd25c0e9b.jpg",
+      "reviewedDate": "2026-11-28",
+      "observation": "The operator’s annotated aerial view shows the separate access past T13, the paved stopping area and its return to the track. Reference link only."
+    },
+    {
+      "id": "osm-nordschleife-surroundings",
+      "title": "Mapped land cover and facilities, full Nordschleife corridor",
+      "url": "https://www.openstreetmap.org/relation/38566",
+      "attribution": "© OpenStreetMap contributors",
+      "license": "ODbL 1.0",
+      "licenseUrl": "https://opendatacommons.org/licenses/odbl/1-0/",
+      "reviewedDate": "2026-11-28",
+      "provenance": "Each feature identifies its original object type, ID and version. Source URLs link directly to the corresponding OSM object."
+    },
+    {
+      "id": "rlp-sector-orthophotos",
+      "title": "Landesamt für Vermessung und Geobasisinformation Rheinland-Pfalz – DOP20",
+      "url": "https://geo4.service24.rlp.de/wms/rp_dop20.fcgi?SERVICE=WMS&REQUEST=GetCapabilities",
+      "license": "dl-de/by-2-0",
+      "licenseUrl": "https://www.govdata.de/dl-de/by-2-0",
+      "attribution": "©GeoBasis-DE / LVermGeoRP 2026, dl-de/by-2-0, www.lvermgeo.rlp.de",
+      "reviewedDate": "2026-11-28",
+      "observation": "North-up aerial views checked for woodland edges, adjoining grass, parking aprons, roof footprints and bridge alignment. Photographs with temporary tents show event use; temporary objects are omitted.",
+      "views": {
+        "T13": "https://geo4.service24.rlp.de/wms/rp_dop20.fcgi?SERVICE=WMS&REQUEST=GetMap&VERSION=1.1.1&LAYERS=rp_dop20&STYLES=&SRS=EPSG%3A4326&FORMAT=image%2Fjpeg&WIDTH=640&HEIGHT=640&BBOX=6.9476584%2C50.3357316%2C6.9541416%2C50.3398684",
+        "Breidscheid": "https://geo4.service24.rlp.de/wms/rp_dop20.fcgi?SERVICE=WMS&REQUEST=GetMap&VERSION=1.1.1&LAYERS=rp_dop20&STYLES=&SRS=EPSG%3A4326&FORMAT=image%2Fjpeg&WIDTH=640&HEIGHT=640&BBOX=6.9462084%2C50.3745816%2C6.9526916%2C50.3787184",
+        "Brunnchen": "https://geo4.service24.rlp.de/wms/rp_dop20.fcgi?SERVICE=WMS&REQUEST=GetMap&VERSION=1.1.1&LAYERS=rp_dop20&STYLES=&SRS=EPSG%3A4326&FORMAT=image%2Fjpeg&WIDTH=640&HEIGHT=640&BBOX=7.0017584%2C50.3675316%2C7.0082416%2C50.3716684",
+        "Karussell": "https://geo4.service24.rlp.de/wms/rp_dop20.fcgi?SERVICE=WMS&REQUEST=GetMap&VERSION=1.1.1&LAYERS=rp_dop20&STYLES=&SRS=EPSG%3A4326&FORMAT=image%2Fjpeg&WIDTH=640&HEIGHT=640&BBOX=6.9833084%2C50.3695316%2C6.9897916%2C50.3736684",
+        "Dott straight": "https://geo4.service24.rlp.de/wms/rp_dop20.fcgi?SERVICE=WMS&REQUEST=GetMap&VERSION=1.1.1&LAYERS=rp_dop20&STYLES=&SRS=EPSG%3A4326&FORMAT=image%2Fjpeg&WIDTH=640&HEIGHT=640&BBOX=6.9693084%2C50.3457716%2C6.9757916%2C50.3499084",
+        "Galgenkopf": "https://geo4.service24.rlp.de/wms/rp_dop20.fcgi?SERVICE=WMS&REQUEST=GetMap&VERSION=1.1.1&LAYERS=rp_dop20&STYLES=&SRS=EPSG%3A4326&FORMAT=image%2Fjpeg&WIDTH=640&HEIGHT=640&BBOX=6.9830784%2C50.3523716%2C6.9895616%2C50.3565084",
+        "Flugplatz": "https://geo4.service24.rlp.de/wms/rp_dop20.fcgi?SERVICE=WMS&REQUEST=GetMap&VERSION=1.1.1&LAYERS=rp_dop20&STYLES=&SRS=EPSG%3A4326&FORMAT=image%2Fjpeg&WIDTH=640&HEIGHT=640&BBOX=6.9237584%2C50.3444416%2C6.9302416%2C50.3485784",
+        "Adenauer Forst": "https://geo4.service24.rlp.de/wms/rp_dop20.fcgi?SERVICE=WMS&REQUEST=GetMap&VERSION=1.1.1&LAYERS=rp_dop20&STYLES=&SRS=EPSG%3A4326&FORMAT=image%2Fjpeg&WIDTH=640&HEIGHT=640&BBOX=6.9284084%2C50.3642516%2C6.9348916%2C50.3683884",
+        "Pflanzgarten": "https://geo4.service24.rlp.de/wms/rp_dop20.fcgi?SERVICE=WMS&REQUEST=GetMap&VERSION=1.1.1&LAYERS=rp_dop20&STYLES=&SRS=EPSG%3A4326&FORMAT=image%2Fjpeg&WIDTH=640&HEIGHT=640&BBOX=6.9965884%2C50.3604616%2C7.0030716%2C50.3645984",
+        "Aremberg bridge": "https://geo4.service24.rlp.de/wms/rp_dop20.fcgi?SERVICE=WMS&REQUEST=GetMap&VERSION=1.1.1&LAYERS=rp_dop20&STYLES=&SRS=EPSG%3A4326&FORMAT=image%2Fjpeg&WIDTH=640&HEIGHT=640&BBOX=6.9167184%2C50.3563316%2C6.9232016%2C50.3604684",
+        "Antoniusbuche bridge": "https://geo4.service24.rlp.de/wms/rp_dop20.fcgi?SERVICE=WMS&REQUEST=GetMap&VERSION=1.1.1&LAYERS=rp_dop20&STYLES=&SRS=EPSG%3A4326&FORMAT=image%2Fjpeg&WIDTH=640&HEIGHT=640&BBOX=6.9562084%2C50.3412116%2C6.9626916%2C50.3453484",
+        "Tourist entry": "https://geo4.service24.rlp.de/wms/rp_dop20.fcgi?SERVICE=WMS&REQUEST=GetMap&VERSION=1.1.1&LAYERS=rp_dop20&STYLES=&SRS=EPSG%3A4326&FORMAT=image%2Fjpeg&WIDTH=640&HEIGHT=640&BBOX=6.9636184%2C50.3437316%2C6.9701016%2C50.3478684"
+      }
+    }
+  ],
+  "metadata": {
+    "scope": "T13 and its workshops, Döttinger Höhe visitor and test facilities, Breidscheid valley, Brünnchen and two road overpasses.",
+    "focusFeatureId": "t13-workshop"
+  },
+  "features": [
+    {
+      "type": "Feature",
+      "id": "t13-pit-lane",
+      "properties": {
+        "kind": "pit-lane",
+        "sourceId": "osm-t13-pit-lane",
+        "evidence": "Six contiguous, one-way asphalt segments named Boxengasse an T13 join the circuit before and after the stopping area. The operator diagram confirms the entry near Hohenrain and the exit before Sabine-Schmitz-Kurve. Lane width is a rendering estimate.",
+        "width": 5,
+        "referenceSourceIds": [
+          "t13-operator"
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [6.9525902, 50.3381036],
+          [6.9524611, 50.3381438],
+          [6.9523634, 50.338173],
+          [6.952296, 50.3381829],
+          [6.9522112, 50.3381764],
+          [6.9521351, 50.3381624],
+          [6.9520405, 50.3381395],
+          [6.9519539, 50.3381145],
+          [6.9518305, 50.3380687],
+          [6.9514469, 50.3379113],
+          [6.9512209, 50.3378069],
+          [6.9511651, 50.3377809],
+          [6.951111, 50.3377744],
+          [6.9510494, 50.3377791],
+          [6.9509811, 50.3377967],
+          [6.9509182, 50.3378242],
+          [6.9507435, 50.3378984],
+          [6.9497719, 50.338413],
+          [6.9493465, 50.3387125],
+          [6.9492974, 50.3387328],
+          [6.9491855, 50.338821],
+          [6.948934, 50.3390341],
+          [6.9486935, 50.3392558],
+          [6.948676, 50.33927],
+          [6.9486561, 50.3392803],
+          [6.9486287, 50.3392884],
+          [6.9485942, 50.339294],
+          [6.9485581, 50.3392977],
+          [6.9485242, 50.3393013],
+          [6.9484959, 50.3393066],
+          [6.9484622, 50.3393143]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "t13-main-workshop",
+      "properties": {
+        "kind": "pit-building",
+        "sourceId": "osm-nordschleife-surroundings",
+        "referenceSourceIds": [
+          "rlp-sector-orthophotos"
+        ],
+        "osmUrl": "https://www.openstreetmap.org/way/1070976542",
+        "osmVersion": 4,
+        "evidence": "Mapped footprint of Werkstätten. Walls, storey height and roof colours are simplified; no garage doors inferred.",
+        "name": "Werkstätten",
+        "height": 6.2,
+        "roofColor": "#8d9092",
+        "wallColor": "#c8c9c2"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [6.9508659, 50.3372447],
+            [6.9508904, 50.3372606],
+            [6.9508403, 50.3372908],
+            [6.950878, 50.3373154],
+            [6.9508359, 50.3373444],
+            [6.9509023, 50.3373854],
+            [6.9512675, 50.3371468],
+            [6.9511501, 50.3370667],
+            [6.9508659, 50.3372447]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "t13-workshop",
+      "properties": {
+        "kind": "pit-building",
+        "sourceId": "osm-nordschleife-surroundings",
+        "referenceSourceIds": [
+          "rlp-sector-orthophotos"
+        ],
+        "osmUrl": "https://www.openstreetmap.org/way/1070976543",
+        "osmVersion": 3,
+        "evidence": "Mapped footprint of Werkstätten. Walls, storey height and roof colours are simplified; no garage doors inferred.",
+        "name": "Werkstätten",
+        "height": 4.5,
+        "roofColor": "#a3a3a0",
+        "wallColor": "#c8c9c2"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [6.950866, 50.3373891],
+            [6.9510825, 50.3375124],
+            [6.9511634, 50.3374529],
+            [6.9509695, 50.3373415],
+            [6.9509023, 50.3373854],
+            [6.9508819, 50.3373728],
+            [6.950866, 50.3373891]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "t13-east-workshop",
+      "properties": {
+        "kind": "pit-building",
+        "sourceId": "osm-nordschleife-surroundings",
+        "referenceSourceIds": [
+          "rlp-sector-orthophotos"
+        ],
+        "osmUrl": "https://www.openstreetmap.org/way/1070976544",
+        "osmVersion": 3,
+        "evidence": "Mapped footprint of Werkstätten. Walls, storey height and roof colours are simplified; no garage doors inferred.",
+        "name": "Werkstätten",
+        "height": 5.5,
+        "roofColor": "#969896",
+        "wallColor": "#c8c9c2"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [6.951347, 50.3370018],
+            [6.9514816, 50.3371102],
+            [6.9518077, 50.3369452],
+            [6.951673, 50.3368368],
+            [6.951347, 50.3370018]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "breidscheid-service",
+      "properties": {
+        "kind": "pit-building",
+        "sourceId": "osm-nordschleife-surroundings",
+        "referenceSourceIds": [
+          "rlp-sector-orthophotos"
+        ],
+        "osmUrl": "https://www.openstreetmap.org/way/304343082",
+        "osmVersion": 4,
+        "evidence": "Mapped footprint of Teichmann Racing. Walls, storey height and roof colours are simplified; no garage doors inferred.",
+        "name": "Teichmann Racing",
+        "height": 6.0,
+        "roofColor": "#a0a5a1",
+        "wallColor": "#c8c9c2"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [6.9477044, 50.3775323],
+            [6.9478841, 50.3777372],
+            [6.9485959, 50.3774832],
+            [6.9483919, 50.3772507],
+            [6.9478694, 50.3774371],
+            [6.9478435, 50.3774076],
+            [6.9477221, 50.3774509],
+            [6.9477723, 50.3775081],
+            [6.9477044, 50.3775323]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "breidscheid-imbiss",
+      "properties": {
+        "kind": "pit-building",
+        "sourceId": "osm-nordschleife-surroundings",
+        "referenceSourceIds": [
+          "rlp-sector-orthophotos"
+        ],
+        "osmUrl": "https://www.openstreetmap.org/way/363297692",
+        "osmVersion": 4,
+        "evidence": "Mapped footprint of Imbiss zur Nordschleife. Walls, storey height and roof colours are simplified; no garage doors inferred.",
+        "name": "Imbiss zur Nordschleife",
+        "height": 4,
+        "roofColor": "#9c8d83",
+        "wallColor": "#c8c9c2"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [6.950762, 50.3771842],
+            [6.9509014, 50.3771038],
+            [6.9507727, 50.3770234],
+            [6.9506761, 50.3770679],
+            [6.950762, 50.3771842]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "breidscheid-restaurant",
+      "properties": {
+        "kind": "pit-building",
+        "sourceId": "osm-nordschleife-surroundings",
+        "referenceSourceIds": [
+          "rlp-sector-orthophotos"
+        ],
+        "osmUrl": "https://www.openstreetmap.org/way/410078999",
+        "osmVersion": 6,
+        "evidence": "Mapped footprint of Ventisette 27. Walls, storey height and roof colours are simplified; no garage doors inferred.",
+        "name": "Ventisette 27",
+        "height": 6,
+        "roofColor": "#94837d",
+        "wallColor": "#c8c9c2"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [6.9491285, 50.3771436],
+            [6.9492201, 50.377217],
+            [6.9494497, 50.3771006],
+            [6.949358, 50.3770271],
+            [6.9493292, 50.3769689],
+            [6.9492093, 50.3770202],
+            [6.9490913, 50.3770596],
+            [6.9490616, 50.3770725],
+            [6.9491285, 50.3771436]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "doettinger-diner",
+      "properties": {
+        "kind": "pit-building",
+        "sourceId": "osm-nordschleife-surroundings",
+        "referenceSourceIds": [
+          "rlp-sector-orthophotos"
+        ],
+        "osmUrl": "https://www.openstreetmap.org/way/68276586",
+        "osmVersion": 6,
+        "evidence": "Mapped footprint of Devil's Diner (Grüne Hölle). Walls, storey height and roof colours are simplified; no garage doors inferred.",
+        "name": "Devil's Diner (Grüne Hölle)",
+        "height": 4.5,
+        "roofColor": "#b7bab5",
+        "wallColor": "#c8c9c2"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [6.9660265, 50.3465064],
+            [6.966151, 50.3463744],
+            [6.966341, 50.3464474],
+            [6.9662165, 50.3465794],
+            [6.9660265, 50.3465064]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "meuspath-aston-martin",
+      "properties": {
+        "kind": "pit-building",
+        "sourceId": "osm-nordschleife-surroundings",
+        "referenceSourceIds": [
+          "rlp-sector-orthophotos"
+        ],
+        "osmUrl": "https://www.openstreetmap.org/way/275189240",
+        "osmVersion": 5,
+        "evidence": "Mapped footprint of Aston Martin Lagonda of Europe GmbH. Walls, storey height and roof colours are simplified; no garage doors inferred.",
+        "name": "Aston Martin Lagonda of Europe GmbH",
+        "height": 6.5,
+        "roofColor": "#adb3b3",
+        "wallColor": "#c8c9c2"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [6.9753148, 50.3489825],
+            [6.9758153, 50.349109],
+            [6.9760306, 50.3487621],
+            [6.9755301, 50.3486356],
+            [6.9753148, 50.3489825]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "meuspath-mercedes",
+      "properties": {
+        "kind": "pit-building",
+        "sourceId": "osm-nordschleife-surroundings",
+        "referenceSourceIds": [
+          "rlp-sector-orthophotos"
+        ],
+        "osmUrl": "https://www.openstreetmap.org/way/297050740",
+        "osmVersion": 3,
+        "evidence": "Mapped footprint of Mercedes-AMG Test Centre. Walls, storey height and roof colours are simplified; no garage doors inferred.",
+        "name": "Mercedes-AMG Test Centre",
+        "height": 7,
+        "roofColor": "#9ea6a8",
+        "wallColor": "#c8c9c2"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [6.9793601, 50.3502176],
+            [6.9796006, 50.3502772],
+            [6.9795832, 50.3503058],
+            [6.9797671, 50.3503513],
+            [6.9797845, 50.3503228],
+            [6.9800918, 50.3503989],
+            [6.9801861, 50.350244],
+            [6.9801093, 50.3502249],
+            [6.9802238, 50.3500368],
+            [6.979807, 50.3499335],
+            [6.9798314, 50.3498935],
+            [6.980086, 50.3499566],
+            [6.9801462, 50.3498576],
+            [6.9797337, 50.3497554],
+            [6.9796735, 50.3498544],
+            [6.9796783, 50.3498555],
+            [6.9796539, 50.3498956],
+            [6.9795688, 50.3498745],
+            [6.9793601, 50.3502176]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "meuspath-goodyear",
+      "properties": {
+        "kind": "pit-building",
+        "sourceId": "osm-nordschleife-surroundings",
+        "referenceSourceIds": [
+          "rlp-sector-orthophotos"
+        ],
+        "osmUrl": "https://www.openstreetmap.org/way/297050751",
+        "osmVersion": 5,
+        "evidence": "Mapped footprint of Goodyear Dunlop Testcenter. Walls, storey height and roof colours are simplified; no garage doors inferred.",
+        "name": "Goodyear Dunlop Testcenter",
+        "height": 6.5,
+        "roofColor": "#a9acac",
+        "wallColor": "#c8c9c2"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [6.9786507, 50.3498569],
+            [6.9785207, 50.3500705],
+            [6.9786837, 50.3501109],
+            [6.9785881, 50.3502116],
+            [6.9787845, 50.3502603],
+            [6.9788503, 50.3501522],
+            [6.9790519, 50.3502021],
+            [6.9791819, 50.3499885],
+            [6.9786507, 50.3498569]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "meuspath-hyundai",
+      "properties": {
+        "kind": "pit-building",
+        "sourceId": "osm-nordschleife-surroundings",
+        "referenceSourceIds": [
+          "rlp-sector-orthophotos"
+        ],
+        "osmUrl": "https://www.openstreetmap.org/way/808243316",
+        "osmVersion": 7,
+        "evidence": "Mapped footprint of Hyundai Motor Group European Technical Center. Walls, storey height and roof colours are simplified; no garage doors inferred.",
+        "name": "Hyundai Motor Group European Technical Center",
+        "height": 10,
+        "roofColor": "#959f9f",
+        "wallColor": "#c8c9c2"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [6.9804074, 50.3509785],
+            [6.9806484, 50.3510393],
+            [6.9807612, 50.3508573],
+            [6.9802934, 50.3507392],
+            [6.9802456, 50.3508162],
+            [6.980231, 50.3508125],
+            [6.9801598, 50.3509274],
+            [6.9804014, 50.3509884],
+            [6.9804074, 50.3509785]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "bruennchen-fan-shop",
+      "properties": {
+        "kind": "pit-building",
+        "sourceId": "osm-nordschleife-surroundings",
+        "referenceSourceIds": [
+          "rlp-sector-orthophotos"
+        ],
+        "osmUrl": "https://www.openstreetmap.org/way/1078674378",
+        "osmVersion": 2,
+        "evidence": "Mapped footprint of fan shop nürburgring. Walls, storey height and roof colours are simplified; no garage doors inferred.",
+        "name": "fan shop nürburgring",
+        "height": 3.2,
+        "roofColor": "#999d98",
+        "wallColor": "#c8c9c2"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [7.0055713, 50.3709783],
+            [7.005635, 50.3709505],
+            [7.005607, 50.3709244],
+            [7.0055433, 50.3709523],
+            [7.0055713, 50.3709783]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "aremberg-road-bridge",
+      "properties": {
+        "kind": "road-bridge",
+        "sourceId": "osm-nordschleife-surroundings",
+        "referenceSourceIds": [
+          "rlp-sector-orthophotos"
+        ],
+        "osmUrl": "https://www.openstreetmap.org/way/682962264",
+        "osmVersion": 3,
+        "evidence": "Uncovered road bridge crossing the raceway. Deck endpoints are the mapped road axis clipped to its bridge footprint. Width is footprint area divided by axis length. Abutments, rail and vertical clearance are approximate.",
+        "axisSourceUrl": "https://www.openstreetmap.org/way/41795617",
+        "axisSourceVersion": 5,
+        "deckWidth": 6.82,
+        "deckClearance": 5.0
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [6.9212069, 50.3587223],
+          [6.9213905, 50.3584172]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "antoniusbuche-road-bridge",
+      "properties": {
+        "kind": "road-bridge",
+        "sourceId": "osm-nordschleife-surroundings",
+        "referenceSourceIds": [
+          "rlp-sector-orthophotos"
+        ],
+        "osmUrl": "https://www.openstreetmap.org/way/683289897",
+        "osmVersion": 8,
+        "evidence": "Uncovered road bridge crossing the raceway. Deck endpoints are the mapped road axis clipped to its bridge footprint. Width is footprint area divided by axis length. Abutments, rail and vertical clearance are approximate.",
+        "axisSourceUrl": "https://www.openstreetmap.org/way/29898554",
+        "axisSourceVersion": 8,
+        "deckWidth": 5.83,
+        "deckClearance": 5.0
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [6.9599658, 50.3436787],
+          [6.9604685, 50.3431959]
+        ]
+      }
+    }
+  ]
+}

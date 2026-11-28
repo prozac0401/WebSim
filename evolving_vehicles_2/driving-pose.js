@@ -283,6 +283,32 @@
     const nearest = Math.round(distance / length) * length;
     return Math.abs(distance - nearest) < 1e-9 ? 0 : mod(distance, length);
   }
+  // A single endpoint-to-endpoint quintic can miss a surveyed undulation in
+  // the first 50 m. Fit its small height residual to the nearby physical road
+  // while preserving the launch XY and both endpoint derivatives.
+  function launchRoadCorrection(track, coefficients) {
+    if (!track.elevationProfile?.sourceResolutionM) return null;
+    const divisions = 8, residuals = new Float64Array(divisions + 1);
+    const polynomial = (c, t) => c.reduceRight((value, coefficient) => value * t + coefficient, 0);
+    for (let i = 1; i < divisions; i++) {
+      const t = i / divisions, x = polynomial(coefficients.x, t), y = polynomial(coefficients.y, t);
+      let best = Infinity, roadZ = 0;
+      for (let j = 1; j < track.points.length && track.points[j-1].s <= START_TRANSITION_M + 12; j++) {
+        const a = track.points[j-1], b = track.points[j], dx = b.x-a.x, dy = b.y-a.y;
+        const u = Math.max(0, Math.min(1, ((x-a.x)*dx + (y-a.y)*dy) / (dx*dx+dy*dy || 1)));
+        const d2 = (a.x+u*dx-x)**2 + (a.y+u*dy-y)**2;
+        if (d2 < best) { best = d2; roadZ = a.z + u*(b.z-a.z); }
+      }
+      residuals[i] = Number.isFinite(best) ? roadZ - polynomial(coefficients.z, t) : 0;
+    }
+    return (t, position, first) => {
+      if (t <= 0 || t >= 1) return;
+      const station = t*divisions, i = Math.floor(station), u = station-i;
+      const delta = residuals[i+1]-residuals[i];
+      position.z += residuals[i] + delta*u*u*u*(10+u*(-15+6*u));
+      first.z += delta*30*u*u*(1-u)*(1-u)*divisions/START_TRANSITION_M;
+    };
+  }
   function createMotion(race, car) {
     if (car?.motionTrajectory && car.motionTrajectory.flying.points === car.pathPoints) return car.motionTrajectory;
     const curve = create(race, car);
@@ -339,6 +365,7 @@
       coefficients[key] = [position[key], v0, 0, 10 * delta - 6 * v0 - 4 * v1 + .5 * a1,
         -15 * delta + 8 * v0 + 7 * v1 - a1, 6 * delta - 3 * v0 - 3 * v1 + .5 * a1];
     }
+    const correctLaunchZ = launchRoadCorrection(race.track, coefficients);
     const evaluateLaunch = parameter => {
       const t = parameter / joinDistance, p = {}, derivative = {}, second = {};
       for (const key of ['x', 'y', 'z']) {
@@ -347,6 +374,7 @@
         derivative[key] = (c[1] + t * (2 * c[2] + t * (3 * c[3] + t * (4 * c[4] + t * 5 * c[5])))) / joinDistance;
         second[key] = (2 * c[2] + t * (6 * c[3] + t * (12 * c[4] + t * 20 * c[5]))) / joinDistance ** 2;
       }
+      if (correctLaunchZ) correctLaunchZ(t, p, derivative);
       const run = Math.hypot(derivative.x, derivative.y);
       return { ...p, first: derivative, angle: Math.atan2(derivative.y, derivative.x),
         elevation: curve.hasElevation ? p.z : null, grade: curve.hasElevation && run > 1e-9 ? derivative.z / run : 0,
@@ -420,7 +448,7 @@
       coefficients[key] = [position[key], v0, 0, 10 * delta - 6 * v0 - 4 * v1 + .5 * a1,
         -15 * delta + 8 * v0 + 7 * v1 - a1, 6 * delta - 3 * v0 - 3 * v1 + .5 * a1];
     }
-    curve.start = { position, first, coefficients, drawnPath: null };
+    curve.start = { position, first, coefficients, correctZ: launchRoadCorrection(race.track, coefficients), drawnPath: null };
     return curve.start;
   }
 
@@ -459,6 +487,7 @@
         second[key] = (2 * c[2] + t * (6 * c[3] + t * (12 * c[4] + t * 20 * c[5]))) / START_TRANSITION_M ** 2;
       }
     }
+    if (start.correctZ) start.correctZ(t, position, first);
     const planar = Math.hypot(first.x, first.y);
     return { ...position, elevation: curve.hasElevation ? position.z : null, angle: Math.atan2(first.y, first.x),
       grade: curve.hasElevation && planar > 1e-9 ? first.z / planar : 0,
@@ -600,7 +629,17 @@
     }
     const halfWidth = Math.hypot(edges[0].right.x - edges[0].left.x, edges[0].right.y - edges[0].left.y) / 2;
     if (Math.abs(along) > 1e-6 || Math.abs(lateral) > halfWidth + 3 || !(1 - p.curvature * lateral > .1)) return null;
-    const grade = p.grade * Math.cos((position.angle ?? p.angle) - p.angle) / (1 - p.curvature * lateral);
+    const direction = (position.angle ?? p.angle) - p.angle;
+    const grade = p.grade * Math.cos(direction) / (1 - p.curvature * lateral);
+    if(road.bankAt){
+      const bank=road.bankAt(p.s,lateral),scale=road.bankHeightScale??1;
+      if(bank.heightM || bank.crossSlope){
+        const dz=road.bankAt(p.s+.05,lateral).heightM-road.bankAt(p.s-.05,lateral).heightM;
+        return {s:p.s,lateral,z:p.z+bank.heightM*scale,
+          grade:grade+scale*(dz/.1*Math.cos(direction)/(1-p.curvature*lateral)+bank.crossSlope*Math.sin(direction)),
+          crossSlope:bank.crossSlope*scale};
+      }
+    }
     return { z: p.z, grade, s: p.s, lateral };
   }
   const api = { createMotion, sample, sampleCar, startBlend, path, pathCar, surfaceAt, curveBodySupport,

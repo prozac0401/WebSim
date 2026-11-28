@@ -4,6 +4,16 @@ const Environment=require('./track-environment.js'),Race=require('./race-engine.
 const fs=require('node:fs'),path=require('node:path'),Pits=require('./pit-facilities.js');
 const observed=(track,id,data)=>Environment.build(track,id,data,{backgroundVegetation:false});
 const polygon=(id,kind,ring)=>({type:'Feature',id,properties:{kind,sourceId:'fixture-observation'},geometry:{type:'Polygon',coordinates:[ring]}});
+test('base terrain colours respect mapped holes without extra terrain faces',()=>{
+  const wood=polygon('wood','forest',[[25,-50],[90,-50],[90,-15],[25,-15],[25,-50]]);
+  wood.geometry.coordinates.push([[45,-40],[60,-40],[60,-25],[45,-25],[45,-40]]);
+  Object.assign(wood.properties,{baseMaterial:true,tintBaseTerrain:true,color:'#465c3b',trees:false});
+  const result=observed(track,'ground-tint',{coordinateSystem:'local-metres',features:[wood]});
+  assert.equal(result.baseTerrainColor(30,-30),'#465c3b');
+  assert.equal(result.baseTerrainColor(50,-30),null);
+  assert.equal(result.baseTerrainColor(320,10),null);
+  assert.equal(result.terrainOverlays.length,0);
+});
 const features={coordinateSystem:'local-metres',sources:[{id:'fixture-observation',note:'Synthetic geometry for clearance tests, not venue evidence.'}],features:[
   polygon('grass','grass',[[25,-40],[100,-40],[100,40],[25,40],[25,-40]]),
   polygon('gravel','gravel',[[120,-40],[160,-40],[160,40],[120,40],[120,-40]]),
@@ -321,12 +331,12 @@ test('later paved polygons block source trees and background crowns avoid all ob
  assert.equal(allBlocked.stats.trees,0);assert.ok(allBlocked.stats.backgroundPlacementCandidates<=400*3*12,'bounded failed placement work');
 });
 
-test('all eleven real courses keep background crowns off every road leg and real pit facilities',()=>{
+test('all real courses keep background crowns off every road leg and real pit facilities',()=>{
  const inside=(p,ring)=>{let hit=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){const a=ring[i],b=ring[j];if((a[1]>p.y)!==(b[1]>p.y)&&p.x<(b[0]-a[0])*(p.y-a[1])/(b[1]-a[1])+a[0])hit=!hit;}return hit;};
  const segmentDistance=(p,a,b)=>{const dx=b[0]-a[0],dy=b[1]-a[1],v=Math.max(0,Math.min(1,((p.x-a[0])*dx+(p.y-a[1])*dy)/(dx*dx+dy*dy||1)));return Math.hypot(p.x-a[0]-v*dx,p.y-a[1]-v*dy);};
  const rows=[];
  for(const circuit of circuits){
-  const t=Race.buildTrack(circuit),folder=['spa','monza','silverstone'].includes(circuit.id)?'overseas':'korea';
+  const t=Race.buildTrack(circuit),folder=circuit.countryCode==='KR'?'korea':'overseas';
   const data=JSON.parse(fs.readFileSync(path.join(__dirname,'data/environment',folder,circuit.id+'-features.json'),'utf8'));
   const pits=Pits.build(t,JSON.parse(fs.readFileSync(path.join(__dirname,'data/pits',circuit.id+'.json'),'utf8')));
   const before=JSON.stringify(t.points),env=Environment.build(t,circuit,data,{excludeTree:(x,y,r)=>pits.contains(x,y,r)});
@@ -354,7 +364,7 @@ test('all eleven real courses keep background crowns off every road leg and real
   }
   rows.push({id:circuit.id,backgroundTrees:env.stats.backgroundTrees,candidates:env.stats.backgroundPlacementCandidates,addedFaces:backgroundFaces.length});
  }
- assert.equal(rows.length,11);
+ assert.equal(rows.length,circuits.length);
 });
 
 test('supplied terrain grounds source and background trees, roots and shadows without changing placement',()=>{

@@ -5,6 +5,11 @@
   'use strict';
   const CLEARANCE = .07, EPS = 1e-7, STITCH_EPS = 3e-6;
   const point = (x, y, z) => ({ x, y, z });
+  function roadRows(a,b) {
+    if (!(a.left && a.right && b.left && b.right)) return [[a.outerLeft,b.outerLeft,b.outerRight,a.outerRight]];
+    const paving = a.bankRow || b.bankRow ? root.CircuitRoad.pavementBands(a,b) : [[a.left,b.left,b.right,a.right]];
+    return [[a.outerLeft,b.outerLeft,b.left,a.left], ...paving, [a.right,b.right,b.outerRight,a.outerRight]];
+  }
   const cross = (a, b, p) => (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x);
   const boundsOf = vertices => ({ minX: Math.min(...vertices.map(p => p.x)), maxX: Math.max(...vertices.map(p => p.x)),
     minY: Math.min(...vertices.map(p => p.y)), maxY: Math.max(...vertices.map(p => p.y)) });
@@ -190,7 +195,9 @@
     const reliefIndex = graded ? spatial(cell) : null;
     if (graded) for (let i = 0; i < roadEdges.length; i++) {
       const a = roadEdges[i], b = roadEdges[(i + 1) % roadEdges.length];
-      for (const vertices of [[a.outerLeft, b.outerLeft, b.outerRight], [a.outerLeft, b.outerRight, a.outerRight]]) {
+      const rows = a.bankRow || b.bankRow ? roadRows(a,b) : [[a.outerLeft,b.outerLeft,b.outerRight,a.outerRight]];
+      for (const row of rows) for (let j=1;j<row.length-1;j++) {
+        const vertices = [row[0],row[j],row[j+1]];
         if (!vertices.every(p => p && Number.isFinite(p.x + p.y + p.z))) throw new TypeError('Road edge coordinates must be finite.');
         if (Math.abs(cross(...vertices)) > 1e-9) reliefIndex.add(vertices, boundsOf(vertices));
       }
@@ -198,7 +205,7 @@
     // Standalone grading uses a finer shoulder to keep a nearby lower return
     // leg from pulling a coarse triangle down underneath roadside protection.
     // Existing authored-relief meshes retain their original 6 m subdivision.
-    const shoulderM = 8, shoulderCellM = relief ? 6 : 3;
+    const shoulderM = options.measuredShoulder ? .5 : 8, shoulderCellM = options.measuredShoulder ? 7 : relief ? 6 : 3;
     function roadProximity(x, y, radius) {
       const p = { x, y }; let distance2 = radius * radius, z = null;
       for (const v of reliefIndex.query({ minX: x - radius, maxX: x + radius, minY: y - radius, maxY: y + radius })) {
@@ -250,8 +257,9 @@
       return v <= u ? a + (b - a) * u + (c - b) * v : a + (c - d) * u + (d - a) * v;
     }
     const cutters = [], roadTriangles = [], cutterIndex = spatial(cell), roadIndex = spatial(cell);
-    function triangles(quad, target, index) {
-      for (const vertices of [[quad[0], quad[1], quad[2]], [quad[0], quad[2], quad[3]]]) {
+    function triangles(polygon, target, index) {
+      for (let j=1;j<polygon.length-1;j++) {
+        const vertices = [polygon[0],polygon[j],polygon[j+1]];
         if (!vertices.every(p => p && Number.isFinite(p.x + p.y + p.z))) throw new TypeError('Road edge coordinates must be finite.');
         if (Math.abs(cross(...vertices)) < 1e-9) continue;
         const face = { vertices: cross(...vertices) > 0 ? vertices : [vertices[0], vertices[2], vertices[1]], bounds: boundsOf(vertices) };
@@ -262,9 +270,7 @@
       const a = roadEdges[i], b = roadEdges[(i + 1) % roadEdges.length];
       triangles([a.outerLeft, b.outerLeft, b.outerRight, a.outerRight], cutters, cutterIndex);
       // Match the renderer's road/curb triangulation, including nonplanar bends.
-      const rows = a.left && a.right && b.left && b.right ?
-        [[a.outerLeft, b.outerLeft, b.left, a.left], [a.left, b.left, b.right, a.right], [a.right, b.right, b.outerRight, a.outerRight]] :
-        [[a.outerLeft, b.outerLeft, b.outerRight, a.outerRight]];
+      const rows = roadRows(a,b);
       for (const quad of rows) triangles(quad, roadTriangles, roadIndex);
     }
     function roadHeight(x, y) {
@@ -383,7 +389,45 @@
     return { faces, bounds, grid: { cell, columns: nx, rows: ny }, sampleHeight, heightAt: sampleHeight, sampleBaseHeight, roadHeight, stats,
       classification: 'illustrative road-constrained terrain envelope; not surveyed terrain or mapped retaining walls', clearanceM: CLEARANCE };
   }
-  const api = { build, paintSurface };
+  function unpack(mesh) {
+    if(mesh?.version!==1 || mesh.encoding!=='base64-le' || !Number.isInteger(mesh.vertexCount) || mesh.vertexCount>65536 ||
+      !Number.isInteger(mesh.triangleCount) || mesh.triangleCount>500000 || !Array.isArray(mesh.faceRuns))
+      throw new TypeError('Invalid packed terrain header.');
+    function bytes(value,length) {
+      const s=atob(value);
+      if(s.length!==length)throw new RangeError('Unexpected packed terrain length.');
+      return new DataView(Uint8Array.from(s,c=>c.charCodeAt(0)).buffer);
+    }
+    const xyz=bytes(mesh.positionsF64,mesh.vertexCount*24),indices=bytes(mesh.indicesU16,mesh.triangleCount*6);
+    const vertices=Array.from({length:mesh.vertexCount},(_,i)=>point(xyz.getFloat64(i*24,true),xyz.getFloat64(i*24+8,true),xyz.getFloat64(i*24+16,true)));
+    const faces=[], index=spatial(mesh.grid.cell), colors={'context-ground':'#829569','terrain-bank':'#829569','terrain-underlay':'#77845e','terrain-boundary':'#71825d','terrain-base':'#71825d'};
+    for(const run of mesh.faceRuns) {
+      if(!Object.hasOwn(colors,run.kind) || !Number.isInteger(run.count) || run.count<0 || faces.length+run.count>mesh.triangleCount)
+        throw new TypeError('Invalid terrain face range.');
+      for(let i=0;i<run.count;i++){
+        const offset=faces.length*6;
+        const v=[vertices[indices.getUint16(offset,true)],vertices[indices.getUint16(offset+2,true)],vertices[indices.getUint16(offset+4,true)]];
+        const center={x:(v[0].x+v[1].x+v[2].x)/3,y:(v[0].y+v[1].y+v[2].y)/3};
+        const face={vertices:v,fill:colors[run.kind],kind:run.kind,priority:-3,center};
+        faces.push(face);
+        if(run.kind!=='terrain-boundary' && run.kind!=='terrain-base')index.add(face,boundsOf(v));
+      }
+    }
+    if(faces.length!==mesh.triangleCount)throw new RangeError('Incomplete terrain mesh.');
+    function sample(x,y,roadOnly=false){
+      let z=null;
+      for(const face of index.query({minX:x,maxX:x,minY:y,maxY:y})){
+        if(roadOnly && face.kind!=='terrain-underlay')continue;
+        const h=triangleHeight(face.vertices,x,y);
+        if(h!==null)z=z===null?h:Math.max(z,h);
+      }
+      return roadOnly && z!==null?z+mesh.clearanceM:z;
+    }
+    return {faces,bounds:mesh.bounds,grid:mesh.grid,clearanceM:mesh.clearanceM,
+      sampleHeight:sample,heightAt:sample,sampleBaseHeight:sample,roadHeight:(x,y)=>sample(x,y,true),
+      stats:{faces:faces.length,vertices:vertices.length,precomputed:true}};
+  }
+  const api = { build, paintSurface, unpack };
   root.CircuitTerrain = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -1,0 +1,10 @@
+{
+  "name": "ev2-terrain-bake",
+  "private": true,
+  "scripts": {
+    "build": "node bake-nordschleife.cjs"
+  },
+  "dependencies": {
+    "cdt2d": "1.0.0"
+  }
+}

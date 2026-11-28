@@ -352,6 +352,27 @@
       "description": "긴 랩과 다양한 곡률의 코너. DEM 지형 고도로 오르막과 내리막을 반영합니다.",
       "lengthSourceUrl": "https://www.formula1.com/en/information/belgium-circuit-de-spa-francorchamps.3LltuYaAXVRU8iezEsjzGw",
       "elevationFile": "elevation/spa.json"
+    },
+    {
+      "id": "de-20832",
+      "name": "뉘르부르크링 노르트슐라이페",
+      "nameEn": "Nürburgring Nordschleife",
+      "country": "독일",
+      "countryCode": "DE",
+      "lengthM": 20832,
+      "lengthSourceUrl": "https://nuerburgring.de/info/nuerburgring/records?locale=en",
+      "geometryLengthM": 20746.16,
+      "widthM": 8.66,
+      "sourceProfile": "openstreetmap",
+      "sourceUrl": "https://www.openstreetmap.org/relation/38566",
+      "retrievedOn": "2026-11-28",
+      "file": "osm/de-20832.geojson",
+      "bankingSourceFile": "environment/overseas/de-20832-features.json",
+      "elevationFile": "elevation/de-20832.json",
+      "roadProfileFile": "elevation/de-20832-dgm1.json",
+      "description": "독일 아이펠 산지를 한 바퀴 도는 20.832 km의 북쪽 순환 코스입니다. T13 부근에서 출발해 시계 방향으로 달립니다.",
+      "sourceNote": "지도 중심선 20.746 km를 공식 랩 길이에 맞췄습니다. 도로 폭은 지도에 기록된 구간별 폭(7–12 m)을 구간 길이로 가중 평균한 8.66 m를 사용합니다.",
+      "startNote": "OSM의 T13 출발·결승 표지에서 약 9.6 m 떨어진 중심선 좌표를 모형 계측선으로 사용합니다."
     }
   ]
 }

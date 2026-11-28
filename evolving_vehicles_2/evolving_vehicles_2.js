@@ -31,12 +31,33 @@ for(const [label,list] of [
  ['국내 · 자동차 경주장',circuits.filter(c=>c.countryCode==='KR'&&c.category!=='드라이빙 체험'&&c.category!=='운영 확인 필요')],
  ['국내 · 드라이빙 체험',circuits.filter(c=>c.countryCode==='KR'&&c.category==='드라이빙 체험')],
  ['국내 · 운영 확인 필요',circuits.filter(c=>c.countryCode==='KR'&&c.category==='운영 확인 필요')],
- ['해외 · 그랑프리 서킷',circuits.filter(c=>c.countryCode!=='KR')]
+ ['해외 · 자동차 경주장',circuits.filter(c=>c.countryCode!=='KR')]
 ]){const group=document.createElement('optgroup');group.label=label;list.forEach(c=>group.append(new Option(c.name+' · '+(c.lengthM/1000).toFixed(3)+' km',c.id)));if(list.length)$('circuit').append(group);}
-$('circuit').value=DEFAULT_CIRCUIT;
+const requestedCircuit = new URLSearchParams(window.location.search).get('circuit');
+$('circuit').value = circuits.some(c => c.id === requestedCircuit) ? requestedCircuit : DEFAULT_CIRCUIT;
 $('circuit-quick').replaceChildren(...[...$('circuit').children].map(g=>g.cloneNode(true)));
 vehicles.forEach(v=>$('vehicle-model').append(new Option(v.name,v.id)));$('vehicle-model').value=DEFAULT_VEHICLE;
-function experiment(note){
+let terrainRequest, experimentVersion=0;
+function loadNordschleifeTerrain(){
+ if(window.NordschleifeTerrainMesh)return Promise.resolve();
+ if(!terrainRequest)terrainRequest=new Promise(resolve=>{
+  const script=document.createElement('script');
+  script.src='data/terrain/de-20832-mesh.js?v=20261128-nordschleife';
+  script.onload=resolve;
+  script.onerror=()=>{script.remove();terrainRequest=null;resolve();};
+  document.head.append(script);
+ });
+ return terrainRequest;
+}
+async function experiment(note){
+ const version=++experimentVersion;
+ if(currentCircuit().id==='de-20832'&&!window.NordschleifeTerrainMesh){
+  running=false;fast=false;tell('노르트슐라이페 지형을 불러오는 중입니다.');
+  for(const id of ['start','step','evaluate','next-generation','reset'])$(id).disabled=true;
+  await loadNordschleifeTerrain();
+  if(version!==experimentVersion)return;
+ }
+ $('reset').disabled=false;
  generation=1;stockRun=1;history=[];$('seed').value=seedValue();
  population=E.createPopulation({vehicleId:$('vehicle-model').value,count:paidPopulationSize,seed:seedValue(),budget:Number($('budget').value)});
  updateModeControls();
@@ -66,7 +87,7 @@ function prepareRace(note,keepWatch=false,continuation=false){
  const c=currentCircuit();$('circuit-quick').value=c.id;$('circuit-title').textContent=c.name;
  $('eau-rouge').hidden=c.id!=='spa';['overview','follow','follow-classic','top','eau-rouge','pits'].forEach(id=>$(id).setAttribute('aria-pressed',String(id===camera)));
  const env=window.TrackEnvironmentData?.[c.id];
- $('environment-note').replaceChildren(document.createTextNode(env?.features?.length?'주변 환경: 사진·공식 지도에서 확인한 구역과 기본 잔디·추정 배경 수목을 함께 표시합니다. 사진 밖의 식생 배치와 지형 높이는 시각적 추정입니다. ':'주변 환경: 기본 잔디와 추정 배경 수목을 표시합니다. 실제 식생 위치와 지형 높이를 측량한 자료는 아닙니다. '));
+ $('environment-note').replaceChildren(document.createTextNode(c.id==='de-20832'?'도로와 산비탈 높이는 라인란트팔츠 주정부의 1 m 지형 자료를 사용합니다. 숲·초지와 시설은 지도 및 항공사진을 참고했으며 개별 수목 배치는 추정입니다. ':env?.features?.length?'주변 환경: 사진·지도에서 확인한 구역과 기본 잔디·추정 배경 수목을 함께 표시합니다. 사진 밖의 식생 배치와 지형 높이는 시각적 추정입니다. ':'주변 환경: 기본 잔디와 추정 배경 수목을 표시합니다. 실제 식생 위치와 지형 높이를 측량한 자료는 아닙니다. '));
  const sourceLink=document.createElement('a');sourceLink.href='data/environment/README.md';sourceLink.textContent='사진 출처·재현 범위 ↗';$('environment-note').append(sourceLink);
  $('pits').hidden=!renderer.pits?.focus;
  $('pit-note').replaceChildren(document.createTextNode(renderer.pits?.stats.features?'피트·서비스 시설: 실제 사진과 배치도를 참고한 근사 재구성입니다. 건물 높이와 세부 형태는 추정이며, 드라이빙센터의 대기·정비 구역은 레이스 피트와 구분합니다. ':'피트·서비스 시설: 위치가 확인된 자료가 충분하지 않아 시설을 임의로 배치하지 않았습니다. '));
@@ -119,12 +140,15 @@ function updateElevation(){
  $('elevation-line').setAttribute('d',line);$('elevation-area').setAttribute('d',line+' L1000,90 L0,90 Z');
  $('elevation-range').textContent=low.toFixed(0)+'–'+high.toFixed(0)+' m';$('elevation-gain').textContent='누적 상승 '+t.elevationGainM.toFixed(0)+' m';
  $('elevation-distance').textContent='선택 차량 주행선 '+(car.trackLength/1000).toFixed(3)+' km';
- if(t.elevationProfile){
+ if(t.elevationProfile?.id==='de-20832-dgm1'){
+  const link=document.createElement('a');link.href=t.elevationProfile.sourceUrl;link.target='_blank';link.rel='noopener';link.textContent='라인란트팔츠 DGM1 · 원본 지형 격자 1 m';
+  $('elevation-note').replaceChildren(link,document.createTextNode(' · 노면 고도는 4 m마다 추출했고, 교량 5곳은 양쪽 접속부 사이를 보간했습니다. 주변 사면은 약 10 m마다, 먼 산지는 80 m 격자로 표시합니다. © GeoBasis-DE / LVermGeoRP 2026, dl-de/by-2-0, www.lvermgeo.rlp.de [Daten bearbeitet]'));
+ }else if(t.elevationProfile){
   const link=document.createElement('a');link.href=t.elevationProfile.sourceUrl;link.target='_blank';link.rel='noopener';link.textContent='Spa 2026 공식 지도 · 거리별 고도';
   $('elevation-note').replaceChildren(link,document.createTextNode(' · 18개 측점 사이를 보간했습니다. 오 루주 391 m → 라디용 415 m. 측점 사이 경사·노면 캠버는 추정입니다.'));
  }else $('elevation-note').innerHTML='<a href="https://open-meteo.com/en/docs/elevation-api" target="_blank" rel="noopener">Copernicus DEM · Open-Meteo · 90 m 해상도</a> · 거리 기준 평활화. 실제 노면·교량 높이와 다를 수 있습니다.';
  if(t.elevationRefinement)$('elevation-note').append(document.createTextNode(' 태백 첫 오르막은 코너의 급격한 기울기 변화를 줄이도록 높이 상승을 접근 구간에 분산한 추정 노면입니다.'));
- $('elevation-note').append(document.createTextNode(' 3D 고저차 '+CircuitRenderer.ELEVATION_EXAGGERATION+'배 · 고도·경사 수치와 주행 계산은 강조하기 전의 노면 고도 기준입니다.'));
+ $('elevation-note').append(document.createTextNode(' 3D 고저차 '+renderer.elevationScale+'배 · 고도와 경사는 주행 계산에 쓰는 노면 기준입니다.'));
 }
 function updateTuning(car){
  const p=car.entrant,spec=car.spec,key=p.uid+':'+generation+':'+JSON.stringify(p.levels);if(inspectorKey===key)return;inspectorKey=key;
@@ -277,7 +301,7 @@ function simulate(seconds){
  }
  if(race.finished)finishGeneration();
 }
-function toggle(){if(!modelReady())return;fast=false;if(race.finished)prepareRace(stockMode()?'같은 출고 사양으로 다시 달립니다.':'같은 세대와 같은 튜닝으로 다시 달립니다.',true);running=!running;lastFrame=null;updateUI();}
+function toggle(){if(!race||!modelReady())return;fast=false;if(race.finished)prepareRace(stockMode()?'같은 출고 사양으로 다시 달립니다.':'같은 세대와 같은 튜닝으로 다시 달립니다.',true);running=!running;lastFrame=null;updateUI();}
 function frame(timestamp){
  const before=race.time;
  const delta=lastFrame===null?0:Math.min((timestamp-lastFrame)/1000,.1);lastFrame=timestamp;
@@ -326,11 +350,12 @@ document.addEventListener('keydown',event=>{
 document.addEventListener('fullscreenchange',()=>{renderer.resize();draw();});document.addEventListener('visibilitychange',()=>{lastFrame=null;});new ResizeObserver(()=>{renderer.resize();draw();}).observe($('stage'));
 new ResizeObserver(entries=>{for(const entry of entries)$('stage').style.setProperty('--powertrain-hud-height',entry.target.getBoundingClientRect().height+'px');}).observe($('powertrain-hud'));
 window.advanceTime=milliseconds=>{
+ if(!race)return;
  manual=true;let seconds=Math.max(0,Math.min(Number(milliseconds)||0,3600000))/1000;
  while(seconds>1e-7){const chunk=Math.min(seconds,.25);if(fast||running)simulate(chunk*(fast?256:Number($('speed').value)));else break;seconds-=chunk;}
  renderer.advanceCamera(0,{watch,snap:true});updateUI();draw();
 };
-window.render_game_to_text=()=>JSON.stringify({
+window.render_game_to_text=()=>JSON.stringify(!race?{mode:'loading',circuit:currentCircuit().id}:{
  modelLoad:ManufacturerModels.getLoadState($('vehicle-model').value),
  watchPaint:renderer.getPaintInfo(watching()),
  mode:race.finished?'finished':fast?'evaluating':running?'racing':race.time>0?'paused':'ready',
@@ -350,5 +375,5 @@ window.render_game_to_text=()=>JSON.stringify({
  circuit:currentCircuit().id,vehicleId:$('vehicle-model').value,generation,seed:seedValue(),budget:Number($('budget').value),stockComparison:stockMode(),stockRun,lengthM:race.track.length,centerlineLengthM:race.track.centerlineLength||currentCircuit().lengthM,time:+race.time.toFixed(3),laps:race.laps,surface:race.surface,playback:Number($('speed').value),autoEvolve:!stockMode()&&$('auto-evolve').checked,autoRepeat:stockMode()&&$('auto-evolve').checked,watch,camera:renderer.getState(),showLine:$('show-line').checked,history:history.slice(-30),elevation:{available:race.track.hasElevation,minM:race.track.elevationMin,maxM:race.track.elevationMax},
  cars:race.standings().map((c,i)=>{const p=race.sampleForCar(c,c.distance),v=DrivingPose.sampleCar(race,c),e=c.entrant;return{id:c.id,uid:e.uid,vehicleId:c.vehicleId,variantId:e.variantId,variantLabel:e.variantLabel,position:i+1,condition:conditionSnapshot(c),lapConditions:(c.lapConditions||[]).slice(-5),serviceBrakeForceN:c.serviceBrakeForceN,regenBrakeForceN:c.regenBrakeForceN||0,frictionBrakeForceN:c.frictionBrakeForceN||0,levels:e.levels,credits:e.credits,cost:e.cost,budget:e.budget,maxLevels:e.maxLevels,massKg:c.massKg,powerPs:c.powerPs,drive:c.spec.factoryDrive,frontWeightFraction:c.spec.frontWeightFraction,x:+p.x.toFixed(2),y:+p.y.toFixed(2),elevationM:p.elevation,grade:p.grade,distanceM:+c.distance.toFixed(2),trackLengthM:c.trackLength,firstLapLengthM:c.firstLapLength,totalDistanceM:c.totalDistance,pathState:race.pathStateForCar(c),centerS:p.centerS,lineModel:c.racingLine?.method,linePerformance:c.racingLine?.performance,visual:{x:v.x,y:v.y,angle:v.angle},standingStart:c.standingStartDistance!==null,speedKmh:+(c.speed*3.6).toFixed(1),bestLap:c.bestLap,finished:c.finished,finishTime:c.finishTime,dnf:c.dnf};})
 });
-experiment();renderer.resize();draw();requestAnimationFrame(frame);
+await experiment();renderer.resize();draw();requestAnimationFrame(frame);
 })();
