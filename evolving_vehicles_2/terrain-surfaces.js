@@ -55,23 +55,54 @@
   function chooseMip(levels,footprint){
     return levels[Math.min(levels.length-1,Math.round(Math.log2(Math.max(1,footprint))))];
   }
-  function rasterize(queue,width,height,scale=1){
+  // Match the pavement's world-coordinate scale. The low sun reflected about
+  // a level film of water points away from the sun in the horizontal plane.
+  function wetLighting(surface,camera,sun){
+    if(surface!=='wet')return null;
+    const scale=1/(root.SceneryMaterials?.asphaltTileMeters||4);
+    const eye=camera?eyeAt(camera):{x:0,y:0,z:0};
+    const norm=camera&&sun?Math.hypot(sun.x,sun.y,sun.z):0;
+    return {x:eye.x*scale,y:eye.y*scale,z:eye.z*scale,
+      rx:norm?-sun.x/norm:0,ry:norm?-sun.y/norm:0,rz:norm?sun.z/norm:0};
+  }
+  function roadReflection(light,u,v,h){
+    const x=light.x-u,y=light.y-v,z=light.z-h;
+    const cosine=Math.max(0,(x*light.rx+y*light.ry+z*light.rz)/Math.sqrt(x*x+y*y+z*z+.000001));
+    const r2=cosine*cosine,r4=r2*r2,r8=r4*r4;
+    return r8*r8*r8;
+  }
+  // Distant surfaces pick up the peach of the lower sky. Distances are view
+  // metres, so the transition stays on the circuit as the driver moves.
+  const AIR_COLOR=[235,193,172], AIR_RANGE=730, AIR_OPACITY=.47;
+  function distantGroundColor(fill){
+    const c=color(fill);
+    const channels=AIR_COLOR.map((sky,i)=>Math.round(255*c[i]*(1-AIR_OPACITY)+sky*AIR_OPACITY));
+    return 'rgb('+channels.join(',')+')';
+  }
+  function airAmount(depth,start){
+    const t=Math.max(0,Math.min(1,(depth-start)/AIR_RANGE));
+    return AIR_OPACITY*t*t*(3-2*t);
+  }
+  function rasterize(queue,width,height,scale=1,{surface,camera,sun,hazeStart=0}={}){
     const w=Math.max(1,Math.round(width*scale)),h=Math.max(1,Math.round(height*scale));
     const pixels=new Uint8ClampedArray(w*h*4),words=new Uint32Array(pixels.buffer),depths=new Float32Array(w*h),groups=ordered(queue);
     const packedColor=new Uint8ClampedArray(4),packedWord=new Uint32Array(packedColor.buffer);
+    const wet=wetLighting(surface,camera,sun);
     const alphaSeen=groups.transparent.length?new Uint32Array(w*h):null;let faceId=0;
     for(const faces of [groups.opaque,groups.transparent])for(const face of faces){
-      const c=color(face.fill),alpha=c[3],tile=face.material&&root.SceneryTexture?.get(),levels=tile&&mipLevels(tile);faceId++;
+      const asphalt=face.material===5,c=color(face.fill),alpha=c[3];
+      const tile=asphalt?root.SceneryTexture?.getAsphalt?.():face.material&&root.SceneryTexture?.get(),levels=tile&&mipLevels(tile);faceId++;
       if(!levels&&alpha>=.999){packedColor[0]=c[0]*255;packedColor[1]=c[1]*255;packedColor[2]=c[2]*255;packedColor[3]=255;}
       for(let t=1;t<face.points.length-1;t++){
         const corners=[face.points[0],face.points[t],face.points[t+1]];
+        const hazy=hazeStart>0&&corners.some(p=>p.depth>hazeStart);
         const v=corners.map(p=>({x:p.x*scale,y:p.y*scale,z:1/p.depth}));
         const [a,b,d]=v,area=(b.y-d.y)*(a.x-d.x)+(d.x-b.x)*(a.y-d.y);if(Math.abs(area)<1e-9)continue;
         const x0=Math.max(0,Math.floor(Math.min(a.x,b.x,d.x))),x1=Math.min(w-1,Math.ceil(Math.max(a.x,b.x,d.x)));
         const y0=Math.max(0,Math.floor(Math.min(a.y,b.y,d.y))),y1=Math.min(h-1,Math.ceil(Math.max(a.y,b.y,d.y)));
-        // Asphalt, kerbs and other opaque flat surfaces take the original
+        // Kerbs and other opaque flat surfaces take the original
         // depth-only loop, writing four constant channels in a single store.
-        if(!levels&&alpha>=.999){
+        if(!levels&&!hazy&&alpha>=.999){
           const solid=packedWord[0];
           for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
             const u=((b.y-d.y)*(x+.5-d.x)+(d.x-b.x)*(y+.5-d.y))/area;
@@ -85,9 +116,12 @@
         // U/depth, V/depth and 1/depth vary linearly in screen space. Estimate
         // their pixel footprint once per eight-pixel span to suppress distance shimmer.
         const ground=face.material===2;
-        let uq,vq,sq,tq,dzx,dzy,dux,duy,dvx,dvy,dsx,dsy,dtx,dty,span=-1,mip,coarseMip;
+        let uq,vq,sq,tq,hq,dzx,dzy,dux,duy,dvx,dvy,dsx,dsy,dtx,dty,span=-1,mip,coarseMip;
+        let wetTone=1,glint=0;
         if(levels){
-          uq=corners.map((p,i)=>(p.u+.64*(p.tileHeight||0))*v[i].z);vq=corners.map((p,i)=>(p.v+.40*(p.tileHeight||0))*v[i].z);
+          uq=corners.map((p,i)=>(p.u+(ground ? .64*(p.tileHeight||0) : 0))*v[i].z);
+          vq=corners.map((p,i)=>(p.v+(ground ? .40*(p.tileHeight||0) : 0))*v[i].z);
+          if(asphalt&&wet)hq=corners.map((p,i)=>(p.tileHeight||0)*v[i].z);
           const dx=values=>((b.y-d.y)*(values[0]-values[2])+(d.y-a.y)*(values[1]-values[2]))/area;
           const dy=values=>((d.x-b.x)*(values[0]-values[2])+(a.x-d.x)*(values[1]-values[2]))/area;
           const q=[a.z,b.z,d.z];dzx=dx(q);dzy=dy(q);dux=dx(uq);duy=dy(uq);dvx=dx(vq);dvy=dy(vq);
@@ -114,15 +148,29 @@
             if(block!==span){
               span=block;
               const scale=tile.size*depth;
-              mip=chooseMip(levels,scale*Math.max(Math.abs(dux-tu*dzx),Math.abs(duy-tu*dzy),Math.abs(dvx-tv*dzx),Math.abs(dvy-tv*dzy)));
+              const footprint=scale*Math.max(Math.abs(dux-tu*dzx),Math.abs(duy-tu*dzy),Math.abs(dvx-tv*dzx),Math.abs(dvy-tv*dzy));
+              mip=chooseMip(levels,footprint);
+              if(asphalt&&wet){
+                const film=texel(chooseMip(levels,footprint*.125),tu*.125,tv*.125,1)/255;
+                wetTone=.64+.07*film;
+                glint=255*roadReflection(wet,tu,tv,(u*hq[0]+v*hq[1]+w0*hq[2])*depth)*(.57+.43*film);
+              }
               if(ground)coarseMip=chooseMip(levels,scale*Math.max(Math.abs(dsx-ts*dzx),Math.abs(dsy-ts*dzy),Math.abs(dtx-tt*dzx),Math.abs(dty-tt*dzy)));
             }
-            let detail=texel(mip,tu,tv,face.material-1);
+            let detail=texel(mip,tu,tv,asphalt?0:face.material-1);
             if(ground)detail=.57*detail+.43*texel(coarseMip,ts,tt,1);
-            brightness+=GAIN*(detail-127.5);
+            brightness=asphalt?wetTone*(255+(wet ? .32 : .88)*(detail-127.5)):255+GAIN*(detail-127.5);
           }
-          if(alpha>=.999){depths[i]=reciprocal;pixels[k]=c[0]*brightness;pixels[k+1]=c[1]*brightness;pixels[k+2]=c[2]*brightness;pixels[k+3]=255;}
-          else{const old=pixels[k+3]/255,out=alpha+old*(1-alpha);for(let j=0;j<3;j++)pixels[k+j]=(c[j]*brightness*alpha+pixels[k+j]*old*(1-alpha))/out;pixels[k+3]=out*255;}
+          const air=hazy?airAmount(1/reciprocal,hazeStart):0,transmission=1-air;
+          const red=(c[0]*brightness+.34*glint)*transmission+AIR_COLOR[0]*air;
+          const green=(c[1]*brightness+.23*glint)*transmission+AIR_COLOR[1]*air;
+          const blue=(c[2]*brightness+.14*glint)*transmission+AIR_COLOR[2]*air;
+          if(alpha>=.999){depths[i]=reciprocal;pixels[k]=red;pixels[k+1]=green;pixels[k+2]=blue;pixels[k+3]=255;}
+          else{
+            const behind=pixels[k+3]/255*(1-alpha),out=alpha+behind;
+            pixels[k]=(red*alpha+pixels[k]*behind)/out;pixels[k+1]=(green*alpha+pixels[k+1]*behind)/out;
+            pixels[k+2]=(blue*alpha+pixels[k+2]*behind)/out;pixels[k+3]=out*255;
+          }
         }
       }
     }
@@ -212,15 +260,36 @@
       ${varyings}
       void main(){${projection} vColor=aColor;
         ${textured?`vDetail=vec3(aDetail.xy+vec2(.64,.40)*aDetail.w,aDetail.z);
-          vGround=mat2(.52,.38,-.38,.52)*aDetail.xy+vec2(-.54,.47)*aDetail.w;`:''}
+          vGround=mat2(.52,.38,-.38,.52)*aDetail.xy+vec2(-.54,.47)*aDetail.w;
+          if(aDetail.z>4.5){vDetail.xy=aDetail.xy;vGround.x=aDetail.w;}`:''}
       }
     `;
-    if(!textured)return {vertex,fragment:'precision mediump float;'+varyings+'void main(){gl_FragColor=vColor;}'};
     const precision='#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\n';
-    const fragment=precision+varyings+`uniform sampler2D uDetail;
+    const atmosphere=`uniform vec4 uHaze;
+      vec4 aerialPerspective(vec4 surface){
+        if(uHaze.w>0.0){
+          float amount=${AIR_OPACITY}*smoothstep(uHaze.w,uHaze.w+${AIR_RANGE}.0,1.0/gl_FragCoord.w);
+          surface.rgb=mix(surface.rgb,uHaze.rgb,amount);
+        }
+        return surface;
+      }`;
+    const common=precision+varyings+atmosphere;
+    if(!textured)return {vertex,fragment:common+'void main(){gl_FragColor=aerialPerspective(vColor);}'};
+    const fragment=common+`uniform sampler2D uDetail, uAsphalt;
+      uniform vec4 uRoadEye, uReflection;
       void main(){
         vec4 base=vColor;
-        if(vDetail.z>0.5){
+        if(vDetail.z>4.5){
+          float granules=texture2D(uAsphalt,vDetail.xy).r-.5;
+          if(uRoadEye.w>.5){
+            float film=texture2D(uAsphalt,vDetail.xy*.125).g;
+            vec3 eye=uRoadEye.xyz-vec3(vDetail.xy,vGround.x);
+            float a=max(0.0,dot(eye,uReflection.xyz)*inversesqrt(max(dot(eye,eye),.000001)));
+            float a2=a*a,a4=a2*a2,a8=a4*a4;
+            base.rgb*= (.64+.07*film)*(1.0+.32*granules);
+            base.rgb+=vec3(.34,.23,.14)*(a8*a8*a8)*(.57+.43*film);
+          }else base.rgb*=1.0+.88*granules;
+        }else if(vDetail.z>0.5){
           vec4 tile=texture2D(uDetail,vDetail.xy);
           float detail=tile.r;
           if(vDetail.z>1.5 && vDetail.z<2.5){
@@ -228,7 +297,7 @@
           }else if(vDetail.z>2.5)detail=vDetail.z>3.5?tile.a:tile.b;
           base.rgb*=1.0+${GAIN}*(detail-.5);
         }
-        gl_FragColor=base;
+        gl_FragColor=aerialPerspective(base);
       }`;
     return {vertex,fragment};
   }
@@ -243,13 +312,26 @@
         gl.shaderSource(shader,source);gl.compileShader(shader);if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(shader));gl.attachShader(program,shader);
       }
       gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(program));
-      return {program,point:gl.getAttribLocation(program,'aPoint'),color:gl.getAttribLocation(program,'aColor'),plane:gl.getAttribLocation(program,'aPlane'),detail:textured?gl.getAttribLocation(program,'aDetail'):-1,matrix:gl.getUniformLocation(program,'uMatrix'),target:gl.getUniformLocation(program,'uTarget'),eye:gl.getUniformLocation(program,'uEye')};
+      return {program,point:gl.getAttribLocation(program,'aPoint'),color:gl.getAttribLocation(program,'aColor'),plane:gl.getAttribLocation(program,'aPlane'),detail:textured?gl.getAttribLocation(program,'aDetail'):-1,matrix:gl.getUniformLocation(program,'uMatrix'),target:gl.getUniformLocation(program,'uTarget'),eye:gl.getUniformLocation(program,'uEye'),road:roadUniforms(gl,program,textured),haze:gl.getUniformLocation(program,'uHaze')};
     }catch(error){if(program)gl.deleteProgram(program);throw error;}
     finally{for(const shader of shaders)gl.deleteShader(shader);}
   }
-  function uploadDetail(gl){
-    if(!root.SceneryTexture||!gl.createTexture)return null;
-    const tile=root.SceneryTexture.get(),texture=gl.createTexture();
+  function roadUniforms(gl,program,textured){
+    if(!textured)return null;
+    gl.useProgram(program);gl.uniform1i(gl.getUniformLocation(program,'uAsphalt'),1);
+    return {eye:gl.getUniformLocation(program,'uRoadEye'),reflection:gl.getUniformLocation(program,'uReflection')};
+  }
+  function setRoadLighting(gl,uniforms,wet){
+    if(!uniforms)return;
+    gl.uniform4f(uniforms.eye,wet?.x||0,wet?.y||0,wet?.z||0,wet?1:0);
+    if(wet)gl.uniform4f(uniforms.reflection,wet.rx,wet.ry,wet.rz,0);
+  }
+  function setHaze(gl,location,start){
+    gl.uniform4f(location,AIR_COLOR[0]/255,AIR_COLOR[1]/255,AIR_COLOR[2]/255,start||0);
+  }
+  function uploadDetail(gl,tile){
+    if(!tile||!gl.createTexture)return null;
+    const texture=gl.createTexture();
     if(!texture)return null;
     gl.bindTexture(gl.TEXTURE_2D,texture);
     gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,tile.size,tile.size,0,gl.RGBA,gl.UNSIGNED_BYTE,tile.pixels);
@@ -264,28 +346,36 @@
       try{
         const gl=this.canvas.getContext('webgl',{alpha:true,antialias:true,premultipliedAlpha:true,preserveDrawingBuffer:true});if(!gl)throw new Error('WebGL unavailable');this.gl=gl;
         const shader=(kind,source)=>{const s=gl.createShader(kind);gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(s));return s;};
-        this.detailTexture=uploadDetail(gl);
+        this.detailTexture=uploadDetail(gl,root.SceneryTexture?.get());
+        if(this.detailTexture){
+          gl.activeTexture(gl.TEXTURE1);this.asphaltTexture=uploadDetail(gl,root.SceneryTexture?.getAsphalt());
+          gl.activeTexture(gl.TEXTURE0);
+        }
         const {vertex,fragment}=materialShaders('uniform vec4 uView;',
           'float d=aPoint.z; gl_Position=vec4((aPoint.x/uView.x*2.0-1.0)*d,(1.0-aPoint.y/uView.y*2.0)*d,((uView.w+uView.z)*d-2.0*uView.w*uView.z)/(uView.w-uView.z),d);',this.detailTexture);
         this.program=gl.createProgram();gl.attachShader(this.program,shader(gl.VERTEX_SHADER,vertex));gl.attachShader(this.program,shader(gl.FRAGMENT_SHADER,fragment));gl.linkProgram(this.program);if(!gl.getProgramParameter(this.program,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(this.program));
         this.buffer=gl.createBuffer();this.point=gl.getAttribLocation(this.program,'aPoint');this.color=gl.getAttribLocation(this.program,'aColor');this.view=gl.getUniformLocation(this.program,'uView');this.available=true;this.kind='webgl-depth';
         this.detail=this.detailTexture?gl.getAttribLocation(this.program,'aDetail'):-1;
+        this.road=roadUniforms(gl,this.program,this.detailTexture);
+        this.haze=gl.getUniformLocation(this.program,'uHaze');
         this.canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();this.available=false;this.kind='software-depth';});
       }catch(_error){this.available=false;}
     }
-    render(queue,width,height,dpr=1){
+    render(queue,width,height,dpr=1,options={}){
       this._releaseScene();
       this.sceneStats=null;
       if(!this.available){
         if(!this.software){this.software=root.document.createElement('canvas');this.context=this.software.getContext('2d');}
         // Bound CPU work on high-density/mobile displays. Geometry and reciprocal
         // depth are unchanged; only the fallback image resolution is reduced.
-        const data=rasterize(queue,width,height,Math.min(1,800/Math.max(width,height)));
+        const data=rasterize(queue,width,height,Math.min(1,800/Math.max(width,height)),options);
         this.software.width=data.width;this.software.height=data.height;const image=this.context.createImageData(data.width,data.height);image.data.set(data.pixels);this.context.putImageData(image,0,0);return this.software;
       }
       const gl=this.gl,w=Math.round(width*dpr),h=Math.round(height*dpr);
       if(this.canvas.width!==w||this.canvas.height!==h){this.canvas.width=w;this.canvas.height=h;}
       gl.viewport(0,0,w,h);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.disable(gl.CULL_FACE);gl.useProgram(this.program);
+      setRoadLighting(gl,this.road,wetLighting(options.surface,options.camera,options.sun));
+      setHaze(gl,this.haze,options.hazeStart);
       let near=Infinity,far=1;for(const f of queue)for(const p of f.points){near=Math.min(near,p.depth);far=Math.max(far,p.depth);}
       if(!Number.isFinite(near))return this.canvas;
       gl.uniform4f(this.view,width,height,Math.max(.01,near*.99),far+1);gl.bindBuffer(gl.ARRAY_BUFFER,this.buffer);
@@ -332,10 +422,11 @@
       if(p)for(const a of [p.point,p.color,p.plane,p.detail])if(a>=0)this.gl.disableVertexAttribArray(a);
     }
     _releaseScene(){if(this._sceneCache?.buffer){this._disableWorldAttributes();this.gl.deleteBuffer(this._sceneCache.buffer);}this._sceneCache=null;}
-    renderScene(scene,camera,dynamicQueue,width,height,dpr=1,{showShadows=true}={}){
+    renderScene(scene,camera,dynamicQueue,width,height,dpr=1,options={}){
+      const {showShadows=true,surface,sun}=options,wet=wetLighting(surface,camera,sun);
       const fallback=()=>{
         const queue=[];for(const f of scene.faces){if(!showShadows&&f.kind==='tree-shadow')continue;const p=projectFace(f,camera,width,height);if(p)queue.push(p);}
-        const canvas=this.render(queue.concat(dynamicQueue),width,height,dpr);
+        const canvas=this.render(queue.concat(dynamicQueue),width,height,dpr,{...options,camera});
         this.sceneStats={faces:scene.faces.length,cpuProjectedFaces:scene.faces.length,software:true,staticUploads:this._sceneUploads||0};
         return canvas;
       };
@@ -358,6 +449,8 @@
         let active=null;
         const world=()=>{
           if(active==='world')return;active='world';gl.useProgram(program.program);gl.bindBuffer(gl.ARRAY_BUFFER,cache.buffer);
+          setHaze(gl,program.haze,options.hazeStart);
+          setRoadLighting(gl,program.road,wet);
           gl.disableVertexAttribArray(this.point);gl.disableVertexAttribArray(this.color);
           if(this.detail>=0)gl.disableVertexAttribArray(this.detail);
           for(const [location,size,offset]of [[program.point,3,0],[program.color,4,12],[program.plane,4,28]]){gl.enableVertexAttribArray(location);gl.vertexAttribPointer(location,size,gl.FLOAT,false,cache.stride*4,offset);}
@@ -369,6 +462,8 @@
           if(!faces.length)return;
           if(active!=='screen'){
             active='screen';gl.useProgram(this.program);gl.bindBuffer(gl.ARRAY_BUFFER,this.buffer);gl.uniform4f(this.view,width,height,range.near,range.far);
+            setHaze(gl,this.haze,options.hazeStart);
+            setRoadLighting(gl,this.road,wet);
             // Attributes from the world program can remain enabled at unrelated
             // locations; disable its plane before binding the small screen buffer.
             this._disableWorldAttributes();
@@ -397,8 +492,9 @@
         return this.canvas;
       }catch(error){this.failure=String(error.message||error);this.available=false;this.kind='software-depth';return fallback();}
     }
-    dispose(){this._releaseScene();if(this.gl){this.gl.deleteBuffer(this.buffer);this.gl.deleteProgram(this.program);if(this._worldProgram)this.gl.deleteProgram(this._worldProgram.program);if(this.detailTexture)this.gl.deleteTexture(this.detailTexture);}this._screenData=null;this._worldProgram=null;this.available=false;}
+    dispose(){this._releaseScene();if(this.gl){this.gl.deleteBuffer(this.buffer);this.gl.deleteProgram(this.program);if(this._worldProgram)this.gl.deleteProgram(this._worldProgram.program);if(this.detailTexture)this.gl.deleteTexture(this.detailTexture);if(this.asphaltTexture)this.gl.deleteTexture(this.asphaltTexture);}this._screenData=null;this._worldProgram=null;this.available=false;}
   }
+  TerrainSurfaces.distantGroundColor=distantGroundColor;
   TerrainSurfaces.attachMapping=attachMapping;TerrainSurfaces.rasterize=rasterize;TerrainSurfaces.cameraMatrix=cameraMatrix;TerrainSurfaces.projectFace=projectFace;TerrainSurfaces.prepareScene=prepareScene;TerrainSurfaces.sceneRange=sceneRange;root.TerrainSurfaces=TerrainSurfaces;
   if(typeof module!=='undefined'&&module.exports)module.exports=TerrainSurfaces;
 })(typeof window!=='undefined'?window:globalThis);

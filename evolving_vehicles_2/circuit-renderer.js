@@ -5,9 +5,10 @@
   'use strict';
   const TAU = Math.PI * 2;
   // Local axes are east and south. The low WNW sun also matches the existing tree shadows.
-  const EV2_SUN_AZIMUTH = Math.atan2(-.13, -.20);
-  const SUN_SLOPE = Math.tan(7 * Math.PI / 180);
-  const SUN_EAST = Math.cos(EV2_SUN_AZIMUTH), SUN_SOUTH = Math.sin(EV2_SUN_AZIMUTH);
+  const lighting = root.SunsetLighting || (typeof require === 'function' ? require('./sunset-lighting.js') : null);
+  const SUN_SLOPE = lighting?.slope ?? Math.tan(7 * Math.PI / 180);
+  const SUN_EAST = lighting?.east ?? -.20 / Math.hypot(.20,.13), SUN_SOUTH = lighting?.south ?? -.13 / Math.hypot(.20,.13);
+  const roadSun = {x: SUN_EAST, y: SUN_SOUTH, z: SUN_SLOPE};
   const ELEVATION_EXAGGERATION = 1.75;
   const PAINTS = root.VehiclePaints || (typeof require === 'function' ? require('./vehicle-paints.js') : null);
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -318,6 +319,7 @@
       this.displayTrack={...race.track,points:race.track.points.map(p=>({...p,z:this._displayHeight(p.z||0)})),
         elevationMin:this._displayHeight(race.track.elevationMin||0),elevationMax:this._displayHeight(race.track.elevationMax||0)};
       this._makeRoad();
+      this._distantGround=root.TerrainSurfaces?.distantGroundColor?.(this.roadEdgeStyle?.defaultGroundColor||'#829569');
       const metadata=root.TrackEnvironmentData?.[race.track.id]?.metadata;
       const relief=root.TrackRelief||(typeof require==='function'?require('./track-relief.js'):null);
       this.reliefField=relief?.compile(root.TrackEnvironmentData?.[race.track.id],z=>this._displayHeight(z),this.displayTrack)||null;
@@ -328,6 +330,14 @@
         const fallback=this.environment.groundHeight,terrain=this.terrainGeometry;
         this.environment=root.TrackEnvironment.build(this.displayTrack,race.track.id,undefined,{excludeTree:(x,y,r)=>this.pits?.contains(x,y,r),groundHeight:(x,y)=>terrain.sampleHeight(x,y)??fallback(x,y)});
       }
+      // The spatial index and the static batch share these per-race faces.
+      // Bake their directional colour once, after the terrain is draped.
+      if(lighting)for(const faces of [this.contextGround,this.environment?.faces,this.pits?.faces]){
+        for(const face of faces||[]){
+          const shaded=lighting.shadeFace(face);
+          if(shaded!==face){face.fill=shaded.fill;if(face.stroke)face.stroke=shaded.stroke;}
+        }
+      }
       this._sceneryFollowFaces=metadata?.conservativeSceneryVisibility?this.environment?.faces.filter(f=>!f.terrainDrape).map(f=>({...f,stroke:f.fill,width:1})):null;
       this._sceneryOverviewFaces=this._sceneryFollowFaces?.filter(f=>f.kind!=='tree-shadow');
       const boards=root.TracksideBoards||(typeof require==='function'?require('./trackside-boards.js'):null);
@@ -335,6 +345,7 @@
       this._staticWorldScene=metadata?.staticWorldGeometry?{faces:[...this.contextGround,...(this._sceneryFollowFaces||[]),...this.roadFaces,...(this.pits?.faces||[]),...(this.tracksideBoards?.faces||[])]}:null;
     }
     _isFollowView(){return this.mode==='follow'||this.mode==='follow-classic';}
+    _hasAtmosphere(){return this._isFollowView()||this.mode==='pits'||this.mode==='eau-rouge';}
     setView(mode){
       if(!['overview','follow','follow-classic','top','eau-rouge','pits'].includes(mode))return;
       if(mode==='eau-rouge'&&this.race?.track.id!=='spa')mode='follow-classic';
@@ -631,13 +642,17 @@
       const blend=(inner,outer,t)=>point(inner.x+(outer.x-inner.x)*t,inner.y+(outer.y-inner.y)*t,inner.z+(outer.z-inner.z)*t);
       const addEdge=(a,b,side,endS)=>{
         const left=side==='left',innerA=left?a.left:a.right,innerB=left?b.left:b.right,outerA=left?a.outerLeft:a.outerRight,outerB=left?b.outerLeft:b.outerRight;
-        const face=(iA,iB,oA,oB,fill)=>this.roadFaces.push({vertices:left?[oA,oB,iB,iA]:[iA,iB,oB,oA],fill,road:true});
+        const face=(iA,iB,oA,oB,fill,kind)=>{
+          const strip={vertices:left?[oA,oB,iB,iA]:[iA,iB,oB,oA],fill,road:true};
+          if(kind)strip.kind=kind;
+          this.roadFaces.push(strip);
+        };
         const style=edgeStyle?.styleAt(a.s,side)||'curb';
         if(style==='white-line'){
           // Partition the original strip: no coplanar overlay, height lift or
           // change to the road/terrain boundary. The inner 12 cm is paint.
           const fraction=Math.min(1,.12/curb),midA=blend(innerA,outerA,fraction),midB=blend(innerB,outerB,fraction);
-          face(innerA,innerB,midA,midB,'#edf0e5');face(midA,midB,outerA,outerB,roadFill);
+          face(innerA,innerB,midA,midB,'#edf0e5');face(midA,midB,outerA,outerB,roadFill,'road-asphalt-edge');
         }else if(style==='curb'&&edgeStyle?.splitCurbBlocks){
           // Paint block boundaries along the existing longitudinal edges. No
           // extra centreline sampling moves the asphalt or terrain boundary.
@@ -647,7 +662,8 @@
           for(const end of cuts){const iB=end===1?innerB:blend(innerA,innerB,end),oB=end===1?outerB:blend(outerA,outerB,end);
             face(iA,iB,oA,oB,curbColor(a.s+span*(start+end)*.5));start=end;iA=iB;oA=oB;
           }
-        }else face(innerA,innerB,outerA,outerB,style==='grass'?'#829569':style==='asphalt'?roadFill:curbColor(a.s));
+        }else if(style==='asphalt')face(innerA,innerB,outerA,outerB,roadFill,'road-asphalt-edge');
+        else face(innerA,innerB,outerA,outerB,style==='grass'?'#829569':curbColor(a.s));
       };
       for(let i=0;i<edges.length;i++){
         const a=edges[i],b=edges[(i+1)%edges.length],endS=i+1<edges.length?b.s:track.centerlineLength||track.length;
@@ -778,7 +794,15 @@
     }
     _paintWorld(queue,camera,useStatic=false){
       if(!this.terrainRenderer&&root.TerrainSurfaces)this.terrainRenderer=new root.TerrainSurfaces();
-      if(this.terrainRenderer){const layer=useStatic?this.terrainRenderer.renderScene(this._staticWorldScene,camera,queue,this.width,this.height,this.dpr,{showShadows:this._isFollowView()}):this.terrainRenderer.render(queue,this.width,this.height,this.dpr);this.ctx.drawImage(layer,0,0,this.width,this.height);return layer;}
+      if(this.terrainRenderer){
+        // Keep the subject of the trackside camera and the nearest 90 m clear.
+        const hazeStart=this._hasAtmosphere()?Math.max(90,camera.distance+15):0;
+        const options={camera,surface:this.race?.surface,sun:roadSun,showShadows:this._isFollowView(),hazeStart};
+        const layer=useStatic
+          ?this.terrainRenderer.renderScene(this._staticWorldScene,camera,queue,this.width,this.height,this.dpr,options)
+          :this.terrainRenderer.render(queue,this.width,this.height,this.dpr,options);
+        this.ctx.drawImage(layer,0,0,this.width,this.height);return layer;
+      }
       this._paint(queue);
     }
     _line(vertices,camera,color,width,dashed){
@@ -842,7 +866,7 @@
         else detailed.push(entry);
       }
       this._paint(tiny);entries=detailed.map(entry=>({...entry,effect:entry.selected&&entry.car.id===this.watch?root.G70PatrolLights?.create(this.race,entry.car,entry.mesh):null}));if(!entries.length)return;
-      if(!this.surfaceRenderer&&root.VehicleSurfaces)this.surfaceRenderer=new root.VehicleSurfaces(()=>this._changed());
+      if(!this.surfaceRenderer&&root.VehicleSurfaces)this.surfaceRenderer=new root.VehicleSurfaces(()=>this._changed(),lighting);
       const layer=this.surfaceRenderer?.render(entries,camera,this.width,this.height,this.dpr);
       if(layer){
         const shadows=[];
@@ -891,6 +915,8 @@
       }
       root.VehicleWheels?.prepareFaces(mesh);
       const effect=selected&&car.id===this.watch?root.G70PatrolLights?.create(this.race,car,mesh):null;
+      const eye=lighting&&camera.target?point(camera.target.x-camera.sinYaw*camera.cosPitch*camera.distance,
+        camera.target.y+camera.cosYaw*camera.cosPitch*camera.distance,camera.target.z+camera.sinPitch*camera.distance):null;
       for(const face of effect?[...mesh.faces,...effect.faces]:mesh.faces){
         const brake=face.brakeLight?clamp(car.brakeLightState?.intensity||0,0,1):0;
         if(face.brakeLight?.overlay&&!brake)continue;
@@ -899,12 +925,7 @@
         // Reference meshes include physical trim ribbons. Skip their duplicate
         // stroke-only representation, and seal antialiased polygon seams below.
         if(root.VehicleMeshes&&!fill)continue;
-        if(fill&&face.material==='paint'&&vertices.length>=3){
-          const [a,b,c]=vertices,u=point(b.x-a.x,b.y-a.y,b.z-a.z),v=point(c.x-a.x,c.y-a.y,c.z-a.z);
-          const n=point(u.y*v.z-u.z*v.y,u.z*v.x-u.x*v.z,u.x*v.y-u.y*v.x),len=Math.hypot(n.x,n.y,n.z)||1;
-          const shade=.52+.38*Math.max(0,(-.35*n.x-.5*n.y+.85*n.z)/len)+.22*Math.max(0,(.2*n.x+.8*n.y+.5*n.z)/len);
-          fill=tint(fill,clamp(shade-1,-.48,.12));
-        }
+        if(lighting&&(face.material==='paint'||face.material==='glass')&&!face.brakeLight)fill=lighting.shadeVehicle(fill,face.material,vertices,eye);
         if(face.brakeLight?.restScale!==undefined&&face.brakeLight.restScale!==1&&/^#[0-9a-f]{6}$/i.test(fill||'')){
           const n=parseInt(fill.slice(1),16),scale=face.brakeLight.restScale;
           fill='#'+[n>>16&255,n>>8&255,n&255].map(c=>Math.round(c*scale).toString(16).padStart(2,'0')).join('');
@@ -1010,7 +1031,8 @@
     }
     _background(camera){
       const ctx=this.ctx,w=this.width,h=this.height;
-      ctx.fillStyle='#829569';ctx.fillRect(0,0,w,h);
+      ctx.fillStyle=this.contextGround?.length&&this._hasAtmosphere()&&this._distantGround||'#829569';
+      ctx.fillRect(0,0,w,h);
       // Keep the blue sky above the camera's actual horizon when orbiting.
       const horizon=clamp(camera.cy-camera.f*Math.tan(camera.pitch),0,h);
       const sun=horizon>0?this._sunset(camera,horizon):null;

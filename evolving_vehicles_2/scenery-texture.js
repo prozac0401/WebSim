@@ -3,10 +3,10 @@
 (function (root) {
   'use strict';
   const size = 256;
-  let cached;
+  let cached, asphalt;
+  const byte = n => Math.max(0, Math.min(255, Math.round(n)));
 
-  function makeTiles() {
-    let seed = 0x371c5a91;
+  function fields(seed) {
     function noise() {
       seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
       return seed / 2147483648 - 1;
@@ -29,11 +29,14 @@
       }
       return values;
     }
+    return {noise, field};
+  }
+  function makeTiles() {
+    const {noise, field} = fields(0x371c5a91);
     const broad = field(4, 4), patches = field(8, 8), broken = field(16, 16);
     const coarseGrain = field(32, 32), fineGrain = field(64, 64);
     const runoff = field(64, 4), brushed = field(8, 128);
     const pixels = new Uint8Array(size * size * 4);
-    const byte = n => Math.max(0, Math.min(255, Math.round(n)));
     for (let y = 0; y < size; y++) {
       for (let x = 0; x < size; x++) {
         const i = y * size + x, grain = noise();
@@ -73,7 +76,49 @@
     return {size, pixels};
   }
 
-  const api = {get() { return cached || (cached = makeTiles()); }};
+  function makeAsphalt() {
+    const {noise, field} = fields(0xc09a4af3);
+    const binder = field(5, 5), aggregate = field(52, 58), grit = field(116, 109);
+    const film = field(4, 5), pools = field(8, 11), patches = field(17, 19);
+    const flecks = new Float32Array(size * size), mask = size - 1;
+    // A 3–4 m tile resolves occasional exposed stones and small pits. Stamp
+    // softened sub-texel edges onto both sides of the periodic boundary.
+    for (let n = 0; n < 8800; n++) {
+      const cx = (noise() + 1) * size / 2, cy = (noise() + 1) * size / 2;
+      const rx = .86 + .43 * noise(), ry = .71 + .33 * noise();
+      const tone = noise() < -.20 ? -28 + 8 * noise() : 40 + 13 * noise();
+      for (let y = Math.floor(cy - ry); y <= cy + ry; y++) {
+        for (let x = Math.floor(cx - rx); x <= cx + rx; x++) {
+          const dx = (x + .5 - cx) / rx, dy = (y + .5 - cy) / ry;
+          const coverage = Math.max(0, 1 - dx * dx - dy * dy);
+          flecks[(y & mask) * size + (x & mask)] += coverage * tone;
+        }
+      }
+    }
+    const pixels = new Uint8Array(size * size * 4);
+    let drySum = 0, filmSum = 0;
+    for (let i = 0; i < flecks.length; i++) {
+      const k = i * 4;
+      pixels[k] = byte(128 + 7 * binder[i] + 13 * aggregate[i] + 15 * grit[i] + 13 * noise() + flecks[i]);
+      // Film is sampled at a larger world scale than the stone grain. Wide
+      // connected damp patches have gradually feathered edges without speckle.
+      pixels[k + 1] = byte(128 + 71 * film[i] + 38 * pools[i] + 13 * patches[i]);
+      pixels[k + 2] = 128; pixels[k + 3] = 255;
+      drySum += pixels[k]; filmSum += pixels[k + 1];
+    }
+    // Uniform minification converges to the track's authored asphalt colour.
+    const dryBias = Math.round(drySum / flecks.length) - 128;
+    const filmBias = Math.round(filmSum / flecks.length) - 128;
+    for (let k = 0; k < pixels.length; k += 4) {
+      pixels[k] = byte(pixels[k] - dryBias);
+      pixels[k + 1] = byte(pixels[k + 1] - filmBias);
+    }
+    return {size, pixels};
+  }
+  const api = {
+    get() { return cached || (cached = makeTiles()); },
+    getAsphalt() { return asphalt || (asphalt = makeAsphalt()); }
+  };
   root.SceneryTexture = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

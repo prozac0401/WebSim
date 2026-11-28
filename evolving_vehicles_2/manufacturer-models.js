@@ -73,6 +73,19 @@
   pending.add(task);if(context)context.tasks.push(task);
   task.then(()=>pending.delete(task));return task;
  }
+ // Material 1 also appears on clear lamp covers, pillars and trim. Use the
+ // source's cabin-window part names when reducing the mesh to Canvas faces.
+ function cabinGlassLimit(id, p) {
+  if(p.material!==1||p.paint||p.photoPaint||p.photoProjected||p.brakeLight||p.drl||p.drlCover)return -Infinity;
+  if(/window|windscreen|windshield/i.test((p.materialName||'')+' '+(p.name||'')))return Infinity;
+  if(id==='k5'&&/^glass main_/.test(p.name))return Infinity;
+  // The separate Supra head/tail lens group shares the cabin material name.
+  if(id==='supra'&&p.materialName==='Glass.013'&&p.name==='Object_19 | Object_20')return Infinity;
+  // GR86's Wind1Mtl combines disjoint windows (x <= .84 m) and headlamp
+  // lenses (x >= 1.54 m) in the same indexed source primitive.
+  if(id==='gr86'&&p.materialName==='Wind1Mtl')return 1.2;
+  return -Infinity;
+ }
  function create(id,spec,color){
   const sourceAsset=models.get(id);if(!sourceAsset)return null;
   let data=sourceAsset;
@@ -96,10 +109,12 @@
       for(const p of data.fallbackPrimitives){
        const channels=p.color.map(c=>Math.round(Math.max(0,Math.min(1,c))*255));
        const fill=p.paint?color:p.drlCover?'rgba('+channels.join(',')+','+p.alpha+')':'#'+channels.map(c=>c.toString(16).padStart(2,'0')).join('');
+       const glassLimit=cabinGlassLimit(id,p),material=p.drl?'light':p.paint?'paint':glassLimit===Infinity?'glass':'trim';
        for(let i=0;i<p.indices.length;i+=3){const vertices=[];
         for(let j=0;j<3;j++){const k=p.indices[i+j]*8;vertices.push({x:(p.vertices[k]+mesh.modelOffset[0])*mesh.modelScale[0],y:(p.vertices[k+1]+mesh.modelOffset[1])*mesh.modelScale[1],z:(p.vertices[k+2]+mesh.modelOffset[2])*mesh.modelScale[2]});}
         if(side<0)[vertices[1],vertices[2]]=[vertices[2],vertices[1]];
-        faces.push({vertices,fill,material:p.drl?'light':p.paint?'paint':'trim',...(p.drl?{drl:true}:{}),...(p.brakeLight?{brakeLight:p.brakeLight}:{}),...(p.wheel?{wheel:p.wheel}:{})});
+        const glass=Number.isFinite(glassLimit)&&p.vertices[p.indices[i]*8]<glassLimit;
+        faces.push({vertices,fill,material:glass?'glass':material,...(p.drl?{drl:true}:{}),...(p.brakeLight?{brakeLight:p.brakeLight}:{}),...(p.wheel?{wheel:p.wheel}:{})});
        }
       }
       fallback={faces};

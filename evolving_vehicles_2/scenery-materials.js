@@ -2,7 +2,10 @@
  * observed paint, glazing, grass and rock colours. Dimensions are in metres. */
 (function (root) {
   'use strict';
-  const FACADE = 1, GROUND = 2, CONCRETE = 3, METAL = 4;
+  const FACADE = 1, GROUND = 2, CONCRETE = 3, METAL = 4, ASPHALT = 5;
+  const asphaltTileMeters = 4, roadScale = 1 / asphaltTileMeters;
+  const pavement = Object.freeze({material: ASPHALT, ux: roadScale, uy: 0, uz: 0,
+    vx: 0, vy: roadScale, vz: 0, hz: roadScale});
   const tileWidth = [0, 6, 36, 6, 2.5];
   const tileHeight = [0, 4, 36, 3, 1];
   const groundSize = tileWidth[GROUND];
@@ -19,6 +22,12 @@
 
   function materialFor(face) {
     switch (face?.kind) {
+      case 'road-asphalt':
+      case 'road-asphalt-edge':
+      case 'asphalt':
+      case 'pit-lane':
+      case 'pit-apron':
+        return ASPHALT;
       case 'pit-building':
         return FACADE;
       case 'context-ground':
@@ -50,6 +59,7 @@
   function mappingFor(face) {
     const material = materialFor(face);
     if (!material || !face.vertices || face.vertices.length < 3) return null;
+    if (material === ASPHALT) return pavement;
     // Slopes and flats share rotated XY coordinates and the same vertical
     // scale. Oblique samples can follow exposed rock without changing phase
     // at a slope break or at the edge of a grass polygon.
@@ -86,7 +96,7 @@
     return mapping;
   }
 
-  const api = {materialFor, mappingFor};
+  const api = {materialFor, mappingFor, asphaltTileMeters};
   root.SceneryMaterials = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

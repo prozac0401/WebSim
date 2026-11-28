@@ -1,0 +1,89 @@
+/* EV2 world coordinates are east, south, up. Keep the sun at infinity so
+ * reflections, terrain relief, the sky disc and cast shadows agree during orbits. */
+(function (root) {
+  'use strict';
+  const azimuth = Math.atan2(-.13, -.20), elevation = 7 * Math.PI / 180;
+  const east = Math.cos(azimuth), south = Math.sin(azimuth), slope = Math.tan(elevation);
+  const direction = Object.freeze([east * Math.cos(elevation), south * Math.cos(elevation), Math.sin(elevation)]);
+  const ground = new Set(['context-ground', 'terrain-bank', 'grass', 'forest', 'rock']);
+  const roofs = new Set(['pit-roof', 'pit-canopy', 'roofed-bridge-roof']);
+  const facades = new Set(['pit-building', 'pit-garage', 'pit-window', 'pit-wall', 'retaining-wall']);
+  const concrete = new Set(['concrete', 'concrete-safety-wall', 'photo-observed-concrete']);
+  const hex = /^#[\da-f]{6}$/i;
+  const byte = value => Math.max(0, Math.min(255, Math.round(value)));
+
+  function normal(vertices) {
+    if (!vertices || vertices.length < 3) return null;
+    const a = vertices[0];
+    let x = 0, y = 0, z = 0;
+    for (let i = 1; i + 1 < vertices.length; i++) {
+      const b = vertices[i], c = vertices[i + 1];
+      const bx = b.x - a.x, by = b.y - a.y, bz = b.z - a.z;
+      const cx = c.x - a.x, cy = c.y - a.y, cz = c.z - a.z;
+      x += by * cz - bz * cy;
+      y += bz * cx - bx * cz;
+      z += bx * cy - by * cx;
+    }
+    const length = Math.sqrt(x * x + y * y + z * z);
+    return length > 1e-9 ? [x / length, y / length, z / length] : null;
+  }
+
+  function incidence(n) {
+    return n[0] * direction[0] + n[1] * direction[1] + n[2] * direction[2];
+  }
+
+  function tint(fill, exposure, reflection = 0) {
+    const rgb = parseInt(fill.slice(1), 16);
+    const warm = Math.max(0, exposure), shade = Math.min(1, Math.max(0, -exposure));
+    const r = (rgb >> 16) * (1 + .19 * warm - .16 * shade) + 5 * warm + reflection;
+    const g = (rgb >> 8 & 255) * (1 + .046 * warm - .083 * shade) + 2 * warm + .70 * reflection;
+    const b = (rgb & 255) * (1 - .083 * warm + .013 * shade) + .43 * reflection;
+    return '#' + ((byte(r) << 16) + (byte(g) << 8) + byte(b)).toString(16).padStart(6, '0');
+  }
+
+  // Apply once to the generated scene, before either renderer batches faces.
+  // Markings, safety lettering and the authored shadows keep their original contrast.
+  function shadeFace(face) {
+    const kind = face.kind;
+    const land = ground.has(kind) || roofs.has(kind);
+    const barrier = kind === 'safety-wall' && concrete.has(face.barrierMaterial) && !face.barrierPart;
+    if ((!land && !facades.has(kind) && !barrier) || !hex.test(face.fill)) return face;
+    const n = normal(face.vertices);
+    if (!n) return face;
+    // The long walls are ribbons extruded from clockwise footprints. Source
+    // building footprints can have either winding; their generator supplies it.
+    const ribbon = barrier || kind === 'pit-wall' || kind === 'retaining-wall';
+    const sign = land || Math.abs(n[2]) > .98 ? Math.sign(n[2]) || 1 : ribbon ? -1 : face.wallNormalSign || 1;
+    const exposure = sign * incidence(n) - direction[2];
+    if (Math.abs(exposure) < .012) return face;
+    const fill = tint(face.fill, exposure);
+    if (fill === face.fill) return face;
+    return face.stroke === face.fill ? {...face, fill, stroke: fill} : {...face, fill};
+  }
+
+  function shadeVehicle(fill, material, vertices, eye) {
+    if ((material !== 'paint' && material !== 'glass') || !hex.test(fill)) return fill;
+    const n = normal(vertices);
+    if (!n) return fill;
+    let facing = incidence(n), glint = 0;
+    if (eye) {
+      // The vector from the panel centre is independent of which corner
+      // starts its ring. Its scale cancels in both dot products below.
+      let x = 0, y = 0, z = 0;
+      for (const p of vertices) { x += eye.x - p.x; y += eye.y - p.y; z += eye.z - p.z; }
+      const length = Math.sqrt(x * x + y * y + z * z);
+      if (length > 1e-6) {
+        const ndv = (n[0] * x + n[1] * y + n[2] * z) / length;
+        const vds = (direction[0] * x + direction[1] * y + direction[2] * z) / length;
+        const alignment = Math.min(1, Math.max(0, 2 * ndv * facing - vds));
+        glint = material === 'glass' ? 56 * alignment ** 14 : 26 * alignment ** 28;
+        if (ndv < 0) facing = -facing;
+      }
+    }
+    return tint(fill, facing - direction[2], glint);
+  }
+
+  const api = Object.freeze({azimuth, slope, east, south, direction, shadeFace, shadeVehicle});
+  root.SunsetLighting = api;
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+})(typeof window !== 'undefined' ? window : globalThis);
