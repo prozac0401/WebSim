@@ -91,7 +91,7 @@ test('physical and displayed paths share a straight launch, C2 joins and an unco
   }
 });
 
-test('launch and timing-line body corners remain on the same asphalt ribbon on all eleven courses', t => {
+test('launch and timing-line body corners remain on the same asphalt ribbon on all courses', t => {
   const Road = require('./circuit-road.js');
   let minimum = Infinity, worst = null;
   for (const race of allRaces()) {

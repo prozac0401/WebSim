@@ -152,10 +152,23 @@
     // appear later in the input. A crown must not overlap a paved/gravel surface;
     // illustrative vegetation additionally stays outside all observed areas.
     const observedRegions=[],regionGrid=new Map();
+    let hasTerrainTint=false;
     for(const f of data.features||[])if(f.properties?.sourceId&&f.geometry?.type==='Polygon'){
       const rings=f.geometry.coordinates.map(r=>r.map(project));if(!rings[0]?.length)continue;
       const region={kind:f.properties.kind,outer:rings[0],holes:rings.slice(1),bounds:bounds(rings[0])},i=observedRegions.push(region)-1,b=region.bounds;
+      if(f.properties.tintBaseTerrain===true&&/^#[0-9a-f]{6}$/i.test(f.properties.color)){
+        region.terrainColor=f.properties.color;hasTerrainTint=true;
+      }
       for(let x=Math.floor(b.minX/CELL);x<=Math.floor(b.maxX/CELL);x++)for(let y=Math.floor(b.minY/CELL);y<=Math.floor(b.maxY/CELL);y++){const k=key(x,y);if(!regionGrid.has(k))regionGrid.set(k,[]);regionGrid.get(k).push(i);}
+    }
+    function baseTerrainColor(x,y){
+      const local=regionGrid.get(key(Math.floor(x/CELL),Math.floor(y/CELL)))||[];
+      const sample={x,y};
+      for(let i=local.length-1;i>=0;i--){
+        const region=observedRegions[local[i]];
+        if(region.terrainColor&&inside(sample,region.outer)&&!region.holes.some(ring=>inside(sample,ring)))return region.terrainColor;
+      }
+      return null;
     }
     function reservedSurface(p,r,allObserved=false,forReeds=false){
       const ids=new Set();for(let x=Math.floor((p.x-r)/CELL);x<=Math.floor((p.x+r)/CELL);x++)for(let y=Math.floor((p.y-r)/CELL);y<=Math.floor((p.y+r)/CELL);y++)for(const i of regionGrid.get(key(x,y))||[])ids.add(i);
@@ -631,7 +644,7 @@
     stats.faces=faces.length;
     const worldBounds=faces.length?bounds(faces.flatMap(f=>f.vertices)):{...track.bounds};
     function query(x,y,radius=320) { if(!Number.isFinite(x)||!Number.isFinite(y)||!Number.isFinite(radius)||radius<0)return [];return groups.filter(g=>Math.hypot(Math.max(g.bounds.minX-x,0,x-g.bounds.maxX),Math.max(g.bounds.minY-y,0,y-g.bounds.maxY))<=radius); }
-    return {id,groups,faces,terrainOverlays,objects,bounds:worldBounds,stats,sources:data.sources||[],source:data.metadata||null,query,groundHeight,roadDistance:(x,y)=>nearest(x,y).distance,clearanceM:clearance,illustrativeVegetation:{enabled:options.backgroundVegetation!==false,trees:stats.backgroundTrees,classification:'illustrative vegetation in unclassified areas; not photo-confirmed trees',roadDistanceRangeM:[45,180],maximumTrees:400},verticalGeometry:suppliedGround?'sampled from supplied display terrain; individual trees and unclassified background vegetation are illustrative':'estimated from adjacent track elevations; individual trees and unclassified background vegetation are illustrative'};
+    return {id,groups,faces,terrainOverlays,objects,bounds:worldBounds,stats,sources:data.sources||[],source:data.metadata||null,query,groundHeight,baseTerrainColor:hasTerrainTint?baseTerrainColor:null,roadDistance:(x,y)=>nearest(x,y).distance,clearanceM:clearance,illustrativeVegetation:{enabled:options.backgroundVegetation!==false,trees:stats.backgroundTrees,classification:'illustrative vegetation in unclassified areas; not photo-confirmed trees',roadDistanceRangeM:[45,180],maximumTrees:400},verticalGeometry:suppliedGround?'sampled from supplied display terrain; individual trees and unclassified background vegetation are illustrative':'estimated from adjacent track elevations; individual trees and unclassified background vegetation are illustrative'};
   }
   const api={build,conformTerrain};root.TrackEnvironment=api;if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

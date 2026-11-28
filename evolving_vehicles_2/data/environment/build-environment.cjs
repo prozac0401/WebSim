@@ -9,6 +9,15 @@ for (const region of ['korea', 'overseas']) {
     const collection = JSON.parse(fs.readFileSync(path.join(dir, file), 'utf8'));
     const id = collection.circuitId || file.replace('-features.json', '');
     if (data[id]) throw Error(`Duplicate environment: ${id}`);
+    const reliefPath = path.join(dir, id + '-relief.json');
+    if (fs.existsSync(reliefPath)) {
+      const relief = JSON.parse(fs.readFileSync(reliefPath, 'utf8'));
+      if (relief.circuitId !== id || collection.sources.some(source => source.id === relief.source.id)) {
+        throw Error(`Invalid relief source for ${id}`);
+      }
+      collection.sources.push(relief.source);
+      Object.assign(collection.metadata, { terrainReliefGrid: relief.terrainReliefGrid, terrainCrossSections: relief.terrainCrossSections });
+    }
     data[id] = collection;
   }
 }

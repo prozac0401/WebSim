@@ -23,6 +23,7 @@
   function materialFor(face) {
     switch (face?.kind) {
       case 'road-asphalt':
+      case 'road-artwork':
       case 'road-asphalt-edge':
       case 'asphalt':
       case 'pit-lane':
@@ -39,6 +40,7 @@
       case 'pit-wall':
       case 'retaining-wall':
       case 'grandstand-slab':
+      case 'road-concrete':
       case 'grandstand-concourse':
       case 'grandstand-riser':
       case 'roofed-bridge-pier':

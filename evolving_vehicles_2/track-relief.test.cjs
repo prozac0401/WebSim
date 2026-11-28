@@ -14,3 +14,33 @@ test('missing, uncited, malformed or unbounded relief cannot change legacy groun
  assert.equal(Relief.compile({}),null);for(const p of [{sourceId:'missing'},{evidence:''},{columns:1},{rows:10000},{spacingM:1},{heightsAMSL:[NaN]}, {heightsAMSL:Array(9).fill(10001)}])assert.equal(Relief.compile(data(p)),null);
  assert.equal(Relief.compile(data(),()=>Infinity),null);
 });
+
+test('Nordschleife road and surrounding DGM use independent heights across bridge decks and hillsides',()=>{
+ const circuit=require('./circuits.js').find(c=>c.id==='de-20832');
+ const profile=require('./data/elevation/de-20832-dgm1.json');
+ const track=require('./race-engine.js').buildTrack(circuit);
+ const env=require('./track-environment-data.js')[circuit.id];
+ const relief=Relief.compile(env,z=>z,track), sections=env.metadata.terrainCrossSections;
+ assert.equal(track.elevationProfile.id,profile.metadata.id);
+ assert.equal(track.elevationResolutionM,1);
+ assert.ok(track.elevationMax-track.elevationMin>290);
+ for (const source of profile.processing.bridgeDeckEstimates) {
+  const deck=track.points.filter(p=>p.s>=source.fromM&&p.s<=source.toM);
+  assert.ok(deck.length>=3);
+  assert.ok(deck.every(p=>Math.abs(p.grade)<.2&&Number.isFinite(p.demZ)),'smooth deck and retained coarse DEM for '+source.wayId);
+ }
+ assert.ok(relief.hasCrossSections);
+ const deltas=[];
+ for (let i=0;i<sections.stationCount;i+=19) {
+  const [x,y,rx,ry]=sections.frames[i], road=relief.sample(x,y);
+  for (let j=0;j<sections.offsetsM.length;j++) {
+   const offset=sections.offsetsM[j], expected=sections.heightsAMSL[i*sections.offsetsM.length+j];
+   assert.ok(Math.abs(relief.sample(x+rx*offset,y+ry*offset)-expected)<1e-5,'preserve each sampled hillside elevation');
+   deltas.push(expected-road);
+  }
+ }
+ assert.ok(Math.min(...deltas)<-40&&Math.max(...deltas)>40);
+ const invalid=Relief.compile({...env,metadata:{...env.metadata,terrainCrossSections:{...sections,frames:[]}}});
+ assert.equal(invalid.hasCrossSections,false);
+ assert.ok(Number.isFinite(invalid.sample(0,0)));
+});

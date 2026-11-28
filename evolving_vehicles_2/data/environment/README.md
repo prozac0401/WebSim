@@ -1,5 +1,9 @@
 # 서킷 주변 환경의 사진 근거와 추정 배경
 
+두 카루셀에서는 바깥쪽 아스팔트를 기준으로 안쪽 판재가 낮아진다. T13 기준 약 12.10 km에서 카라치올라 카루셀의 추정 횡경사는 18.1°, 약 17.04 km에서 작은 카루셀은 13.5°다. 정사영상에서 판재 경계를 찾고 그 너비를 가로질러 주 측량청의 1 m 지형고도에 직선을 맞춘 결과다. 진입·진출부의 아스팔트도 같은 방향으로 기울어진 곳까지 연결했다. 판재마다 다른 밝기와 이음선을 표시하며 개별 판재의 교체 연도는 확인되지 않았다. [횡단 측점·좌표·높이와 산출 방법](../elevation/de-20832-karussell-banking.json)
+
+노르트슐라이페의 노면 그림은 라인란트팔츠 주 측량청 DOP20 정사영상에서 좌우 도로 가장자리와 노면을 따라 판독했다. 카라치올라 카루셀 바깥 차로(약 12.05 km), 14.29–14.35 km의 도색 밀집 구역, 15.12 km 부근의 원형 도안, 클라이네스 카루셀(약 17.03 km) 등 33곳에 바랜 손글씨·숫자·하트·윤곽 그림을 배치했다. 실제 글귀와 서명은 옮기지 않고 14개의 도안을 새로 그렸다. 위치·크기·방향·색조는 영상에서 읽은 근사값이며, 도색 상태는 시기에 따라 달라진다. 이음새가 보이는 두 카루셀 안쪽의 콘크리트 판과 T13의 흰 횡단선도 같은 영상으로 확인했다. [주 측량청 DOP20](https://www.geoportal.rlp.de/mapbender/php/mod_showMetadata.php?id=61675&languageCode=en&layout=tabs&resource=layer) · [Porsche 카루셀 현장 사진](https://newsroom.porsche.com/en/2020/motorsports/porsche-nuerburgring-nordschleife-caracciola-karussell-22455.html) · [도안과 구간별 좌표·출처](overseas/de-20832-features.json)
+
 2026-10-15 확인. 실제 사진을 내려받아 검토하고, 기존 서킷 중심선과 식별 가능한 코너를 대조해 **확인된 일부 구역**을 재구성했습니다. 이후 사용자의 요청에 따라 미분류 구역에도 기본 잔디색 바탕과 추정 식생을 추가했습니다. 위성 측량이나 사진측량으로 완성한 지도는 아니며, 사진 근거 구역과 배경용 추정을 구분합니다.
 
 * 원본 `*-features.json`의 지표 구역: 사진에서 종류와 대략적인 위치를 확인한 영역입니다. 경계와 폭은 근사치입니다. 배경을 추가해도 이 다각형을 넓히거나 재질을 바꾸지 않습니다.
@@ -12,6 +16,7 @@
 
 | 서킷 | 확인한 자료와 적용 범위 |
 | --- | --- |
+| 뉘르부르크링 노르트슐라이페 | 중심선 양옆 95 m 범위에서 지도에 기록된 숲·초지 경계를 추출했다. 플루크플라츠 개활지, 아데나워 포르스트·카루셀의 수림, 브륀헨·플란츠가르텐의 자갈 주차장, 갈겐코프 숲과 되팅어 회에 관광 진입장을 구분한다. 수목 위치와 수관 크기는 추정값이다. [ADAC 구간별 항공사진](https://www.24h-rennen.de/vor-ort-erlebnis/) · [라인란트팔츠 측량청 정사영상](https://geo4.service24.rlp.de/wms/rp_dop20.fcgi?SERVICE=WMS&REQUEST=GetCapabilities) · [구역별 OSM 출처, 판독 영상과 좌표](overseas/de-20832-features.json) |
 | 용인 스피드웨이 | 2026-10-27 [사용자 온보드 영상](https://www.youtube.com/watch?v=l4SqvpMkvYc), [2024 운영사 사진](https://rnc.samsungcnt.com/pr/news/1225267_15633.html), OSM을 대조했다. 좌우별 연석·흰 경계선, 마른 잔디와 포장 런오프, 가드레일·타이어 방벽, 수목열·혼합 수형, 확인된 노면 표식을 표시한다. [자료와 근사 범위](everland-reference-20261027.md). |
 | 인제 스피디움 | [운영사 전경 사진](https://www.speedium.co.kr/company/img/content/s0101img04.jpg)과 2026-10-27 OSM 대조. 관람석 서쪽 숲·식별 가능한 잔디 섬·피트 동쪽 패독과 내부 잔디 띠. 기존 패독 위의 숲 오배치를 정정했다. 사진 촬영일 미표기. |
 | HMG 태안 | 2026-10-27 [2022 사용자 주행 영상](https://www.youtube.com/watch?v=kg9MqltDL5U)과 [2025 공식 브로슈어](https://drivingexperience.hyundai.co.kr/kr/common/pdf/hmg_driving_experience_center_ko_2025.pdf)를 대조했다. 3.4km 마른 노면 코스의 흰 선·짧은 노란 띠·포장 어깨·금속레일·녹색 덮개 방호시설을 구분하고 식생 섬을 보존한다. 별도 오벌·체험광장을 통째로 포장하지 않으며 임의 배경 수목을 끈다. [시점·위치 오차·미채택 도식](hmg-taean-reference-20261027.md). |
@@ -51,7 +56,7 @@
 
 `stats.sourceTrees`는 사진 근거 feature에서 생성한 나무 수, `stats.backgroundTrees`는 미분류 배경 나무 수입니다. `stats.illustrativeVegetation`과 개별 object의 `illustrativeVegetation`도 별도로 기록합니다. 배경이 활성화되어도 원본 `sources`나 `features` 수를 증가시켜 근거가 확보된 것처럼 표시하지 않습니다. 개발·검증 시 `backgroundVegetation: false`로 배경 식생을 끄거나 `backgroundTreeLimit`을 0–400으로 낮출 수 있습니다.
 
-`track-environment.test.cjs`는 고정 씨드의 재현성, 유기적 군집, 수관 간격, 모든 사진 지표 경계, 포장 구역의 입력 순서, 11개 실제 코스의 전체 본선·피트 여유와 생성 예산을 검사합니다. 배경 생성은 경기 도로·차량 경로·고도 원본을 수정하지 않습니다.
+`track-environment.test.cjs`는 고정 씨드의 재현성, 유기적 군집, 수관 간격, 모든 사진 지표 경계, 포장 구역의 입력 순서, 12개 실제 코스의 전체 본선·피트 여유와 생성 예산을 검사합니다. 배경 생성은 경기 도로·차량 경로·고도 원본을 수정하지 않습니다.
 
 ## 스파의 고도와 조망
 

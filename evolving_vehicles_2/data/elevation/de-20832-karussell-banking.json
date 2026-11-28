@@ -1,0 +1,429 @@
+{
+  "circuitId": "de-20832",
+  "source": {
+    "id": "rlp-dgm1-2025",
+    "title": "ATKIS DGM1 Rheinland-Pfalz · 2025 GeoTIFFs",
+    "url": "https://geoshop.rlp.de/opendata-dgm1.html",
+    "metadataUrl": "https://metaportal.rlp.de/gui/pdf/ab69aa3d-e786-41f8-95dc-7b34abb06c41",
+    "license": "Datenlizenz Deutschland – Namensnennung – Version 2.0",
+    "licenseUrl": "https://www.govdata.de/dl-de/by-2-0",
+    "attribution": "© GeoBasis-DE / LVermGeoRP 2026, dl-de/by-2-0, www.lvermgeo.rlp.de [Daten bearbeitet]",
+    "retrievedOn": "2026-11-28",
+    "sourceResolutionM": 1,
+    "horizontalCRS": "ETRS89 / UTM zone 32N (EPSG:25832)",
+    "verticalDatum": "DHHN2016 height (EPSG:7837)"
+  },
+  "orthophoto": {
+    "sourceUrl": "https://geo4.service24.rlp.de/wms/rp_dop20.fcgi",
+    "layer": "rp_dop20",
+    "attribution": "©GeoBasis-DE / LVermGeoRP (2026), dl-de/by-2-0, https://www.lvermgeo.rlp.de [Daten bearbeitet]"
+  },
+  "scope": "Cross-slope of the pale inner concrete strips and adjacent tarmac. Positive angles indicate that the driver-right edge of a left-hand turn is higher. The concrete visible in the referenced orthophotos is the mapped surface. The imagery and terrain data do not date previous repairs.",
+  "historicalImageCheck": {
+    "capabilities": "https://geo4.service24.rlp.de/wms/rp_hkdop20.fcgi?SERVICE=WMS&REQUEST=GetCapabilities&VERSION=1.3.0",
+    "layerTemplate": "rp_dop20_rgb_{year}",
+    "reviewedYearsWithCoverage": [2015, 2017, 2019, 2021, 2023],
+    "yearsWithoutCoverageAtTheseCorners": [2024, 2025],
+    "observation": "Compare the historical layers with the same BBOX and image dimensions as each corner's orthophotoUrl. The pale concrete strips appear in every reviewed image. The position of shadows, graffiti and joints in the current imagery matches the 2023 coverage. Differences in illumination across flights limit conclusions about individual repairs."
+  },
+  "method": "Locate the slab stripe on the DOP20 orthophoto, along the direction of travel. Sample transversely from the inner edge towards the outer edge. Inset both endpoints by 1.5 image pixels to limit contamination from adjacent surfaces. Bilinearly sample the 1 m DGM1 terrain at 11 evenly spaced positions, fit a least-squares line in metric EPSG:25832 coordinates and convert the slope to degrees. Start distance is the nearest 4 m circuit station. On the asphalt approaches, continue the lateral offset of the end of the stripe and fit nine heights across a 2 m width. These cross-slopes are estimated from an airborne elevation grid and orthophoto registration, not a direct pavement survey.",
+  "corners": [
+    {
+      "name": "Caracciola-Karussell",
+      "orthophotoUrl": "https://geo4.service24.rlp.de/wms/rp_dop20.fcgi?SERVICE=WMS&REQUEST=GetMap&VERSION=1.1.1&LAYERS=rp_dop20&STYLES=&SRS=EPSG:4326&BBOX=6.98492,50.37128,6.98732,50.37278&WIDTH=800&HEIGHT=785&FORMAT=image/jpeg",
+      "dgmTiles": [
+        "https://geobasis-rlp.de/data/dgm1/current/tif/dgm1_32_356_5581_1_rp_2025.tif"
+      ],
+      "concreteSamples": [
+        {
+          "sM": 12032,
+          "degrees": 4.66,
+          "innerLonLat": [6.98594682, 50.37223038],
+          "outerLonLat": [6.98593382, 50.3722497],
+          "innerElevationM": 556.55,
+          "outerElevationM": 556.73,
+          "spanM": 2.34
+        },
+        {
+          "sM": 12044,
+          "degrees": 11.5,
+          "innerLonLat": [6.98580531, 50.37218558],
+          "outerLonLat": [6.98578802, 50.37220569],
+          "innerElevationM": 556.67,
+          "outerElevationM": 557.16,
+          "spanM": 2.55
+        },
+        {
+          "sM": 12056,
+          "degrees": 15.59,
+          "innerLonLat": [6.98570243, 50.37214108],
+          "outerLonLat": [6.98567856, 50.37215825],
+          "innerElevationM": 556.82,
+          "outerElevationM": 557.49,
+          "spanM": 2.55
+        },
+        {
+          "sM": 12064,
+          "degrees": 16.83,
+          "innerLonLat": [6.98563058, 50.37208737],
+          "outerLonLat": [6.9856026, 50.37209851],
+          "innerElevationM": 557.03,
+          "outerElevationM": 557.72,
+          "spanM": 2.34
+        },
+        {
+          "sM": 12080,
+          "degrees": 17.29,
+          "innerLonLat": [6.98556798, 50.37195873],
+          "outerLonLat": [6.98553502, 50.37195987],
+          "innerElevationM": 557.36,
+          "outerElevationM": 558.06,
+          "spanM": 2.35
+        },
+        {
+          "sM": 12088,
+          "degrees": 17.27,
+          "innerLonLat": [6.98557378, 50.37188842],
+          "outerLonLat": [6.98554418, 50.37188527],
+          "innerElevationM": 557.52,
+          "outerElevationM": 558.17,
+          "spanM": 2.13
+        },
+        {
+          "sM": 12096,
+          "degrees": 18.13,
+          "innerLonLat": [6.98560813, 50.37182744],
+          "outerLonLat": [6.98558062, 50.37181981],
+          "innerElevationM": 557.54,
+          "outerElevationM": 558.23,
+          "spanM": 2.13
+        },
+        {
+          "sM": 12104,
+          "degrees": 17.17,
+          "innerLonLat": [6.98565841, 50.37177836],
+          "outerLonLat": [6.9856303, 50.37176404],
+          "innerElevationM": 557.56,
+          "outerElevationM": 558.32,
+          "spanM": 2.56
+        },
+        {
+          "sM": 12112,
+          "degrees": 16.78,
+          "innerLonLat": [6.985721, 50.37173764],
+          "outerLonLat": [6.9856994, 50.3717193],
+          "innerElevationM": 557.58,
+          "outerElevationM": 558.32,
+          "spanM": 2.55
+        },
+        {
+          "sM": 12120,
+          "degrees": 16.87,
+          "innerLonLat": [6.98580229, 50.37170508],
+          "outerLonLat": [6.98578671, 50.37168231],
+          "innerElevationM": 557.53,
+          "outerElevationM": 558.34,
+          "spanM": 2.76
+        },
+        {
+          "sM": 12128,
+          "degrees": 17.24,
+          "innerLonLat": [6.98589618, 50.37168301],
+          "outerLonLat": [6.98588903, 50.37166054],
+          "innerElevationM": 557.54,
+          "outerElevationM": 558.3,
+          "spanM": 2.55
+        },
+        {
+          "sM": 12136,
+          "degrees": 17.29,
+          "innerLonLat": [6.98600085, 50.37167744],
+          "outerLonLat": [6.98600227, 50.37165453],
+          "innerElevationM": 557.52,
+          "outerElevationM": 558.28,
+          "spanM": 2.55
+        },
+        {
+          "sM": 12156,
+          "degrees": 16.64,
+          "innerLonLat": [6.98622971, 50.37172652],
+          "outerLonLat": [6.9862539, 50.37170703],
+          "innerElevationM": 557.35,
+          "outerElevationM": 558.12,
+          "spanM": 2.77
+        },
+        {
+          "sM": 12168,
+          "degrees": 15.77,
+          "innerLonLat": [6.98632132, 50.37178218],
+          "outerLonLat": [6.98634973, 50.3717681],
+          "innerElevationM": 557.36,
+          "outerElevationM": 558.04,
+          "spanM": 2.56
+        },
+        {
+          "sM": 12176,
+          "degrees": 11.35,
+          "innerLonLat": [6.98637817, 50.37184509],
+          "outerLonLat": [6.9864074, 50.37183534],
+          "innerElevationM": 557.46,
+          "outerElevationM": 557.91,
+          "spanM": 2.35
+        },
+        {
+          "sM": 12184,
+          "degrees": 6.73,
+          "innerLonLat": [6.98640655, 50.37190642],
+          "outerLonLat": [6.98644189, 50.37189591],
+          "innerElevationM": 557.48,
+          "outerElevationM": 557.78,
+          "spanM": 2.77
+        }
+      ],
+      "approachAsphaltSamples": [
+        {
+          "sM": 12012,
+          "degrees": 1.41,
+          "innerLonLat": [6.98620916, 50.37232346],
+          "outerLonLat": [6.98619482, 50.37233885]
+        },
+        {
+          "sM": 12016,
+          "degrees": 1.66,
+          "innerLonLat": [6.98615955, 50.37230511],
+          "outerLonLat": [6.98614572, 50.37232069]
+        },
+        {
+          "sM": 12024,
+          "degrees": 2.67,
+          "innerLonLat": [6.98605976, 50.37227035],
+          "outerLonLat": [6.98604655, 50.37228614]
+        },
+        {
+          "sM": 12028,
+          "degrees": 3.33,
+          "innerLonLat": [6.98600995, 50.37225356],
+          "outerLonLat": [6.98599682, 50.37226939]
+        },
+        {
+          "sM": 12188,
+          "degrees": 3.2,
+          "innerLonLat": [6.98643573, 50.37194674],
+          "outerLonLat": [6.98646203, 50.37194049]
+        },
+        {
+          "sM": 12192,
+          "degrees": 0.8,
+          "innerLonLat": [6.98645549, 50.37198038],
+          "outerLonLat": [6.98648175, 50.37197408]
+        },
+        {
+          "sM": 12196,
+          "degrees": 0.51,
+          "innerLonLat": [6.98647552, 50.37201421],
+          "outerLonLat": [6.98650169, 50.37200776]
+        }
+      ]
+    },
+    {
+      "name": "Kleines Karussell",
+      "orthophotoUrl": "https://geo4.service24.rlp.de/wms/rp_dop20.fcgi?SERVICE=WMS&REQUEST=GetMap&VERSION=1.1.1&LAYERS=rp_dop20&STYLES=&SRS=EPSG:4326&BBOX=6.98035,50.35709,6.98215,50.35843&WIDTH=820&HEIGHT=800&FORMAT=image/jpeg",
+      "dgmTiles": [
+        "https://geobasis-rlp.de/data/dgm1/current/tif/dgm1_32_356_5580_1_rp_2025.tif"
+      ],
+      "concreteSamples": [
+        {
+          "sM": 17008,
+          "degrees": 10.35,
+          "innerLonLat": [6.9812593, 50.35785042],
+          "outerLonLat": [6.98122933, 50.35786082],
+          "innerElevationM": 549.1,
+          "outerElevationM": 549.54,
+          "spanM": 2.43
+        },
+        {
+          "sM": 17016,
+          "degrees": 10.23,
+          "innerLonLat": [6.98123788, 50.35781455],
+          "outerLonLat": [6.98120079, 50.35782495],
+          "innerElevationM": 549.33,
+          "outerElevationM": 549.84,
+          "spanM": 2.88
+        },
+        {
+          "sM": 17028,
+          "degrees": 12.24,
+          "innerLonLat": [6.98120819, 50.35772082],
+          "outerLonLat": [6.98116453, 50.35772433],
+          "innerElevationM": 549.94,
+          "outerElevationM": 550.62,
+          "spanM": 3.13
+        },
+        {
+          "sM": 17032,
+          "degrees": 13.05,
+          "innerLonLat": [6.9812104, 50.3576802],
+          "outerLonLat": [6.98116668, 50.35767717],
+          "innerElevationM": 550.19,
+          "outerElevationM": 550.92,
+          "spanM": 3.13
+        },
+        {
+          "sM": 17036,
+          "degrees": 13.52,
+          "innerLonLat": [6.98121875, 50.35763352],
+          "outerLonLat": [6.9811782, 50.35762607],
+          "innerElevationM": 550.53,
+          "outerElevationM": 551.25,
+          "spanM": 3.0
+        },
+        {
+          "sM": 17044,
+          "degrees": 12.77,
+          "innerLonLat": [6.98123753, 50.35759422],
+          "outerLonLat": [6.98119677, 50.35758178],
+          "innerElevationM": 550.75,
+          "outerElevationM": 551.47,
+          "spanM": 3.21
+        },
+        {
+          "sM": 17048,
+          "degrees": 12.0,
+          "innerLonLat": [6.98126092, 50.35755322],
+          "outerLonLat": [6.98122425, 50.35753806],
+          "innerElevationM": 551.01,
+          "outerElevationM": 551.67,
+          "spanM": 3.11
+        },
+        {
+          "sM": 17052,
+          "degrees": 10.55,
+          "innerLonLat": [6.98129211, 50.35751727],
+          "outerLonLat": [6.9812566, 50.35749757],
+          "innerElevationM": 551.19,
+          "outerElevationM": 551.82,
+          "spanM": 3.34
+        },
+        {
+          "sM": 17056,
+          "degrees": 8.7,
+          "innerLonLat": [6.9813288, 50.35748211],
+          "outerLonLat": [6.98129741, 50.35746116],
+          "innerElevationM": 551.34,
+          "outerElevationM": 551.84,
+          "spanM": 3.23
+        },
+        {
+          "sM": 17064,
+          "degrees": 7.98,
+          "innerLonLat": [6.98136526, 50.35745324],
+          "outerLonLat": [6.98134028, 50.35742988],
+          "innerElevationM": 551.39,
+          "outerElevationM": 551.84,
+          "spanM": 3.15
+        },
+        {
+          "sM": 17072,
+          "degrees": 7.27,
+          "innerLonLat": [6.98145549, 50.35738941],
+          "outerLonLat": [6.98144487, 50.35738094],
+          "innerElevationM": 551.49,
+          "outerElevationM": 551.64,
+          "spanM": 1.21
+        }
+      ],
+      "approachAsphaltSamples": [
+        {
+          "sM": 16980,
+          "degrees": -0.78,
+          "innerLonLat": [6.9815086, 50.35803699],
+          "outerLonLat": [6.98149132, 50.3580511]
+        },
+        {
+          "sM": 16984,
+          "degrees": 0.32,
+          "innerLonLat": [6.98146528, 50.35801519],
+          "outerLonLat": [6.98144767, 50.35802913]
+        },
+        {
+          "sM": 16988,
+          "degrees": 2.84,
+          "innerLonLat": [6.98142386, 50.35799345],
+          "outerLonLat": [6.98140539, 50.35800693]
+        },
+        {
+          "sM": 16992,
+          "degrees": 4.24,
+          "innerLonLat": [6.98138614, 50.35797116],
+          "outerLonLat": [6.98136613, 50.35798372]
+        },
+        {
+          "sM": 16996,
+          "degrees": 5.8,
+          "innerLonLat": [6.98135243, 50.35794718],
+          "outerLonLat": [6.98133073, 50.35795853]
+        },
+        {
+          "sM": 17000,
+          "degrees": 8.4,
+          "innerLonLat": [6.98132159, 50.35792089],
+          "outerLonLat": [6.98129862, 50.35793118]
+        },
+        {
+          "sM": 17004,
+          "degrees": 10.9,
+          "innerLonLat": [6.98129289, 50.35789304],
+          "outerLonLat": [6.98126897, 50.3579024]
+        },
+        {
+          "sM": 17076,
+          "degrees": 5.55,
+          "innerLonLat": [6.98150083, 50.3573616],
+          "outerLonLat": [6.98147964, 50.35734987]
+        },
+        {
+          "sM": 17088,
+          "degrees": 5.19,
+          "innerLonLat": [6.98161111, 50.35728096],
+          "outerLonLat": [6.98159018, 50.35726903]
+        },
+        {
+          "sM": 17120,
+          "degrees": 5.48,
+          "innerLonLat": [6.9819222, 50.35707852],
+          "outerLonLat": [6.98190327, 50.35706529]
+        },
+        {
+          "sM": 17136,
+          "degrees": 4.16,
+          "innerLonLat": [6.98209023, 50.35698868],
+          "outerLonLat": [6.98207383, 50.35697415]
+        },
+        {
+          "sM": 17148,
+          "degrees": 3.64,
+          "innerLonLat": [6.98222707, 50.35692942],
+          "outerLonLat": [6.98221226, 50.35691422]
+        },
+        {
+          "sM": 17160,
+          "degrees": 3.87,
+          "innerLonLat": [6.98237124, 50.35687691],
+          "outerLonLat": [6.98235773, 50.35686122]
+        },
+        {
+          "sM": 17176,
+          "degrees": 2.94,
+          "innerLonLat": [6.98256962, 50.35681474],
+          "outerLonLat": [6.98255806, 50.35679842]
+        },
+        {
+          "sM": 17200,
+          "degrees": 3.28,
+          "innerLonLat": [6.98287711, 50.35673006],
+          "outerLonLat": [6.98286662, 50.35671345]
+        }
+      ]
+    }
+  ]
+}

@@ -53,17 +53,19 @@ test('road module supports script tags, validates geometry and requires the shar
     { ...cases[0].track, points: [{ x: 0, y: 0, z: NaN }, { x: 4, y: 0 }, { x: 0, y: 4 }] }]) assert.throws(() => Road.build(track), /finite/);
 });
 
-test('all eleven courses preserve physics data, road width, analytic normals and seam coordinates', () => {
-  assert.equal(cases.length, 11);
+test('all courses preserve physics data, road width, analytic normals and seam coordinates', () => {
+  assert.equal(cases.length, circuits.length);
   for (const { circuit, track, road, snapshot } of cases) {
     assert.equal(JSON.stringify(track), snapshot, circuit.id + ': original track, heights and racing line remain untouched');
     assert.equal(road.points.length, road.edges.length); assert.equal(road.edges[0].s, 0);
     for (let i = 0; i < road.edges.length; i++) {
       const e = road.edges[i]; assert.equal(road.points[i], e.p);
       if (i) assert.ok(e.s > road.edges[i - 1].s); assert.ok(e.s < track.centerlineLength);
-      assert.ok(Math.abs(distance(e.left, e.right) - track.width) < 1e-9, circuit.id + ': unchanged asphalt width');
+      assert.ok(Math.abs(Math.hypot(e.left.x-e.right.x,e.left.y-e.right.y)-track.width)<1e-9,circuit.id+': unchanged plan width');
       for (const side of ['left', 'right', 'outerLeft', 'outerRight']) {
-        const q = e[side]; assert.ok(Number.isFinite(q.x + q.y + q.z)); assert.equal(q.z, e.p.z);
+        const q = e[side]; assert.ok(Number.isFinite(q.x + q.y + q.z));
+        const lateral=(q.y-e.p.y)*Math.cos(e.p.angle)-(q.x-e.p.x)*Math.sin(e.p.angle);
+        assert.ok(Math.abs(q.z-e.p.z-Road.bankAt(track.bankedSections,e.s,lateral).heightM)<1e-9);
         assert.ok(Math.abs((q.x - e.p.x) * Math.cos(e.p.angle) + (q.y - e.p.y) * Math.sin(e.p.angle)) < 1e-9, circuit.id + ': shared analytic normal');
       }
     }
@@ -126,5 +128,26 @@ test('terrain underlay and road ribbon consume exactly the same adaptive edges',
   for (let i = 0; i < road.edges.length; i += 7) {
     const e = road.edges[i];
     assert.ok(Math.abs(terrain.sampleHeight(e.p.x, e.p.y) - (e.p.z - .07)) < 1e-8, 'terrain closes exactly below the smoothed road');
+  }
+});
+
+test('four wheel supports tilt the car in each Karussell and keep the outer asphalt level', () => {
+  const { track, road } = cases.find(c => c.circuit.id === 'de-20832');
+  const Renderer = require('./circuit-renderer.js');
+  const renderer = Object.assign(Object.create(Renderer.prototype), {
+    race: {track}, roadGeometry: road, elevationScale: 1
+  });
+  const car = {wheelbaseM: 2.6, trackWidthM: 1.60};
+  for (const s of [12096, 17036]) {
+    const p = road.sample(s);
+    function carAt(offset) {
+      const q = {...p, x:p.x-Math.sin(p.angle)*offset, y:p.y+Math.cos(p.angle)*offset, elevation:p.z};
+      return renderer._displayPose(q,car);
+    }
+    const inner = carAt(-2.7), outer = carAt(1);
+    const bank = road.bankAt(s,-2.7);
+    assert.ok(Math.abs(inner.roll - Math.atan(bank.crossSlope)) < .025, 'chassis follows both inner wheel tracks');
+    assert.ok(Math.abs(outer.roll) < .01, 'outer asphalt has no bowl tilt');
+    assert.ok(outer.z - inner.z > .27, 'wheel heights place the car down in the concrete bowl');
   }
 });

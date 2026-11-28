@@ -6,6 +6,22 @@ const collection=features=>({coordinateSystem:'local-metres',sources:[{id:'photo
 const feature=(kind,type,coordinates,properties={})=>({type:'Feature',id:kind,geometry:{type,coordinates},properties:{kind,sourceId:'photo',evidence:'test observed geometry',...properties}});
 const area=(x,y,w,h)=>[[x,y],[x+w,y],[x+w,y+h],[x,y+h],[x,y]];
 
+test('road bridges span the track with two bank supports and an open driving envelope',()=>{
+  const roadBridge=coords=>feature('road-bridge','LineString',coords,{deckWidth:6,deckClearance:5});
+  const model=Pits.build(track,collection([roadBridge([[50,-16],[50,18]])]));
+  assert.equal(model.stats.roadBridges,1);
+  assert.equal(model.stats.rejected,0);
+  assert.equal(model.contains(50,0,1),false,'the crossing stays open underneath');
+  assert.equal(model.contains(50,18,0),true,'abutment occupies its mapped end');
+  const soffit=model.faces.filter(f=>f.kind==='road-bridge-soffit');
+  assert.equal(soffit.length,2);
+  assert(soffit.every(f=>f.vertices.every(p=>p.z>=9)),'at least five metres over a four-metre road');
+  assert(!model.faces.some(f=>f.kind.startsWith('roofed-bridge')));
+  const obstructed=Pits.build(track,collection([roadBridge([[50,-2],[50,18]])]));
+  assert.equal(obstructed.stats.rejected,1);
+  assert.equal(obstructed.faces.length,0);
+});
+
 test('pit mesh preserves source coordinates and physical track while making finite architecture and connected lane ribbons',()=>{
   const data=collection([
     feature('pit-lane','LineString',[[5,0],[12,20],[80,20],[95,0]],{width:5,edgeMarkings:true}),
@@ -33,7 +49,7 @@ test('service footprints exclude illustrative trees from pit garages and access 
   assert.equal(Environment.build(track,'test',env,{backgroundVegetation:false}).stats.trees,1);assert.equal(Environment.build(track,'test',env,{backgroundVegetation:false,excludeTree:model.contains}).stats.trees,0);
 });
 
-test('all eleven layouts have traceable photo-reviewed facility data and usable scene geometry',()=>{
+test('all layouts have traceable photo-reviewed facility data and usable scene geometry',()=>{
   for(const circuit of circuits){const file=path.join(__dirname,'data/pits',circuit.id+'.json');assert(fs.existsSync(file),circuit.id+' collection');const data=JSON.parse(fs.readFileSync(file,'utf8')),ids=new Set(data.sources.map(s=>s.id));assert.equal(data.circuitId,circuit.id);assert(data.sources.some(s=>s.imageUrl||s.localEvidenceFile),circuit.id+' photographic evidence');
     for(const f of data.features){assert(ids.has(f.properties.sourceId),circuit.id+' feature source');assert(f.properties.evidence,circuit.id+' interpreted observation');}
     const race=new Race({circuit,vehicleIds:['g80'],racingLine:true}),before=JSON.stringify(race.pathPoints),model=Pits.build(race.track,data);assert.equal(model.stats.rejected,0,circuit.id+' supported features');assert(model.stats.features>0,circuit.id+' confirmed facilities');assert(model.stats.buildings>0||model.stats.lanes>0,circuit.id+' visible facilities');assert(model.focus);assert.equal(JSON.stringify(race.pathPoints),before);for(const f of model.faces)for(const p of f.vertices)assert([p.x,p.y,p.z].every(Number.isFinite),circuit.id+' finite mesh');

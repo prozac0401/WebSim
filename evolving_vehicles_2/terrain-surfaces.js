@@ -209,6 +209,7 @@
     const projected={points,depth:points.reduce((sum,p)=>sum+p.depth,0)/points.length,fill:face.fill,stroke:face.stroke,width:face.width||.5,priority:face.priority||0};
     return attachMapping(projected,clipped,root.SceneryMaterials?.mappingFor(face));
   }
+  const SceneLod=root.CircuitSceneLod || (typeof require==='function' && require('./circuit-scene-lod.js'));
   function prepareScene(scene,useMaterials=true){
     if(!Array.isArray(scene?.faces))throw new TypeError('A static world scene requires immutable faces.');
     const opaque=[],decals=[],transparent=[],bounds={minX:Infinity,minY:Infinity,minZ:Infinity,maxX:-Infinity,maxY:-Infinity,maxZ:-Infinity};
@@ -223,17 +224,28 @@
       (c[3]>=.999?opaque:blackDecal?decals:transparent).push(face);vertices+=(face.vertices.length-2)*3;
     }
     const origin=vertices?{x:(bounds.minX+bounds.maxX)/2,y:(bounds.minY+bounds.maxY)/2,z:(bounds.minZ+bounds.maxZ)/2}:{x:0,y:0,z:0};
-    const stride=mappings.size?15:11,data=new Float32Array(vertices*stride),ranges=[];let cursor=0;
-    for(const list of [opaque,decals,transparent])for(const face of list){
-      const start=cursor/stride,c=color(face.fill),plane=facePlane(face,origin),m=mappings.get(face);
-      for(let i=1;i<face.vertices.length-1;i++)for(const p of [face.vertices[0],face.vertices[i],face.vertices[i+1]]){
-        data.set([p.x-origin.x,p.y-origin.y,p.z-origin.z,...c,...plane],cursor);
-        if(m){data[cursor+11]=p.x*m.ux+p.y*m.uy+p.z*m.uz;data[cursor+12]=p.x*m.vx+p.y*m.vy+p.z*m.vz;data[cursor+13]=m.material;data[cursor+14]=p.z*(m.hz||0);}
-        cursor+=stride;
-      }
-      if(list===transparent)ranges.push({face,start,count:cursor/stride-start});
+    const lod=scene.spatialLOD?SceneLod.build(scene):null;
+    const phases=[opaque,decals,transparent].map((faces,i)=>lod?lod.batch(faces,i===0):[{faces}]);
+    const fullVertices=vertices, spans=[[],[]];
+    for(const batch of phases[0])if(batch.kind==='coarse')for(const face of batch.faces){
+      vertices+=(face.vertices.length-2)*3;
+      const m=mappingFor && mappingFor(face);if(m)mappings.set(face,m);
     }
-    return {scene,data,stride,origin,bounds:vertices?bounds:null,opaqueCount:opaque.reduce((n,f)=>n+(f.vertices.length-2)*3,0),decalCount:decals.reduce((n,f)=>n+(f.vertices.length-2)*3,0),decalFaces:decals.length,transparent:ranges,vertices};
+    const stride=mappings.size?15:11,data=new Float32Array(vertices*stride),ranges=[];let cursor=0;
+    for(const [phase,batches] of phases.entries())for(const batch of batches){
+      const first=cursor/stride;
+      for(const face of batch.faces){
+        const start=cursor/stride,c=color(face.fill),plane=facePlane(face,origin),m=mappings.get(face);
+        for(let i=1;i<face.vertices.length-1;i++)for(const p of [face.vertices[0],face.vertices[i],face.vertices[i+1]]){
+          data.set([p.x-origin.x,p.y-origin.y,p.z-origin.z,...c,...plane],cursor);
+          if(m){data[cursor+11]=p.x*m.ux+p.y*m.uy+p.z*m.uz;data[cursor+12]=p.x*m.vx+p.y*m.vy+p.z*m.vz;data[cursor+13]=m.material;data[cursor+14]=p.z*(m.hz||0);}
+          cursor+=stride;
+        }
+        if(phase===2)ranges.push({face,start,count:cursor/stride-start,batch:lod?batch:null});
+      }
+      if(phase!==2)spans[phase].push({batch,start:first,count:cursor/stride-first});
+    }
+    return {scene,data,stride,origin,bounds:vertices?bounds:null,opaqueCount:opaque.reduce((n,f)=>n+(f.vertices.length-2)*3,0),decalCount:decals.reduce((n,f)=>n+(f.vertices.length-2)*3,0),decalFaces:decals.length,transparent:ranges,vertices,fullVertices,spans,lod};
   }
   function sceneRange(cache,c,queue){
     const near=Math.max(.3,c.distance*.018)+.001,D=[c.sinYaw*c.cosPitch,-c.cosYaw*c.cosPitch,-c.sinPitch],b=cache.bounds;
@@ -425,9 +437,18 @@
     renderScene(scene,camera,dynamicQueue,width,height,dpr=1,options={}){
       const {showShadows=true,surface,sun}=options,wet=wetLighting(surface,camera,sun);
       const fallback=()=>{
-        const queue=[];for(const f of scene.faces){if(!showShadows&&f.kind==='tree-shadow')continue;const p=projectFace(f,camera,width,height);if(p)queue.push(p);}
+        let batches, visibility, visited=0;
+        if(scene.spatialLOD){
+          if(this._softwareScene!==scene){
+            this._softwareScene=scene;this._softwareLod=SceneLod.build(scene);
+            this._softwareBatches=this._softwareLod.batch(scene.faces,true);
+          }
+          visibility=this._softwareLod.update(camera,width,height,dpr);
+          batches=this._softwareBatches.filter(SceneLod.active);
+        }else batches=[{faces:scene.faces}];
+        const queue=[];for(const batch of batches)for(const f of batch.faces){if(!showShadows&&f.kind==='tree-shadow')continue;visited++;const p=projectFace(f,camera,width,height);if(p)queue.push(p);}
         const canvas=this.render(queue.concat(dynamicQueue),width,height,dpr,{...options,camera});
-        this.sceneStats={faces:scene.faces.length,cpuProjectedFaces:scene.faces.length,software:true,staticUploads:this._sceneUploads||0};
+        this.sceneStats={faces:scene.faces.length,cpuProjectedFaces:visited,software:true,staticUploads:this._sceneUploads||0,...visibility};
         return canvas;
       };
       if(!this.available)return fallback();
@@ -470,25 +491,39 @@
           }
           this._drawScreen(faces);
         };
-        world();if(cache.opaqueCount)gl.drawArrays(gl.TRIANGLES,0,cache.opaqueCount);
+        const visibility=cache.lod?.update(camera,width,height,dpr);
+        let submitted=0;
+        const drawPhase=phase=>{
+          let first=0,count=0,draws=0;
+          const flush=()=>{if(count){gl.drawArrays(gl.TRIANGLES,first,count);submitted+=count;draws++;count=0;}};
+          for(const span of cache.spans[phase]){
+            if(!span.count || (cache.lod && !SceneLod.active(span.batch)))continue;
+            if(first+count!==span.start)flush();
+            if(!count)first=span.start;
+            count+=span.count;
+          }
+          flush();return draws;
+        };
+        world();drawPhase(0);
         // Black tyre traces have commutative source-over blending, even where
         // many old curves overlap. Keep their immutable mesh in one GPU draw;
         // depth testing still hides it behind higher roads, earth and barriers.
-        if(cache.decalCount){gl.depthMask(false);gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.drawArrays(gl.TRIANGLES,cache.opaqueCount,cache.decalCount);gl.depthMask(true);gl.disable(gl.BLEND);}
+        let decalDraws=0;
+        if(cache.decalCount){gl.depthMask(false);gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);decalDraws=drawPhase(1);gl.depthMask(true);gl.disable(gl.BLEND);}
         const dynamic=ordered(dynamicQueue);screen(dynamic.opaque);
         const alpha=[];let cpuProjectedFaces=0;
-        for(const item of cache.transparent){if(!showShadows&&item.face.kind==='tree-shadow')continue;cpuProjectedFaces++;const projected=projectFace(item.face,camera,width,height);if(projected)alpha.push({...item,depth:projected.depth,priority:projected.priority});}
+        for(const item of cache.transparent){if((item.batch&&!SceneLod.active(item.batch))||(!showShadows&&item.face.kind==='tree-shadow'))continue;cpuProjectedFaces++;const projected=projectFace(item.face,camera,width,height);if(projected)alpha.push({...item,depth:projected.depth,priority:projected.priority});}
         for(const face of dynamic.transparent)alpha.push({projected:face,depth:face.depth,priority:face.priority||0});
         alpha.sort((a,b)=>b.depth-a.depth||a.priority-b.priority);
         gl.depthMask(false);gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
         let pending=[];
         for(const item of alpha){
           if(item.projected){pending.push(item.projected);continue;}
-          if(pending.length){screen(pending);pending=[];}world();gl.drawArrays(gl.TRIANGLES,item.start,item.count);
+          if(pending.length){screen(pending);pending=[];}world();gl.drawArrays(gl.TRIANGLES,item.start,item.count);submitted+=item.count;
         }
         if(pending.length)screen(pending);
         gl.depthMask(true);gl.disable(gl.BLEND);
-        this.sceneStats={faces:scene.faces.length,vertices:cache.vertices,staticBytes:cache.vertices*cache.stride*4,staticUploads:this._sceneUploads,groundDecalFaces:cache.decalFaces,groundDecalDraws:cache.decalCount?1:0,transparentFaces:alpha.length,cpuProjectedFaces,near:range.near,far:range.far};
+        this.sceneStats={faces:scene.faces.length,vertices:cache.vertices,staticBytes:cache.vertices*cache.stride*4,staticUploads:this._sceneUploads,groundDecalFaces:cache.decalFaces,groundDecalDraws:decalDraws,transparentFaces:alpha.length,cpuProjectedFaces,near:range.near,far:range.far,...visibility,fullTriangles:cache.fullVertices/3,submittedTriangles:submitted/3};
         return this.canvas;
       }catch(error){this.failure=String(error.message||error);this.available=false;this.kind='software-depth';return fallback();}
     }

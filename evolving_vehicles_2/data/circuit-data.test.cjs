@@ -8,8 +8,8 @@ const circuits = require('../circuits.js');
 const read = file => JSON.parse(fs.readFileSync(path.join(__dirname, file), 'utf8'));
 const manifest = read('manifest.json');
 
-test('all 11 offline layouts preserve original route vertices and sample long segments at most 75 m apart', () => {
-  assert.equal(circuits.length, 11);
+test('all offline layouts preserve original route vertices and sample long segments at most 75 m apart', () => {
+  assert.equal(circuits.length, 12);
   assert.equal(circuits.filter(c => c.countryCode === 'KR').length, 8);
   for (const circuit of circuits) {
     const record = manifest.circuits.find(c => c.id === circuit.id);
@@ -66,7 +66,7 @@ test('every bundled elevation is an exact preserved API value for its own coordi
     assert.equal(circuit.elevations[i], samples.get(key), circuit.id + ': exact raw elevation mapping');
     queried.add(key);
   });
-  assert.equal(queried.size, 1703);
+  assert.equal(queried.size, 2831);
   assert.equal(acquisition.uniqueCoordinates, queried.size);
   assert.equal(acquisition.circuitCount, circuits.length);
 });
@@ -96,4 +96,29 @@ test('Korean source route joins are bounded and geometry length estimates remain
   for(const field of ['category','statusNote','statusSourceUrl','description','sourceNote']) {
     for(const record of [source,extracted,listed]) assert.equal(record[field],pocheon[field],field+': Pocheon source and published guidance agree');
   }
+});
+
+test('the Nordschleife full lap uses its mapped centreline and a distance-weighted road width', () => {
+  const circuit = circuits.find(c => c.id === 'de-20832');
+  const route = read('osm/de-20832.geojson');
+  const points = coordinatesFromGeoJSON(route);
+  const sections = route.properties.sourceSegments;
+  assert.equal(circuit.lengthM, 20832);
+  assert.equal(circuit.sourceUrl, 'https://www.openstreetmap.org/relation/38566');
+  assert.equal(circuit.sourceProfile, 'openstreetmap');
+  assert.ok(circuit.geometryLengthM > 20500 && circuit.geometryLengthM < 21000);
+  assert.equal(sections[0].fromSegment, 0);
+  let mappedLength = 0, weightedWidths = 0;
+  for (const [i, section] of sections.entries()) {
+    const end = sections[i + 1]?.fromSegment ?? points.length - 1;
+    assert.ok(end > section.fromSegment && end < points.length);
+    assert.ok(section.widthM >= 7 && section.widthM <= 12);
+    for (let j = section.fromSegment; j < end; j++) {
+      const length = distance(points[j], points[j + 1]);
+      mappedLength += length;
+      weightedWidths += length * section.widthM;
+    }
+  }
+  assert.ok(Math.abs(mappedLength - circuit.geometryLengthM) < .01);
+  assert.equal(circuit.widthM, Number((weightedWidths / mappedLength).toFixed(2)));
 });

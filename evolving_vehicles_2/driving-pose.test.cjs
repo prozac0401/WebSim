@@ -41,7 +41,7 @@ function deployedCurvature(race) {
 }
 
 test('all 11 course curves remain continuously bounded within 70 cm of the original scoring path', () => {
-  assert.equal(races.length, 11);
+  assert.equal(races.length, circuits.length);
   for (const race of races) {
     const info = DrivingPose.info(race);
     assert.equal(info.maximumDeviationM, .7);

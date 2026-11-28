@@ -15,6 +15,46 @@ function height(face,x,y){
  return null;
 }
 function sampleMaterial(faces,x,y){return faces.filter(f=>height(f,x,y)!==null).map(f=>f.fill);}
+
+test('Nordschleife concrete lanes and fan artwork share the graded asphalt mesh',()=>{
+ const data=require('./data/environment/overseas/de-20832-features.json');
+ const circuit=circuits.find(c=>c.id==='de-20832'),track=Race.buildTrack(circuit),road=Road.build(track);
+ const materials=require('./scenery-materials.js');
+ const faces=road.edges.flatMap((a,i)=>{
+   const b=road.edges[(i+1)%road.edges.length];
+   return road.pavementBands(a,b).map(vertices=>({vertices,road:true,kind:'road-asphalt',fill:'#555658'}));
+ });
+ faces.forEach((face,i)=>{face.panelIndex=i;});
+ const result=Markings.apply(faces,{...road,length:circuit.lengthM},data.metadata,track.width);
+ assert.equal(result.stats.rejected,0);
+ assert.equal(result.stats.byType['concrete-slabs'],2);
+ assert.equal(result.stats.byType['cross-line'],1);
+ const art=data.metadata.roadMarkings.filter(rule=>rule.type==='pavement-art');
+ assert.ok(art.length>=30);
+ assert.equal(result.stats.byType['pavement-art'],art.length);
+ const strokes=result.faces.filter(f=>f.kind==='road-artwork');
+ assert.deepEqual(new Set(strokes.map(f=>f.markingId)),new Set(art.map(rule=>rule.id)));
+ assert.ok(new Set(strokes.map(f=>f.fill)).size>12);
+ for(const face of strokes){
+   assert.equal(materials.materialFor(face),materials.materialFor({kind:'road-asphalt'}));
+   for(const p of face.vertices)assert.ok(Math.abs(p.z-height(faces[face.panelIndex],p.x,p.y))<1e-7);
+ }
+ const sourceIds=new Set(data.sources.map(source=>source.id));
+ for(const section of data.metadata.roadSurfaceSections){
+   assert.ok(sourceIds.has(section.sourceId));
+   const concrete=result.faces.filter(f=>f.kind==='road-concrete'&&f.markingId===section.id);
+   for(const face of concrete)
+     for(const p of face.vertices)assert.ok(Math.abs(p.z-height(faces[face.panelIndex],p.x,p.y))<1e-7,'concrete lies on the bank');
+   assert.deepEqual(new Set(concrete.map(f=>f.fill)),new Set(section.colors));
+   assert.ok(concrete.every(f=>materials.materialFor(f)===materials.materialFor({kind:'grandstand-slab'})));
+   const pose=road.sample(section.startM+12.2);
+   const at=offset=>[pose.x-Math.sin(pose.angle)*offset,pose.y+Math.cos(pose.angle)*offset];
+   assert.ok(sampleMaterial(concrete,...at(-2.5)).length>0);
+   assert.deepEqual(sampleMaterial(result.faces,...at(2.5)),['#555658']);
+ }
+ assert.ok(data.metadata.roadEdges.every(rule=>sourceIds.has(rule.sourceId)));
+ assert.ok(result.faces.some(f=>f.kind==='road-marking'&&f.markingId==='t13-timing-line'));
+});
 function straightFixture(){
  const faces=[];
  for(let x=0;x<60;x+=5){

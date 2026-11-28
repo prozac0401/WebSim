@@ -18,6 +18,13 @@ test('each real venue has textured pit walls while windows, graphics and paint k
   for (const circuit of circuits) {
     const data = require('./data/pits/' + circuit.id + '.json');
     const building = data.features.find(f => f.properties.kind === 'pit-building');
+    if (!building) {
+      const {faces} = Pits.build(Race.buildTrack(circuit), data);
+      const lane = faces.find(f => f.kind === 'pit-lane');
+      assert.ok(lane, circuit.id + ' mapped pit lane');
+      assert.equal(materialFor(lane), materialFor({kind: 'road-asphalt'}));
+      continue;
+    }
     const {faces} = Pits.build(Race.buildTrack(circuit), {...data, features: [building]});
     const expected = new Map([['pit-building',1], ['pit-roof',4], ['pit-garage',4], ['pit-window',0], ['pit-facade-accent',0]]);
     for (const [kind, material] of expected) {

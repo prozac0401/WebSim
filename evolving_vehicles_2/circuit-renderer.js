@@ -201,6 +201,7 @@
     constructor(canvas, options={}) {
       if(!canvas||typeof canvas.getContext!=='function')throw new TypeError('CircuitRenderer requires a canvas.');
       this.canvas=canvas;this.ctx=canvas.getContext('2d',{alpha:false});this.options=options;
+      this.elevationScale=ELEVATION_EXAGGERATION;
       this.width=900;this.height=565;this.dpr=1;this.mode='overview';this.yaw=-.42;this.pitch=.90;this.zoomLevel=1;
       this.followYaw=0;this.watch=0;this._followState=null;this._classicFollowState=null;this.markerPositions=[];this.meshCache=new Map();this.pointers=new Map();this.listeners=[];
       this.panOffset={x:0,y:0,z:0};this.interactionMode='orbit';
@@ -280,9 +281,9 @@
       this.dpr=clamp(root.devicePixelRatio||1,1,2);this.canvas.width=Math.round(this.width*this.dpr);this.canvas.height=Math.round(this.height*this.dpr);
     }
     clearVehicleModels(){this.meshCache.clear();this.surfaceRenderer?.clearGeometry();}
-    _displayHeight(z){const datum=this.race?.track.elevationMin||0;return datum+(z-datum)*ELEVATION_EXAGGERATION;}
+    _displayHeight(z){const datum=this.race?.track.elevationMin||0;return datum+(z-datum)*this.elevationScale;}
     _displayPose(p,car){
-      let z=this._displayHeight(p.elevation??p.z??0),grade=(p.grade||0)*ELEVATION_EXAGGERATION;
+      let z=this._displayHeight(p.elevation??p.z??0),grade=(p.grade||0)*this.elevationScale,roll=0;
       const surface=(q,seed)=>root.DrivingPose?.surfaceAt?.(this.roadGeometry,q,seed),center=surface({...p,z,elevation:z});
       if(center){
         z=center.z;grade=center.grade;
@@ -299,11 +300,27 @@
           }
           if(front&&rear)z=(front.z+rear.z)/2;
         }
+        if(car && this.roadGeometry.bankAt?.(center.s,-this.race.track.width/2).heightM){
+          // Support a car straddling the concrete/asphalt crease on its axles.
+          const width=car.trackWidthM||1.6, nx=-Math.sin(p.angle),ny=Math.cos(p.angle);
+          const stations=half>0?[-half,half]:[0],left=[],right=[];
+          for(const along of stations){
+            for(const sign of [-1,1]){
+              const run=along/Math.hypot(1,grade),side=sign*width/2;
+              const q=surface({...p,x:p.x+run*ny+side*nx,y:p.y-run*nx+side*ny,z,elevation:z},center.s);
+              if(q)(sign<0?left:right).push(q.z);
+            }
+          }
+          if(left.length===stations.length&&right.length===stations.length){
+            const l=left.reduce((a,b)=>a+b)/left.length,r=right.reduce((a,b)=>a+b)/right.length;
+            roll=Math.atan((r-l)/width);z=(r+l)/2;
+          }
+        }
       }else if(this.roadGeometry?.stats?.method==='legacy-offset-fallback'){
-        const support=root.DrivingPose?.curveBodySupport?.(this.race,car,p,ELEVATION_EXAGGERATION);
+        const support=root.DrivingPose?.curveBodySupport?.(this.race,car,p,this.elevationScale);
         if(support){z=this._displayHeight(support.z);grade=support.grade;}
       }
-      return {...p,z,elevation:p.elevation==null?null:z,grade};
+      return {...p,z,elevation:p.elevation==null?null:z,grade,roll};
     }
     setRace(race,{preserveCamera=false}={}){
       if(preserveCamera&&this.race?.circuit===race.circuit){
@@ -313,14 +330,21 @@
         this.race=race;return;
       }
       if(this.race?.cars[0]?.vehicleId!==race.cars[0]?.vehicleId)this.clearVehicleModels();
+      // Wetness and car selection change shader uniforms and dynamic meshes.
+      // The immutable circuit, its spatial index and GPU upload can be reused.
+      if(this._staticWorldScene?.spatialLOD && this.race?.track.points===race.track.points){
+        this.race=race;this.markerPositions=[];this._lastCamera=null;
+        this._followState=null;this._classicFollowState=null;return;
+      }
       this.race=race;
+      const metadata=root.TrackEnvironmentData?.[race.track.id]?.metadata;
+      this.elevationScale=metadata?.terrainVerticalScale===1?1:ELEVATION_EXAGGERATION;
       // Scale only ground elevation. Scenery is rebuilt on this display track,
       // so cars, trees and buildings retain their original physical dimensions.
-      this.displayTrack={...race.track,points:race.track.points.map(p=>({...p,z:this._displayHeight(p.z||0)})),
+      this.displayTrack={...race.track,bankHeightScale:this.elevationScale,points:race.track.points.map(p=>({...p,z:this._displayHeight(p.z||0)})),
         elevationMin:this._displayHeight(race.track.elevationMin||0),elevationMax:this._displayHeight(race.track.elevationMax||0)};
       this._makeRoad();
       this._distantGround=root.TerrainSurfaces?.distantGroundColor?.(this.roadEdgeStyle?.defaultGroundColor||'#829569');
-      const metadata=root.TrackEnvironmentData?.[race.track.id]?.metadata;
       const relief=root.TrackRelief||(typeof require==='function'?require('./track-relief.js'):null);
       this.reliefField=relief?.compile(root.TrackEnvironmentData?.[race.track.id],z=>this._displayHeight(z),this.displayTrack)||null;
       this.pits=root.PitFacilities?.build(this.displayTrack,root.PitFacilityData?.[race.track.id])||null;
@@ -342,7 +366,7 @@
       this._sceneryOverviewFaces=this._sceneryFollowFaces?.filter(f=>f.kind!=='tree-shadow');
       const boards=root.TracksideBoards||(typeof require==='function'?require('./trackside-boards.js'):null);
       this.tracksideBoards=boards&&this.roadGeometry&&this.environment?boards.build({...this.roadGeometry,length:this.roadSourceTrack.centerlineLength||this.roadSourceTrack.length},metadata,{groundHeight:this.environment.groundHeight,roadDistance:this.environment.roadDistance,roadClearance:this.environment.clearanceM}):null;
-      this._staticWorldScene=metadata?.staticWorldGeometry?{faces:[...this.contextGround,...(this._sceneryFollowFaces||[]),...this.roadFaces,...(this.pits?.faces||[]),...(this.tracksideBoards?.faces||[])]}:null;
+      this._staticWorldScene=metadata?.staticWorldGeometry?{spatialLOD:metadata.spatialLOD===true,terrainGrid:this.terrainGeometry?{...this.terrainGeometry.grid,minX:this.terrainGeometry.bounds.minX,minY:this.terrainGeometry.bounds.minY}:null,faces:[...this.contextGround,...(this._sceneryFollowFaces||[]),...this.roadFaces,...(this.pits?.faces||[]),...(this.tracksideBoards?.faces||[])]}:null;
     }
     _isFollowView(){return this.mode==='follow'||this.mode==='follow-classic';}
     _hasAtmosphere(){return this._isFollowView()||this.mode==='pits'||this.mode==='eau-rouge';}
@@ -619,7 +643,7 @@
       if(car&&root.ManufacturerModels?.requiresAsset(car.vehicleId))return {kind:'unavailable',label:'3D 외형을 불러오지 못했습니다. 화면의 다시 불러오기를 눌러 주세요.'};
       return {kind:'photo-reference',label:'제조사 사진·제원 기반 외형'};
     }
-    getState(){const source=this.getModelInfo(),appearance={'manufacturer-mesh':'manufacturer-geometry','dealer-mesh':'dealer-geometry','community-mesh':'community-geometry','photo-reconstruction':'photo-reconstructed-geometry',loading:'loading',unavailable:'unavailable'}[source.kind]||'manufacturer-reference-meshes';return {renderer:'perspective-mesh',surfaceRenderer:this.surfaceRenderer?.available?'webgl-smooth':'canvas2d',terrainRenderer:this.terrainRenderer?.kind||'canvas-painter',terrain:this.terrainGeometry?.stats||null,skidmarks:this.skidmarks?.stats||null,threeDimensional:true,mode:this.mode,interactionMode:this.interactionMode,pan:{...this.panOffset},yaw:this._isFollowView()?this.followYaw:this.yaw,pitch:this.pitch,zoom:this.zoomLevel,followCamera:this._followCameraInfo(),metresPerUnit:1,elevationExaggeration:ELEVATION_EXAGGERATION,carModels:root.TrackRace?.VEHICLES?.length||Object.keys(MODELS).length,carAppearance:appearance,modelSource:source,markerPositions:this.markerPositions.map(p=>({id:p.id,x:Math.round(p.x),y:Math.round(p.y),labelVisible:!!p.labelVisible}))};}
+    getState(){const source=this.getModelInfo(),appearance={'manufacturer-mesh':'manufacturer-geometry','dealer-mesh':'dealer-geometry','community-mesh':'community-geometry','photo-reconstruction':'photo-reconstructed-geometry',loading:'loading',unavailable:'unavailable'}[source.kind]||'manufacturer-reference-meshes';return {renderer:'perspective-mesh',surfaceRenderer:this.surfaceRenderer?.available?'webgl-smooth':'canvas2d',terrainRenderer:this.terrainRenderer?.kind||'canvas-painter',terrain:this.terrainGeometry?.stats||null,skidmarks:this.skidmarks?.stats||null,threeDimensional:true,mode:this.mode,interactionMode:this.interactionMode,pan:{...this.panOffset},yaw:this._isFollowView()?this.followYaw:this.yaw,pitch:this.pitch,zoom:this.zoomLevel,followCamera:this._followCameraInfo(),metresPerUnit:1,elevationExaggeration:this.elevationScale,sceneVisibility:this.terrainRenderer?.sceneStats||null,carModels:root.TrackRace?.VEHICLES?.length||Object.keys(MODELS).length,carAppearance:appearance,modelSource:source,markerPositions:this.markerPositions.map(p=>({id:p.id,x:Math.round(p.x),y:Math.round(p.y),labelVisible:!!p.labelVisible}))};}
     destroy(){for(const [type,fn,opts]of this.listeners)this.canvas.removeEventListener(type,fn,opts);this.listeners=[];this.pointers.clear();this.meshCache.clear();this.surfaceRenderer?.dispose();this.terrainRenderer?.dispose();}
     _makeRoad(){
       this.roadFaces=[];this.supports=[];this.roadEdgeStyle=null;this.skidmarks=null;if(!this.race)return;
@@ -668,7 +692,8 @@
       for(let i=0;i<edges.length;i++){
         const a=edges[i],b=edges[(i+1)%edges.length],endS=i+1<edges.length?b.s:track.centerlineLength||track.length;
         if(i===0||Math.floor(a.s/120)>Math.floor(edges[i-1].s/120))this.supports.push([point(a.p.x,a.p.y,datum),point(a.p.x,a.p.y,a.p.z||0)]);
-        this.roadFaces.push({vertices:[a.left,b.left,b.right,a.right],fill:roadFill,stroke:roadFill,width:.55,road:true,kind:'road-asphalt'});
+        const bands=this.roadGeometry?.pavementBands(a,b)||[[a.left,b.left,b.right,a.right]];
+        for(const vertices of bands)this.roadFaces.push({vertices,fill:roadFill,stroke:roadFill,width:.55,road:true,kind:'road-asphalt'});
         addEdge(a,b,'left',endS);addEdge(a,b,'right',endS);
       }
       this.roadEdges=edges;this.datum=datum;
@@ -677,7 +702,7 @@
       const painted=markings?.apply(this.roadFaces,{...this.roadGeometry,length:track.centerlineLength||track.length},root.TrackEnvironmentData?.[track.id]?.metadata,track.width);
       if(painted){this.roadFaces=painted.faces;this.roadMarkingStats=painted.stats;}else this.roadMarkingStats=null;
       const rubber=root.RoadSkidmarks||(typeof require==='function'?require('./road-skidmarks.js'):null);
-      this.skidmarks=rubber?.build(asphalt,this.roadGeometry,{length:track.centerlineLength||track.length,width:track.width,id:track.id,protectedFaces:this.roadFaces.filter(f=>f.kind==='road-marking')})||null;
+      this.skidmarks=rubber?.build(asphalt,this.roadGeometry,{length:track.centerlineLength||track.length,width:track.width,id:track.id,protectedFaces:this.roadFaces.filter(f=>f.kind==='road-marking'||f.kind==='road-concrete'||f.kind==='road-artwork')})||null;
       if(this.skidmarks?.faces.length)this.roadFaces.push(...this.skidmarks.faces);
     }
     _makeContextGround(){
@@ -689,10 +714,28 @@
       if(this.reliefField){const g=this.reliefField.bounds;b.minX=Math.min(b.minX,g.minX+180);b.maxX=Math.max(b.maxX,g.maxX-180);b.minY=Math.min(b.minY,g.minY+180);b.maxY=Math.max(b.maxY,g.maxY-180);}
       b.width=b.maxX-b.minX;b.height=b.maxY-b.minY;
       if(root.CircuitTerrain){
-        this.terrainGeometry=root.CircuitTerrain.build(this.displayTrack,this.roadEdges,{bounds:b,groundHeight:this.environment?.groundHeight||this.pits.groundHeight,...(this.environment?.source?.gradedShoulder===true?{gradedShoulder:true}:{}),...(this.reliefField?{gridAnchor,relief:(x,y,z)=>this.pits?.contains(x,y,100)?0:this.reliefField.delta(x,y,z),reliefRoadBlendM:40}:{})});
+        const options={bounds:b,groundHeight:this.environment?.groundHeight||this.pits.groundHeight,gradedShoulder:this.environment?.source?.gradedShoulder===true};
+        if(this.reliefField?.hasCrossSections){
+          // Retain the measured slope on both sides. The short transition
+          // accommodates horizontal registration error at the outer kerb.
+          Object.assign(options,{gridAnchor,groundHeight:this.reliefField.sample,gradedShoulder:true,measuredShoulder:true,reliefRoadBlendM:4});
+        }else if(this.reliefField){
+          Object.assign(options,{gridAnchor,relief:(x,y,z)=>this.pits?.contains(x,y,100)?0:this.reliefField.delta(x,y,z),reliefRoadBlendM:40});
+        }
+        let baked;
+        if(this.race.track.id==='de-20832' && this.elevationScale===1){
+          baked=root.NordschleifeTerrainMesh;
+          if(!baked && typeof require==='function') baked=require('./data/terrain/de-20832-mesh.js');
+        }
+        this.terrainGeometry=baked?root.CircuitTerrain.unpack(baked):root.CircuitTerrain.build(this.displayTrack,this.roadEdges,options);
         this.contextGround=this.terrainGeometry.faces;
         const groundColor=this.roadEdgeStyle?.defaultGroundColor;
-        if(groundColor)this.contextGround=this.contextGround.map(f=>['context-ground','terrain-bank'].includes(f.kind)?{...f,fill:groundColor,...(f.stroke?{stroke:groundColor}:{})}:f);
+        const landCoverColor=this.environment?.baseTerrainColor;
+        if(groundColor||landCoverColor)this.contextGround=this.contextGround.map(f=>{
+          if(f.kind!=='context-ground'&&f.kind!=='terrain-bank')return f;
+          const landCover=landCoverColor?.(f.center.x,f.center.y),fill=landCover||groundColor;
+          return fill?{...f,fill,landCover,...(f.stroke?{stroke:fill}:{})}:f;
+        });
         const overlays=this.environment?.terrainOverlays;
         if(overlays?.length&&root.CircuitTerrain.paintSurface){
           // Paint on the exact ground triangles. An independently triangulated
@@ -906,7 +949,8 @@
     }
     _carFaces(car,position,camera,queue,selected=false){
       const mesh=this._mesh(car),angle=position.angle||0,c=Math.cos(angle),s=Math.sin(angle),grade=Math.atan(position.grade||0),cg=Math.cos(grade),sg=Math.sin(grade);
-      const transform=v=>{const x=v.x*cg-v.z*sg;return point(position.x+x*c-v.y*s,position.y+x*s+v.y*c,(position.elevation||0)+v.x*sg+v.z*cg+.05);};
+      const cr=Math.cos(position.roll||0),sr=Math.sin(position.roll||0);
+      const transform=v=>{const y=v.y*cr-v.z*sr,z=v.y*sr+v.z*cr,x=v.x*cg-z*sg;return point(position.x+x*c-y*s,position.y+x*s+y*c,(position.elevation||0)+v.x*sg+z*cg+.05);};
       this._queueVehicleShadow(mesh,position,camera,queue,true);
       const apparent=this._project(point(position.x,position.y,position.elevation||0),camera);
       if(apparent&&mesh.length*apparent.scale<9){
@@ -1094,7 +1138,7 @@
       const ctx=this.ctx;ctx.setTransform(this.dpr,0,0,this.dpr,0,0);const camera=this._camera(car);this._lastCamera=camera;
       const sun=this._background(camera),queue=[];
       if(this._staticWorldScene&&!this.terrainRenderer&&root.TerrainSurfaces)this.terrainRenderer=new root.TerrainSurfaces();
-      const useStatic=!!(this._staticWorldScene&&this.terrainRenderer?.available&&this.terrainRenderer.renderScene);
+      const useStatic=!!(this._staticWorldScene&&(this.terrainRenderer?.available||this._staticWorldScene.spatialLOD)&&this.terrainRenderer?.renderScene);
       // The complete ground and road share one depth buffer, including distant
       // return legs. Drawing background grass first exposed roads behind hills.
       if(!useStatic){

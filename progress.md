@@ -1489,3 +1489,9 @@ Original prompt: 다음 시뮬레이터를 만들어 보려고 해요. 기존 �
 
 - Final browser acceptance8 cases PASS, errors0: actual g1-1 saved while g1-3 was best; complete gene/3072 replay frames/score/time equality after fresh import; real descendants parentId loaded; malformed/model/checksum rejection preserves session; repeated native file selection restores vehicle/course; failed physical run remains replay-only;320/390/1280 viewport controls fit. Root inspected390px saved-run controls and original skill client PNG. Standard develop-web-game client ready/evolving/preparedtrue on saved-runs-20261031-1, noerrors.
 - Earlier browser attempts encountered local Python server empty/refused responses and harness-only nullable-best/repeated-same-file/large raw serialization issues; preserved diagnostics, corrected test helpers and used an owned Node static server on OS-assigned54076. These are not product test passes or performance evidence. Final runtime sources unchanged after123focused checks except matching file error text to existing readable failure color. Publication/public-source and actual imported descendant smoke pending.
+
+## 2026-11-28 · EV2 Nürburgring Nordschleife
+
+- Added the 20.832 km T13 lap with mapped surroundings, state DGM1 relief at true vertical scale, two measured concrete banks, and fan paint observed on the state orthophotos.
+- Stream the packed 79,682-triangle terrain on course selection. Terrain, structures, vegetation and road details use frustum culling and distance-dependent LOD in the shared wet/dry renderer.
+- Verified wheel support on both concrete banks and the level outer lanes, the 7 cm terrain seam and the closed terrain mesh. Source and reproduction details are in evolving_vehicles_2/data/environment/README.md and data/terrain/README.md.

@@ -24,9 +24,11 @@ const before = {
 const races = circuits.map(circuit => new Race({ circuit, laps: 1,
   entrants: Evolution.createPopulation({ vehicleId: 'supra', count: 8, seed: 31415, budget: 30 }).slice(0, 1) }));
 
-test('every course reduces full-lap steering derivative peaks, RMS and knot jumps', t => {
+test('courses measured in release 6cc17ff reduce full-lap steering derivative peaks, RMS and knot jumps', t => {
   const reports = [];
-  for (const race of races) {
+  for (const id of Object.keys(before)) {
+    const race = races.find(r => r.circuit.id === id);
+    assert.ok(race, id);
     const car = race.cars[0]; car.standingStartDistance = null;
     const sample = s => Pose.sampleCar(race, car, s), h = .25;
     let peak = 0, sum = 0, count = 0, jump = 0;

@@ -20,10 +20,10 @@ class VehicleSurfaces {
     precision highp float;
     attribute vec3 aPosition;attribute vec3 aNormal;attribute vec3 aColor;attribute float aMaterial;attribute vec2 aUV;
     uniform vec3 uModelScale;uniform vec3 uModelOffset;uniform vec4 uWheel;uniform float uWheelSteer;
-    uniform vec3 uCar;uniform vec2 uPose;uniform vec3 uTarget;uniform vec4 uCamera;uniform vec4 uViewport;uniform vec2 uClip;
+    uniform vec3 uCar;uniform vec3 uPose;uniform vec3 uTarget;uniform vec4 uCamera;uniform vec4 uViewport;uniform vec2 uClip;
     varying vec3 vNormal;varying vec3 vColor;varying vec3 vWorld;varying vec3 vLocal;varying float vMaterial;varying vec2 vUV;
     uniform mat4 uPhotoMatrixA;uniform mat4 uPhotoMatrixB;varying vec3 vPhotoA;varying vec3 vPhotoB;
-    vec3 rotateCar(vec3 p){float ca=cos(uPose.x),sa=sin(uPose.x),cg=cos(uPose.y),sg=sin(uPose.y);float x=p.x*cg-p.z*sg;return vec3(x*ca-p.y*sa,x*sa+p.y*ca,p.x*sg+p.z*cg);}
+    vec3 rotateCar(vec3 p){float ca=cos(uPose.x),sa=sin(uPose.x),cg=cos(uPose.y),sg=sin(uPose.y),cr=cos(uPose.z),sr=sin(uPose.z);p.yz=vec2(cr*p.y-sr*p.z,sr*p.y+cr*p.z);float x=p.x*cg-p.z*sg;return vec3(x*ca-p.y*sa,x*sa+p.y*ca,p.x*sg+p.z*cg);}
     void main(){
      float wc=cos(uWheel.w),ws=sin(uWheel.w);vec3 offset=aPosition-uWheel.xyz;
      vec3 local=uWheel.xyz+vec3(wc*offset.x+ws*offset.z,offset.y,-ws*offset.x+wc*offset.z);
@@ -372,7 +372,7 @@ class VehicleSurfaces {
   for(const entry of [...entries].sort((a,b)=>Number(!!a.selected)-Number(!!b.selected))){
    if(entry.selected)gl.clear(gl.DEPTH_BUFFER_BIT);
    const {mesh,position:p}=entry;
-   gl.uniform3f(U.uCar,p.x,p.y,(p.elevation||0)+.055);gl.uniform2f(U.uPose,p.angle||0,Math.atan(p.grade||0));
+   gl.uniform3f(U.uCar,p.x,p.y,(p.elevation||0)+.055);gl.uniform3f(U.uPose,p.angle||0,Math.atan(p.grade||0),p.roll||0);
    if(mesh.manufacturer)this._drawAsset(mesh,p,camera,entry.selected===false,entry.car);
    for(const geometry of [mesh.manufacturer?null:mesh,entry.effect].filter(Boolean)){
     gl.uniform1f(U.uBrake,0);gl.uniform1f(U.uBrakeBoost,0);gl.uniform3f(U.uBrakeTint,1,.18,.06);

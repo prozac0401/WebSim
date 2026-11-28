@@ -8,7 +8,7 @@
 
 계시대는 항공사진과 피트동 남단의 관계를 바탕으로 배치했고 종방향 약 ±40m 불확실성이 있다. 게임 거리 원점, 공식 START LINE, Finish/Control Line은 서로 같다고 보장하지 않는다. 이를 추가하면서 물리 주행 경로나 거리 원점을 옮기지 않는다. 길게 이어지는 관람석은 표시 지면의 종방향 높이를 따라 기초를 연결하고, 분할한 숙박동은 `baseGroup`의 공통 기초 기준으로 층을 맞춘다. 지표 자체는 인접 도로에서 추정한 값이다.
 
-이 디렉터리의 11개 GeoJSON 컬렉션은 실제 사진과 운영사·행사 배치도에서 확인한 피트 건물, 피트레인, 작업마당, 분리벽 및 차량 대기 시설을 표현한다. 경기장마다 다른 시설 위치와 형태를 보존하기 위한 풍경 데이터다. **피트 진입·정차·정비·재출발, 피트 속도 제한, 타이어 교체와 피트 전략 시뮬레이션은 구현하지 않는다.** 경기 차량의 주행 경로·랩 타임·점수에도 영향을 주지 않는다.
+이 디렉터리의 12개 GeoJSON 컬렉션은 실제 사진과 운영사·행사 배치도에서 확인한 피트 건물, 피트레인, 작업마당, 분리벽 및 차량 대기 시설을 표현한다. 경기장마다 다른 시설 위치와 형태를 보존하기 위한 풍경 데이터다. **피트 진입·정차·정비·재출발, 피트 속도 제한, 타이어 교체와 피트 전략 시뮬레이션은 구현하지 않는다.** 경기 차량의 주행 경로·랩 타임·점수에도 영향을 주지 않는다.
 
 사진을 바탕으로 단순화한 외형이며 측량 모델은 아니다. 건물 높이, 캐노피 깊이, 일부 차고 수, 바닥 구획, 진출입 연결선과 사진에서 가려진 외곽은 추정값을 포함한다. 사진의 촬영일과 현재 운영 상태가 확인되지 않는 경우도 있다. 각 JSON의 `sources`, `metadata.limitations`, feature의 `evidence`와 `estimatedProperties`가 해당 범위의 근거다.
 
@@ -16,6 +16,7 @@
 
 | 파일 | 사진·도면 출처 | 표현 및 한계 |
 | --- | --- | --- |
+| [de-20832.json](de-20832.json) | [운영사 T13 항공 도해](https://nuerburgring.de/news/pitstop-area-bei-den-touristenfahren-tanken-und-pause-machen-direkt-an-der-nordschleife?locale=en), 라인란트팔츠 DOP20 및 OSM | T13 피트레인은 OSM 6개 구간을 연결했고 표시 폭은 5 m로 추정했다. T13 정비동, 브라이츠샤이트 마을 건물, 되팅어 회에의 관광 진입장과 개발 시설은 지도 외곽선을 따른다. 아렘베르크와 안토니우스부헤의 도로 교량은 교량 면적과 실제 도로 중심선으로 경간과 폭을 구했다. 건물 높이와 입면, 교량 하부 여유 높이와 난간은 근사값이다. |
 | [everland.json](everland.json) | [운영사 항공사진](https://www.everland.com/speedway/home), [2017년 피트 전면 현장사진](https://www.edaily.co.kr/News/Read?mediaCodeNo=257&newsId=01466166616098496), OSM | 피트동, 관제 건물, 레인, 연속 작업마당과 벽. 16개 전면 차고 모듈·높이·마당 깊이는 추정. 확인되지 않은 영구 피트박스 행은 추가하지 않았다. |
 | [inje.json](inje.json) | [운영사 항공사진](https://www.speedium.co.kr/company/content/01_01.jsp), [운영사 피트 건물 사진·시설 설명](https://cc.speedium.co.kr:8443/content/03facility/04_01.jsp), OSM | 운영사 설명의 36실을 균일한 차고 간격으로 단순화. 관제동, 밝은 작업마당과 붉은 종방향 띠, 레인과 콘크리트 벽. 높이와 띠 폭은 추정하며 바닥 시공 이음매를 피트박스 도색으로 취급하지 않았다. |
 | [yeongam.json](yeongam.json) | [KIC 공식 소개·실사진](https://koreacircuit.com/Introduce), [KMG 2025 자료 p.33 항공사진](https://www.minigpnea.com/page/KMG_Belle%20foret%20Intro.pdf), [2013 행사 시설도](https://www.fia.com/sites/default/files/external_archive/node4128/2013%20KGP%20Media%20Kit.pdf), [2026 F1 트랙데이 배정 자료](https://www.koreacircuit.com/Notice/8/read/119), OSM | **남쪽 GP/F1 피트 단지**. 레인·피트동·관제동·작업마당·벽·청색 작업칸 한 곳, 메인 관람석과 한옥 지붕 교량. 30개 전면 문은 시각적 근사이며 전체 차고 재고 수가 아니다. 공통 역사적 관람석과 원경의 북쪽 상설 피트도 표시하지만 피트 조망은 GP 차고를 유지한다. 현재 수정된 전체 출구 경로는 생략했다. |

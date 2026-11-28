@@ -9,6 +9,32 @@
   const turn = a => Math.atan2(Math.sin(a), Math.cos(a));
   const distance = (a, b) => Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z);
   const point = (x, y, z) => ({ x, y, z });
+  const level = Object.freeze({heightM: 0, crossSlope: 0});
+  function sectionAt(sections, s) {
+    return sections?.find(section => s >= section.samples[0][0] && s <= section.samples.at(-1)[0]);
+  }
+  // Offsets are positive to the driver's right. Use the outer asphalt lane as
+  // the height reference; the slab slopes down to a narrow inner asphalt lip.
+  function bankAt(sections, s, offset) {
+    const section = sectionAt(sections, s);
+    if (!section) return level;
+    const {leftOffset, rightOffset, samples} = section;
+    let i = 1;
+    while (i < samples.length - 1 && samples[i][0] < s) i++;
+    const [s0, a] = samples[i - 1], [s1, b] = samples[i];
+    const slope = Math.tan((a + (b - a) * (s - s0) / (s1 - s0)) * Math.PI / 180);
+    return {heightM: (Math.max(leftOffset, Math.min(offset, rightOffset)) - rightOffset) * slope,
+      crossSlope: offset >= leftOffset && offset <= rightOffset ? slope : 0};
+  }
+  function pavementBands(a, b) {
+    const rowA = a.bankRow, rowB = b.bankRow;
+    if (!rowA && !rowB) return [[a.left, b.left, b.right, a.right]];
+    if (rowA && rowB) return rowA.slice(1).map((p, i) => [rowA[i], rowB[i], rowB[i + 1], p]);
+    // Fan into the adjoining unsplit road cell. All crease endpoints are used
+    // by both intervals, including the flat end of the entry/exit transition.
+    if (rowB) return [...rowB.slice(1).map((p,i) => [a.left, rowB[i], p]), [a.left,b.right,a.right]];
+    return [...rowA.slice(1).map((p,i) => [rowA[i], b.left, p]), [a.right,b.left,b.right]];
+  }
   function chordError(p, a, b) {
     const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z;
     const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy + (p.z - a.z) * dz) / (dx * dx + dy * dy + dz * dz || 1)));
@@ -21,14 +47,22 @@
       throw new TypeError('CircuitRoad requires a finite, built centreline and road width.');
     if (!POSE?.sample) throw new Error('Load driving-pose.js before circuit-road.js.');
     const spacing = length / source.length, half = width / 2, curb = Math.min(1.1, width * .065), outer = half + curb;
+    const bankSupport = track.bankedSections?.length ? {
+      bankAt: (s, offset) => bankAt(track.bankedSections, mod(s,length), offset),
+      bankHeightScale: track.bankHeightScale ?? 1
+    } : {};
     // Never use race.track.length here: for a running race it can describe the
     // shorter racing line, whereas track.points always describes the road.
     const owner = { pathPoints: source, track: { ...track, length, spacing } };
     const sample = s => POSE.sample(owner, s);
     function edge(p, s, index = Math.floor(mod(s, length) / spacing)) {
       const nx = -Math.sin(p.angle), ny = Math.cos(p.angle), z = p.z || 0;
-      const at = d => point(p.x + nx * d, p.y + ny * d, z);
-      return { left: at(-half), right: at(half), outerLeft: at(-outer), outerRight: at(outer), p, index, s };
+      const section = sectionAt(track.bankedSections, s);
+      const at = d => point(p.x + nx * d, p.y + ny * d,
+        z + (section ? bankAt(track.bankedSections, s, d).heightM * (track.bankHeightScale ?? 1) : 0));
+      const cross = { left: at(-half), right: at(half), outerLeft: at(-outer), outerRight: at(outer), p, index, s };
+      if (section) cross.bankRow = [cross.left, at(section.leftOffset), at(section.rightOffset), cross.right];
+      return cross;
     }
     let maximumOffsetCurvature = 0;
     // An offset curve reverses when |curvature| * offset reaches one. The
@@ -44,7 +78,7 @@
         const pose = { ...p, angle: Math.atan2(b.y - a.y, b.x - a.x) };
         edges.push(edge(pose, i * spacing, i));
       }
-      return { edges, points: edges.map(e => e.p), sample: s => {
+      return { edges, pavementBands, ...bankSupport, points: edges.map(e => e.p), sample: s => {
         const u = mod(s, length) / spacing, i = Math.floor(u), t = u - i, a = source[i], b = source[(i + 1) % source.length];
         return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, z: (a.z || 0) + ((b.z || 0) - (a.z || 0)) * t,
           angle: Math.atan2(b.y - a.y, b.x - a.x), s: mod(s, length) };
@@ -73,13 +107,13 @@
     for (let i = 0; i < sections; i++) divide(length * i / sections, length * (i + 1) / sections, 0);
     const originOffsetM = distance(edges[0].p, { ...source[0], z: source[0].z || 0 });
     memo.clear(); // Quarter-point probes are build scratch, not persistent geometry.
-    return { edges, points: edges.map(e => e.p), sample,
+    return { edges, pavementBands, ...bankSupport, points: edges.map(e => e.p), sample,
       stats: { method: 'adaptive-c2-centreline', fallbackReason: null, sourcePointCount: source.length, edgeCount: edges.length,
         maximumOffsetCurvature, maximumChordErrorM: maximumChordError, maximumTangentTurnRad: maximumTangentTurn,
         maximumSpanM: maximumSpan, chordToleranceM: MAX_ERROR, turnToleranceRad: MAX_TURN, originOffsetM,
         deviationBoundM: POSE.info(owner)?.deviationBoundM, elevationDeviationBoundM: POSE.info(owner)?.elevationDeviationBoundM } };
   }
-  const api = { build };
+  const api = { build, bankAt, pavementBands };
   root.CircuitRoad = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

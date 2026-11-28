@@ -66,7 +66,7 @@ test('facility batches retain visible distant architecture and its existing outl
   assert(r._worldFaceBatches.get(faces).stats.candidateFaces<faces.length,'offscreen facility is rejected');
 });
 
-test('all eleven real road and terrain meshes keep exact queues through follow, orbit, pan, zoom, top and horizon views', t => {
+test('all real road and terrain meshes keep exact queues through follow, orbit, pan, zoom, top and horizon views', t => {
   const reports = [];
   for (const circuit of circuits) {
     const raw = Race.buildTrack(circuit), datum = raw.elevationMin || 0;
@@ -100,5 +100,5 @@ test('all eleven real road and terrain meshes keep exact queues through follow, 
     assert.ok(metric.candidates < metric.total * .65, circuit.id + ': low follow rejects most world faces before per-face clipping');
     reports.push({ id: circuit.id, total: metric.total, candidates: metric.candidates, queued: metric.queued, retained: +(metric.candidates / metric.total).toFixed(3) });
   }
-  assert.equal(reports.length, 11); t.diagnostic(JSON.stringify(reports));
+  assert.equal(reports.length, circuits.length); t.diagnostic(JSON.stringify(reports));
 });
