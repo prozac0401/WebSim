@@ -16,7 +16,7 @@ function fixture(cars,mode='follow',watch=2){
  const r=Object.assign(Object.create(Renderer.prototype),{race,mode,watch,width:800,height:600,dpr:1,ctx,canvas:{ownerDocument:document},markerPositions:[],contextGround:[],roadFaces:[],
   _camera:()=>({target:{x:0,y:0,z:0},distance:20}),_background(){},_queueWorldFaces(){},_startLine(){},_paintWorld(){},_inset(){},_compass(){},_caption(){},
   _displayPose:p=>p,_project:p=>({x:100+p.x,y:200+p.y,scale:10}),_mesh:()=>({length:4.5,width:1.8,height:1.4}),
-  _queue(face,_camera,queue){queue.push(face);},_paint(queue){calls.faces.push(...queue);calls.shadows.push(...queue.filter(f=>String(f.fill).startsWith('rgba(18,29,34,')));},
+  _queue(face,_camera,queue){queue.push(face);},_paint(queue){calls.faces.push(...queue);calls.shadows.push(...queue.filter(f=>f.kind==='vehicle-contact-shadow'||f.kind==='vehicle-cast-shadow'));},
   surfaceRenderer:{render(entries){calls.gpu.push(...entries.map(e=>({id:e.car.id,selected:e.selected,effect:e.effect})));return {};}}});
  return {r,race,calls,draw(){calls.gpu.length=0;calls.shadows.length=0;calls.faces.length=0;r.render();return calls.gpu.map(e=>e.id).sort((a,b)=>a-b);}};
 }
@@ -28,7 +28,13 @@ for(const mode of ['follow','follow-classic']){
   assert.deepEqual(Array.from(f.r.markerPositions,p=>p.id).sort(),[2,3]);
   assert.deepEqual(Array.from(f.r.markerPositions.filter(p=>p.labelVisible),p=>p.id).sort(),[2],'the existing immediate-predecessor label rule does not skip a tied standings row');
   assert.equal(f.calls.shadows.length,4,'only two shadow layers per displayed car');
-  for(const face of f.calls.shadows){const x=face.vertices.reduce((s,p)=>s+p.x,0)/face.vertices.length;assert(Math.abs(x-60)<1e-8||Math.abs(x-90)<1e-8,'no shadow remains at a hidden car');}
+  for(const centre of [60,90]){
+   const layers=f.calls.shadows.filter(face=>{
+    const x=face.vertices.reduce((s,p)=>s+p.x,0)/face.vertices.length;
+    return Math.abs(x-centre)<(face.kind==='vehicle-contact-shadow'?1e-8:1.4);
+   });
+   assert.deepEqual(layers.map(f=>f.kind).sort(),['vehicle-cast-shadow','vehicle-contact-shadow'],'each visible car owns both layers; hidden cars own none');
+  }
   assert.equal(f.calls.gpu.find(e=>e.id===2).selected,true);assert.equal(JSON.stringify(f.race.cars),before,'visibility must not mutate physics, retirement or progress');
  });
  test(`${mode} counts complete laps instead of comparing wrapped positions or raw metres`,()=>{

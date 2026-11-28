@@ -1,5 +1,10 @@
 Original prompt: 다음 시뮬레이터를 만들어 보려고 해요. 기존 구조를 참고하여 추가 부탁드리며 내용은 아래 대화를 참고해 주세요.
 
+## 2026-11-28 EV2 노을과 렌즈 플레어
+
+- 기존 추적과 망원 추적에서 카메라가 서북서쪽 해를 향하면 플레어가 나타난다. 지형과 건물의 가림은 지형 렌더러가 이미 그린 레이어의 투명도로 계산한다. 구름 이동은 주행 시간을 따르며 접지 그림자는 노면 경사를 따른다.
+- 인제의 수프라 8대 출발 장면에서 적용 전후를 각각 3회, 회당 36프레임씩 비교했다. Chrome 158, Intel HD Graphics 530, 860×539 캔버스에서 평균 프레임 간격은 45.41ms에서 46.96ms로 변했고 중앙값은 두 버전 모두 33.40ms였다.
+
 ## 2026-10-25 열린 한국어 교정 PR 통합
 - User asks to review open PRs and incorporate them together. Relevant PR116(e157dae) and PR117(0172af6) both revise Saturday prose from PR115; unrelated vehicle and Routine Bot PRs are outside this conversation's scope. Both relevant PRs attached. Latest deployed main5a8a98a includes all room/appearance/injury-side changes.
 - Reuse this worktree on codex/saturday-pr-integration starting at PR117; merge current main then PR116, preserving both authors' commits. Resolve overlapping wording by natural Korean and accurate events, keep injury/support tokens and the user's exact “이제부턴 휴식을 취한다”. Root owns Git/app/HTML/integration; engine agent owns three narrative files and v3 expectations; docs agent audits overlapping prose/COPY_REVIEW; independent agent compares gameplay against main.

@@ -4,6 +4,10 @@
 (function (root) {
   'use strict';
   const TAU = Math.PI * 2;
+  // Local axes are east and south. The low WNW sun also matches the existing tree shadows.
+  const EV2_SUN_AZIMUTH = Math.atan2(-.13, -.20);
+  const SUN_SLOPE = Math.tan(7 * Math.PI / 180);
+  const SUN_EAST = Math.cos(EV2_SUN_AZIMUTH), SUN_SOUTH = Math.sin(EV2_SUN_AZIMUTH);
   const ELEVATION_EXAGGERATION = 1.75;
   const PAINTS = root.VehiclePaints || (typeof require === 'function' ? require('./vehicle-paints.js') : null);
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -30,6 +34,39 @@
     return '#' + [n >> 16, (n >> 8) & 255, n & 255].map(v => Math.round(v + (t - v) * a).toString(16).padStart(2, '0')).join('');
   }
   const point = (x, y, z) => ({ x, y, z });
+  const SHADOW_RING = Array.from({length: 24}, (_, i) => [Math.cos(i * TAU / 24), Math.sin(i * TAU / 24)]);
+  const DISTANT_SHADOW = [[-1,-1],[1,-1],[1,1],[-1,1]];
+
+  // The sun is at infinity: panning and zooming the camera target cannot move it.
+  function projectSun(camera) {
+    const right = SUN_EAST * camera.cosYaw + SUN_SOUTH * camera.sinYaw;
+    const forward = SUN_EAST * camera.sinYaw - SUN_SOUTH * camera.cosYaw;
+    const depth = forward * camera.cosPitch - SUN_SLOPE * camera.sinPitch;
+    if (depth < .2) return null;
+    const scale = camera.f / depth;
+    return { x: camera.cx + right * scale,
+      y: camera.cy - (forward * camera.sinPitch + SUN_SLOPE * camera.cosPitch) * scale, scale };
+  }
+
+  // Bake the broad solar glow and the two lens reflections once, including their soft edges.
+  function createSunSprites(doc) {
+    const size = 128, radius = size / 2;
+    const atlas = doc.createElement('canvas');
+    atlas.width = size * 3; atlas.height = size;
+    const ctx = atlas.getContext('2d');
+    const ramps = [
+      [[0,'#fff9ddeb'],[.055,'#fff5cbd4'],[.16,'#ffe3a792'],[.46,'#ffb3784d'],[1,'#ffa37600']],
+      [[0,'#ffdb9252'],[.72,'#ffb79137'],[.89,'#ffcca34d'],[1,'#ffcb9d00']],
+      [[0,'#bee7dc17'],[.72,'#a7d8ce26'],[.88,'#c0e5da55'],[1,'#bce7dd00']]
+    ];
+    ramps.forEach((stops, i) => {
+      const x = size * i + radius;
+      const gradient = ctx.createRadialGradient(x, radius, 0, x, radius, radius);
+      for (const [position, color] of stops) gradient.addColorStop(position, color);
+      ctx.fillStyle = gradient; ctx.fillRect(size * i, 0, size, size);
+    });
+    return atlas;
+  }
   function vehicleMesh(id, spec, color) {
     const m = MODELS[id] || MODELS.g80;
     const L = (spec.lengthMm || 4800) / 1000, W = (spec.widthMm || m.width * 1000) / 1000;
@@ -167,6 +204,11 @@
       this.followYaw=0;this.watch=0;this._followState=null;this._classicFollowState=null;this.markerPositions=[];this.meshCache=new Map();this.pointers=new Map();this.listeners=[];
       this.panOffset={x:0,y:0,z:0};this.interactionMode='orbit';
       this.canvas.style.touchAction='none';this.canvas.style.cursor='grab';
+      if (root.Image) {
+        this.clouds = new root.Image();
+        this.clouds.onload = () => this._changed();
+        this.clouds.src = 'assets/sunset-clouds.webp';
+      }
       this._bind();this.resize();
     }
     _listen(type,fn,options) {this.canvas.addEventListener(type,fn,options);this.listeners.push([type,fn,options]);}
@@ -718,8 +760,8 @@
     }
     _paintWorld(queue,camera,useStatic=false){
       if(!this.terrainRenderer&&root.TerrainSurfaces)this.terrainRenderer=new root.TerrainSurfaces();
-      if(this.terrainRenderer){const layer=useStatic?this.terrainRenderer.renderScene(this._staticWorldScene,camera,queue,this.width,this.height,this.dpr,{showShadows:this._isFollowView()}):this.terrainRenderer.render(queue,this.width,this.height,this.dpr);this.ctx.drawImage(layer,0,0,this.width,this.height);}
-      else this._paint(queue);
+      if(this.terrainRenderer){const layer=useStatic?this.terrainRenderer.renderScene(this._staticWorldScene,camera,queue,this.width,this.height,this.dpr,{showShadows:this._isFollowView()}):this.terrainRenderer.render(queue,this.width,this.height,this.dpr);this.ctx.drawImage(layer,0,0,this.width,this.height);return layer;}
+      this._paint(queue);
     }
     _line(vertices,camera,color,width,dashed){
       const ctx=this.ctx;ctx.beginPath();let drawing=false;
@@ -786,28 +828,44 @@
       const layer=this.surfaceRenderer?.render(entries,camera,this.width,this.height,this.dpr);
       if(layer){
         const shadows=[];
-        for(const {mesh,position:p}of entries){
-          const ca=Math.cos(p.angle||0),sa=Math.sin(p.angle||0),surface=(q,seed)=>root.DrivingPose?.surfaceAt?.(this.roadGeometry,q,seed);
-          // The isolated inset has no world z. A real road shadow follows the
-          // same ribbon as the tyres, rather than floating on a level ellipse.
-          const center=Number.isFinite(p.z)?surface(p):null;
-          const v=(x,y)=>{const q=point(p.x+x*ca-y*sa,p.y+x*sa+y*ca,(p.elevation??p.z??0)+x*(p.grade||0));
-            const support=center&&surface({...q,angle:p.angle},center.s);q.z=(support?.z??q.z)+.025;return q;};
-          for(const [scale,alpha]of [[1.08,.07],[.94,.12]]){
-            const vertices=Array.from({length:24},(_,i)=>{const a=i/24*TAU;return v(Math.cos(a)*mesh.length*.51*scale,Math.sin(a)*mesh.width*.62*scale);});
-            this._queue({vertices,fill:'rgba(18,29,34,'+alpha+')'},camera,shadows);
-          }}
+        for(const {mesh,position} of entries)this._queueVehicleShadow(mesh,position,camera,shadows,false);
         this._paint(shadows);this.ctx.drawImage(layer,0,0,this.width,this.height);return;
       }
       const queue=[],watched=[];
       for(const {car,position,selected}of entries)this._carFaces(car,position,camera,selected?watched:queue,selected);
       this._paint(queue);this._paint(watched);
     }
+    _queueVehicleShadow(mesh,p,camera,queue,distant){
+      const c=Math.cos(p.angle||0),s=Math.sin(p.angle||0);
+      const along=-SUN_EAST*c-SUN_SOUTH*s,across=SUN_EAST*s-SUN_SOUTH*c;
+      const world=Number.isFinite(p.z);
+      const height=world?(mesh.height??mesh.width*.8):0;
+      const surface=(q,seed)=>root.DrivingPose?.surfaceAt?.(this.roadGeometry,q,seed);
+      // Inset models have no world z. Their neutral shadow stays on the preview floor.
+      const center=world&&!distant?surface(p):null;
+      const ground=(dx,dy)=>{
+        const q=point(p.x+dx,p.y+dy,(p.elevation??p.z??0)+(dx*c+dy*s)*(p.grade||0));
+        const support=center&&surface({...q,angle:p.angle},center.s);
+        q.z=(support?.z??q.z)+.025;
+        return q;
+      };
+      const cast=[],contact=[];
+      const halfLength=mesh.length*(distant?.5:.51),halfWidth=mesh.width*(distant?.53:.62);
+      const castScale=distant?1:1.08;
+      for(const [u,v] of distant?DISTANT_SHADOW:SHADOW_RING){
+        const x=u*halfLength,y=v*halfWidth,dx=x*c-y*s,dy=x*s+y*c;
+        // The edge facing the sun remains under the body. The opposite edge stretches outward.
+        const reach=height*(distant?.25:.55*(1+u*along+v*across));
+        cast.push(ground(dx*castScale-reach*SUN_EAST,dy*castScale-reach*SUN_SOUTH));
+        if(!distant)contact.push(ground(dx*.94,dy*.94));
+      }
+      this._queue({kind:'vehicle-cast-shadow',vertices:cast,fill:'rgba(44,37,52,.17)'},camera,queue);
+      if(contact.length)this._queue({kind:'vehicle-contact-shadow',vertices:contact,fill:'rgba(23,28,34,.22)'},camera,queue);
+    }
     _carFaces(car,position,camera,queue,selected=false){
       const mesh=this._mesh(car),angle=position.angle||0,c=Math.cos(angle),s=Math.sin(angle),grade=Math.atan(position.grade||0),cg=Math.cos(grade),sg=Math.sin(grade);
       const transform=v=>{const x=v.x*cg-v.z*sg;return point(position.x+x*c-v.y*s,position.y+x*s+v.y*c,(position.elevation||0)+v.x*sg+v.z*cg+.05);};
-      const shadow=[point(-mesh.length*.5,-mesh.width*.53,.016),point(mesh.length*.5,-mesh.width*.53,.016),point(mesh.length*.5,mesh.width*.53,.016),point(-mesh.length*.5,mesh.width*.53,.016)];
-      this._queue({vertices:shadow.map(transform),fill:'rgba(14,30,30,.28)'},camera,queue);
+      this._queueVehicleShadow(mesh,position,camera,queue,true);
       const apparent=this._project(point(position.x,position.y,position.elevation||0),camera);
       if(apparent&&mesh.length*apparent.scale<9){
         this._queue({vertices:[point(-mesh.length*.5,-mesh.width*.40,.5),point(mesh.length*.45,-mesh.width*.42,.5),point(mesh.length*.5,0,.5),point(mesh.length*.45,mesh.width*.42,.5),point(-mesh.length*.5,mesh.width*.40,.5)].map(transform),fill:car.color||'#aacbb9'},camera,queue);
@@ -843,13 +901,102 @@
       }
       return mesh;
     }
+    _sunset(camera,horizon){
+      const ctx = this.ctx, w = this.width, f = camera.f;
+      const sky = ctx.createLinearGradient(0, horizon - .56 * f, 0, horizon);
+      sky.addColorStop(0, '#8598bd'); sky.addColorStop(.38, '#b7acc5');
+      sky.addColorStop(.70, '#ecbaac'); sky.addColorStop(.91, '#ffd39c'); sky.addColorStop(1, '#ffe7bb');
+      ctx.fillStyle = sky; ctx.fillRect(0, 0, w, horizon);
+      ctx.save(); ctx.beginPath(); ctx.rect(0, 0, w, horizon); ctx.clip();
+      const sun = projectSun(camera);
+      if (sun) {
+        const glowRadius = .47 * sun.scale;
+        if (sun.x > -glowRadius && sun.x < w + glowRadius && sun.y > -glowRadius) {
+          this.sunSprites ||= createSunSprites(this.canvas.ownerDocument);
+          ctx.drawImage(this.sunSprites, 0, 0, 128, 128, sun.x - glowRadius, sun.y - glowRadius, glowRadius * 2, glowRadius * 2);
+          ctx.fillStyle = '#fff5d2'; ctx.beginPath(); ctx.arc(sun.x, sun.y, .014 * sun.scale, 0, TAU); ctx.fill();
+        }
+      }
+      if (this.clouds?.complete && this.clouds.naturalWidth) {
+        // Two seamless repeats per revolution; race time keeps the wind still when paused.
+        const tileWidth = Math.PI * f, tileHeight = tileWidth * this.clouds.naturalHeight / this.clouds.naturalWidth;
+        const offset = camera.cx - (camera.yaw - this.race.time * .0013) * f;
+        const start = ((offset % tileWidth) + tileWidth) % tileWidth - tileWidth;
+        const top = horizon - .10 * f - tileHeight;
+        for (let x = start; x < w; x += tileWidth) ctx.drawImage(this.clouds, x, top, tileWidth, tileHeight);
+      }
+      ctx.restore();
+      if (!sun || !this._isFollowView()) return null;
+      const margin = Math.min(sun.x, w - sun.x, sun.y, this.height - sun.y);
+      if (margin <= 0) return null;
+      sun.strength = clamp(margin / (.13 * this.height), 0, 1);
+      return sun;
+    }
+    _drawVisibleFlare(sun,world,queue){
+      if(!world){
+        // The standalone Canvas painter already has clipped screen polygons.
+        // Measure transmission through faces covering the centre of the disc.
+        let transmission=1;
+        for(const {points,fill} of queue){
+          if(!fill)continue;
+          let inside=false;
+          for(let i=0,j=points.length-1;i<points.length;j=i++){
+            const a=points[i],b=points[j];
+            if((a.y>sun.y)!==(b.y>sun.y)&&sun.x<(b.x-a.x)*(sun.y-a.y)/(b.y-a.y)+a.x)inside=!inside;
+          }
+          if(!inside)continue;
+          const rgba=/^rgba\([^,]+,[^,]+,[^,]+,\s*([.\d]+)\s*\)$/i.exec(fill);
+          if(!rgba)return;
+          transmission*=1-clamp(Number(rgba[1]),0,1);
+          if(transmission<=0)return;
+        }
+        this._lensFlare({...sun,strength:sun.strength*transmission});
+        return;
+      }
+      // Reduce the world alpha across the centre of the solar disc to one
+      // coverage pixel. Keep it on the drawing surfaces to avoid a synchronous
+      // GPU readback. The world layer includes only the geometry in this view.
+      if(!this.flareMask){
+        const doc=this.canvas.ownerDocument||root.document;
+        this.flareMask=doc.createElement('canvas');
+        this.flareMask.width=this.flareMask.height=1;
+        this.flareAtlas=doc.createElement('canvas');
+        this.flareAtlas.width=this.sunSprites.width;this.flareAtlas.height=this.sunSprites.height;
+      }
+      const mask=this.flareMask.getContext('2d'),r=Math.max(1,.007*sun.scale);
+      const x=Math.max(0,sun.x-r),y=Math.max(0,sun.y-r);
+      const w=Math.min(this.width,sun.x+r)-x,h=Math.min(this.height,sun.y+r)-y;
+      mask.clearRect(0,0,1,1);
+      // The software depth buffer and the WebGL surface can have different DPRs.
+      const sx=world.width/this.width,sy=world.height/this.height;
+      mask.drawImage(world,x*sx,y*sy,w*sx,h*sy,0,0,1,1);
+      const atlas=this.flareAtlas.getContext('2d');
+      // Just the two small ghost sprites are attenuated; the sun's broad halo
+      // is already drawn behind the world, and needs no compositing here.
+      atlas.globalCompositeOperation='copy';
+      atlas.drawImage(this.sunSprites,128,0,256,128,128,0,256,128);
+      atlas.globalCompositeOperation='destination-out';
+      atlas.drawImage(this.flareMask,128,0,256,128);
+      this._lensFlare(sun,this.ctx,this.flareAtlas);
+    }
+    _lensFlare(sun,ctx=this.ctx,sprites=this.sunSprites){
+      const h = this.height, dx = this.width / 2 - sun.x, dy = h / 2 - sun.y;
+      ctx.save();
+      ctx.globalAlpha = .55 * sun.strength;
+      const ghost = (sprite, along, radius) => {
+        const x = sun.x + along * dx, y = sun.y + along * dy, r = radius * h;
+        ctx.drawImage(sprites, sprite * 128, 0, 128, 128, x - r, y - r, 2 * r, 2 * r);
+      };
+      ghost(1, .52, .014); ghost(1, .79, .031); ghost(2, 1.36, .051);
+      ctx.restore();
+    }
     _background(camera){
       const ctx=this.ctx,w=this.width,h=this.height;
       ctx.fillStyle='#829569';ctx.fillRect(0,0,w,h);
       // Keep the blue sky above the camera's actual horizon when orbiting.
       const horizon=clamp(camera.cy-camera.f*Math.tan(camera.pitch),0,h);
-      if(horizon>0){const sky=ctx.createLinearGradient(0,0,0,horizon);sky.addColorStop(0,'#5ea9e8');sky.addColorStop(.55,'#8ac6f0');sky.addColorStop(1,'#d9ecfa');ctx.fillStyle=sky;ctx.fillRect(0,0,w,horizon);}
-      if(this.contextGround?.length)return;
+      const sun=horizon>0?this._sunset(camera,horizon):null;
+      if(this.contextGround?.length)return sun;
       const b=this.race.track.bounds,span=Math.max(b.width,b.height)*1.1,center=camera.target;
       const grid=this._isFollowView()?10:Math.pow(10,Math.floor(Math.log10(Math.max(b.width,b.height)/7)));
       const range=this._isFollowView()?Math.min(span,camera.distance*2):span;
@@ -858,6 +1005,7 @@
       for(let x=x0;x<=x1;x+=grid)this._line([point(x,y0,gridZ),point(x,y1,gridZ)],camera,'rgba(103,130,94,.13)',.7);
       for(let y=y0;y<=y1;y+=grid)this._line([point(x0,y,gridZ),point(x1,y,gridZ)],camera,'rgba(103,130,94,.13)',.7);
       if(!this._isFollowView())for(const support of this.supports)this._line(support,camera,'rgba(100,123,90,.15)',.75);
+      return sun;
     }
     _startLine(camera,queue){
       if(root.TrackEnvironmentData?.[this.race.track.id]?.metadata?.replaceSimulationStartPaint)return;
@@ -904,7 +1052,7 @@
       if(mode!==this.mode)this.setView(mode);this.watch=watch;
       const car=this.race.cars.find(c=>c.id===watch)||this.race.cars[0];if(!car)return;
       const ctx=this.ctx;ctx.setTransform(this.dpr,0,0,this.dpr,0,0);const camera=this._camera(car);this._lastCamera=camera;
-      this._background(camera);const queue=[];
+      const sun=this._background(camera),queue=[];
       if(this._staticWorldScene&&!this.terrainRenderer&&root.TerrainSurfaces)this.terrainRenderer=new root.TerrainSurfaces();
       const useStatic=!!(this._staticWorldScene&&this.terrainRenderer?.available&&this.terrainRenderer.renderScene);
       // The complete ground and road share one depth buffer, including distant
@@ -935,7 +1083,8 @@
         if(projected.x>-60&&projected.x<this.width+60&&projected.y>-60&&projected.y<this.height+60)this.markerPositions.push({id:c.id,x:projected.x,y:projected.y,anchorX:projected.x,anchorY:projected.y,color:c.color,length:mesh.length*projected.scale,radius:Math.max(12,mesh.width*projected.scale*.6)});
       }
       if(showLine&&this.mode!=='pits')this._queueRacingGuidance(car,camera,queue);
-      this._paintWorld(queue,camera,useStatic);
+      const world=this._paintWorld(queue,camera,useStatic);
+      if(sun)this._drawVisibleFlare(sun,world,queue);
       // Cars are redrawn after the trajectory so the line never cuts across a roof.
       const visibleCars=[];
       for(const c of displayedCars){const p=this._displayPose(root.DrivingPose?.sampleCar?.(this.race,c)||root.DrivingPose?.sample(this.race,c.distance)||this.race.sampleForCar?.(c,c.distance)||this.race.sample(c.distance),c),v=this._project(point(p.x,p.y,(p.elevation??p.z)+.7),camera);if(v&&v.x>-120&&v.x<this.width+120&&v.y>-120&&v.y<this.height+120)visibleCars.push({car:c,mesh:this._mesh(c),position:p,selected:c.id===car.id});}
