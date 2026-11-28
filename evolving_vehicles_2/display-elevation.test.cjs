@@ -70,6 +70,15 @@ test('all courses keep wheelbase supports on the displayed road and retain the o
   for (const circuit of circuits) {
     const { race, car, renderer: r } = fixture(circuit.id), source = JSON.stringify(race.track);
     let maximumContactError = 0, maximumHeightCorrection = 0, minimumFloorClearance = Infinity, checked = 0;
+    let bankedChecks = 0, maximumTireDeflection = 0;
+    let centerBodyHeight;
+    if (circuit.bankedSections?.length) {
+      assert.equal(r.elevationScale, 1, 'surveyed banks retain their measured heights without optional scenery');
+      const crossSection = r._mesh(car).faces.filter(({vertices}) =>
+        vertices.some(v => v.x <= 0) && vertices.some(v => v.x >= 0));
+      centerBodyHeight = Math.min(...crossSection.flatMap(f => f.vertices.map(v => v.z)));
+      assert.ok(Number.isFinite(centerBodyHeight));
+    }
     for (let s = 0; s < car.trackLength; s += 2) {
       const raw = Pose.sampleCar(race, car, s), p = r._displayPose(raw, car), q = Pose.surfaceAt(r.roadGeometry, p);
       assert.deepEqual([p.x, p.y, p.angle, p.curvature], [raw.x, raw.y, raw.angle, raw.curvature]);
@@ -83,6 +92,36 @@ test('all courses keep wheelbase supports on the displayed road and retain the o
         continue;
       }
       assert.ok(q, circuit.id + ' missing road support at ' + s); checked++;
+      if (r.roadGeometry.nearBank?.(q.s, car.wheelbaseM + car.trackWidthM)) {
+        const pitch = Math.atan(p.grade), cp = Math.cos(pitch), sp = Math.sin(pitch);
+        const cr = Math.cos(p.roll), sr = Math.sin(p.roll), ca = Math.cos(p.angle), sa = Math.sin(p.angle);
+        function probe(along, side, height) {
+          const lateral = side * cr - height * sr, raised = side * sr + height * cr;
+          const forward = along * cp - raised * sp;
+          const world = {...p, x: p.x + forward * ca - lateral * sa, y: p.y + forward * sa + lateral * ca};
+          const road = Pose.surfaceAt(r.roadGeometry, world, q.s);
+          assert.ok(road);
+          return {road, gap: p.z + along * sp + raised * cp - road.z};
+        }
+        const wheels = [];
+        for (const axle of [-1, 1]) for (const side of [-1, 1]) {
+          wheels.push(probe(axle * car.wheelbaseM / 2, side * car.trackWidthM / 2, 0));
+        }
+        // A twisted or creased patch cannot contain four coplanar tire points.
+        // A rigid least-squares fit leaves only their alternating diagonal warp.
+        const [rl, rr, fl, fr] = wheels.map(w => w.road.z);
+        const twist = (rl - rr - fl + fr) / 4;
+        for (const [i, wheel] of wheels.entries()) {
+          const expectedGap = (i === 0 || i === 3) ? -twist : twist;
+          maximumContactError = Math.max(maximumContactError, Math.abs(wheel.gap - expectedGap));
+          maximumTireDeflection = Math.max(maximumTireDeflection, Math.abs(wheel.gap));
+        }
+        const meanBank = wheels.reduce((sum, {road}) => sum + r.roadGeometry.bankAt(road.s, road.lateral).heightM, 0) / 4;
+        maximumHeightCorrection = Math.max(maximumHeightCorrection, Math.abs(p.z - r._displayHeight(raw.z) - meanBank));
+        minimumFloorClearance = Math.min(minimumFloorClearance, probe(0, 0, centerBodyHeight).gap + .05);
+        bankedChecks++;
+        continue;
+      }
       const run = car.wheelbaseM / (2 * Math.hypot(1, p.grade));
       for (const sign of [-1, 1]) {
         const support = Pose.surfaceAt(r.roadGeometry, { ...p, x: p.x + sign * run * Math.cos(p.angle), y: p.y + sign * run * Math.sin(p.angle) }, q.s);
@@ -95,8 +134,12 @@ test('all courses keep wheelbase supports on the displayed road and retain the o
     assert.ok(maximumContactError < .001, circuit.id + ': wheelbase contact error ' + maximumContactError);
     assert.ok(minimumFloorClearance > .015, circuit.id + ': centre floor crosses the road');
     assert.ok(maximumHeightCorrection < .15, circuit.id + ': unexpectedly large height correction');
+    if (circuit.bankedSections?.length) {
+      assert.ok(bankedChecks > 0);
+      assert.ok(maximumTireDeflection < .04, circuit.id + ' diagonal tire travel above 4 cm: ' + maximumTireDeflection);
+    }
     assert.equal(JSON.stringify(race.track), source, 'road and physical elevations remain unchanged');
-    reports.push({ id: circuit.id, checked, maximumContactError, maximumHeightCorrection }); r.destroy();
+    reports.push({ id: circuit.id, checked, bankedChecks, maximumTireDeflection, maximumContactError, maximumHeightCorrection }); r.destroy();
   }
   t.diagnostic(JSON.stringify(reports));
 });

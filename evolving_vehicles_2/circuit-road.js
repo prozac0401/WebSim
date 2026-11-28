@@ -49,6 +49,11 @@
     const spacing = length / source.length, half = width / 2, curb = Math.min(1.1, width * .065), outer = half + curb;
     const bankSupport = track.bankedSections?.length ? {
       bankAt: (s, offset) => bankAt(track.bankedSections, mod(s,length), offset),
+      nearBank: (s, margin) => track.bankedSections.some(({samples}) => {
+        const from = samples[0][0], to = samples.at(-1)[0];
+        return s + margin >= from && s - margin <= to ||
+          s + margin >= length + from || s - margin <= to - length;
+      }),
       bankHeightScale: track.bankHeightScale ?? 1
     } : {};
     // Never use race.track.length here: for a running race it can describe the

@@ -45,6 +45,7 @@ const circuits = manifest.circuits.map(({ file, sourceProfile = 'f1-circuits', .
   if (metadata.bankingSourceFile) {
     const environment = JSON.parse(fs.readFileSync(path.join(__dirname, metadata.bankingSourceFile), 'utf8'));
     if (environment.circuitId !== metadata.id) throw new Error(`${file}: banking source belongs to another circuit`);
+    if (environment.metadata.terrainVerticalScale === 1) metadata.terrainVerticalScale = 1;
     metadata.bankedSections = environment.metadata.roadSurfaceSections.map(({id,leftOffset,rightOffset,banking}) => {
       const samples = banking?.samples;
       if (!Number.isFinite(leftOffset) || !Number.isFinite(rightOffset) || leftOffset >= rightOffset ||
