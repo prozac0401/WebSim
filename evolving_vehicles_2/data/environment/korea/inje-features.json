@@ -65,6 +65,17 @@
         "redistributed": true
       },
       "observation": "OSM826453303 Paddock/parking is east of the pit building; official aerial confirms paving. OSM827570708 is its grass median. Western wood691479249 contains the conservative displayed forest subset."
+    },
+    {
+      "id": "inje-distance-t1",
+      "title": "인제 T1 아반떼 N 온보드 · 2025",
+      "url": "https://www.youtube.com/watch?v=TUGVHMnso1M&t=182s",
+      "evidence": "Forward view at 03:03–03:07: low white 150, 100 and 50 with dark bare numerals on grass to the driver’s left, between the road and the grandstand guardrail. Exact sign coordinates, dimensions and verge setbacks are visual estimates.",
+      "cornerEntryLonLat": [
+        128.2914856,
+        38.0049963
+      ],
+      "stationMethod": "Project the estimated corner-entry point onto the canonical EV2 centerline; subtract the distance on each board before the turn. Coordinates are not a survey of sign locations."
     }
   ],
   "metadata": {
@@ -84,7 +95,51 @@
     ],
     "attribution": "© OpenStreetMap contributors",
     "license": "ODbL-1.0",
-    "licenseUrl": "https://opendatacommons.org/licenses/odbl/1-0/"
+    "licenseUrl": "https://opendatacommons.org/licenses/odbl/1-0/",
+    "distanceBoards": [
+      {
+        "id": "inje-t1-left-150",
+        "corner": "T1",
+        "atM": 3518.6,
+        "offset": -8.93,
+        "label": "150",
+        "sourceId": "inje-distance-t1",
+        "evidence": "Forward view at 03:03–03:07: low white 150, 100 and 50 with dark bare numerals on grass to the driver’s left, between the road and the grandstand guardrail.",
+        "width": 1.15,
+        "height": 0.58,
+        "panelHeight": 0.58,
+        "panelColor": "#f3f3ef",
+        "inkColor": "#161616"
+      },
+      {
+        "id": "inje-t1-left-100",
+        "corner": "T1",
+        "atM": 3568.6,
+        "offset": -8.93,
+        "label": "100",
+        "sourceId": "inje-distance-t1",
+        "evidence": "Forward view at 03:03–03:07: low white 150, 100 and 50 with dark bare numerals on grass to the driver’s left, between the road and the grandstand guardrail.",
+        "width": 1.15,
+        "height": 0.58,
+        "panelHeight": 0.58,
+        "panelColor": "#f3f3ef",
+        "inkColor": "#161616"
+      },
+      {
+        "id": "inje-t1-left-50",
+        "corner": "T1",
+        "atM": 3618.6,
+        "offset": -8.93,
+        "label": "50",
+        "sourceId": "inje-distance-t1",
+        "evidence": "Forward view at 03:03–03:07: low white 150, 100 and 50 with dark bare numerals on grass to the driver’s left, between the road and the grandstand guardrail.",
+        "width": 1.15,
+        "height": 0.58,
+        "panelHeight": 0.58,
+        "panelColor": "#f3f3ef",
+        "inkColor": "#161616"
+      }
+    ]
   },
   "features": [
     {

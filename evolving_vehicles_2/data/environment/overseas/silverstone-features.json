@@ -251,6 +251,50 @@
         "sourceId": "silverstone-f1-official-onboard-2025",
         "evidence": "Club exit Black-white curb visible at seconds 84. Interval endpoints approximately40m uncertain."
       }
+    ],
+    "distanceBoards": [
+      {
+        "id": "silverstone-t1-left-150",
+        "corner": "T1 Abbey",
+        "atM": 3286,
+        "offset": -9.87,
+        "label": "150",
+        "sourceId": "silverstone-distance-t1",
+        "evidence": "Motorsport Images photograph of Hamilton Straight looking from the grid towards Abbey at the 2022 British GP. White low 150, 100 and 50 panels with dark bare numerals on the left grass; pit wall on the right.",
+        "width": 1.55,
+        "height": 0.76,
+        "panelHeight": 0.76,
+        "panelColor": "#f3f4ef",
+        "inkColor": "#181a1c"
+      },
+      {
+        "id": "silverstone-t1-left-100",
+        "corner": "T1 Abbey",
+        "atM": 3336,
+        "offset": -9.87,
+        "label": "100",
+        "sourceId": "silverstone-distance-t1",
+        "evidence": "Motorsport Images photograph of Hamilton Straight looking from the grid towards Abbey at the 2022 British GP. White low 150, 100 and 50 panels with dark bare numerals on the left grass; pit wall on the right.",
+        "width": 1.55,
+        "height": 0.76,
+        "panelHeight": 0.76,
+        "panelColor": "#f3f4ef",
+        "inkColor": "#181a1c"
+      },
+      {
+        "id": "silverstone-t1-left-50",
+        "corner": "T1 Abbey",
+        "atM": 3386,
+        "offset": -9.87,
+        "label": "50",
+        "sourceId": "silverstone-distance-t1",
+        "evidence": "Motorsport Images photograph of Hamilton Straight looking from the grid towards Abbey at the 2022 British GP. White low 150, 100 and 50 panels with dark bare numerals on the left grass; pit wall on the right.",
+        "width": 1.55,
+        "height": 0.76,
+        "panelHeight": 0.76,
+        "panelColor": "#f3f4ef",
+        "inkColor": "#181a1c"
+      }
     ]
   },
   "sources": [
@@ -459,6 +503,18 @@
       "sha256": "269a832d120a9f5e9af1f7a1d7767e84c68fa9ed0f06ea411b232eef58aaca9d",
       "captureDate": "not stated unless specified below",
       "captureDateHint": "URL labels the asset 2026; exact capture date is not supplied."
+    },
+    {
+      "id": "silverstone-distance-t1",
+      "title": "실버스톤 애비 영국 GP 현장 사진 · 2022",
+      "url": "https://cdn-4.motorsport.com/images/mgl/YP3P7qG2/s8/sebastian-vettel-aston-martin--1.jpg",
+      "evidence": "Motorsport Images photograph of Hamilton Straight looking from the grid towards Abbey at the 2022 British GP. White low 150, 100 and 50 panels with dark bare numerals on the left grass; pit wall on the right. Exact sign coordinates, dimensions and verge setbacks are visual estimates.",
+      "cornerEntryLonLat": [
+        -1.019953,
+        52.071069
+      ],
+      "stationMethod": "Project the estimated corner-entry point onto the canonical EV2 centerline; subtract the distance on each board before the turn. Coordinates are not a survey of sign locations.",
+      "circuitMapUrl": "https://www.fia.com/sites/default/files/doc_5_-_2022_british_grand_prix_-_event_notes_-_circuit_map_v2.pdf"
     }
   ],
   "features": [

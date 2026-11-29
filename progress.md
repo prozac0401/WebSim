@@ -1580,3 +1580,8 @@ Original prompt: 다음 시뮬레이터를 만들어 보려고 해요. 기존 �
 - All 13 selectable exteriors use model-specific front, rear and side indicators. The directional arrows and exterior lights share a 720 ms display-clock cycle while playing, independent of the simulation rate. See data/VEHICLE-TURN-SIGNALS.md for the matched model years, optics and source manuals.
 - The 282 m return lane uses 29 surveyed DGM1 cross sections. Terrain and driving geometry share the vertical profile. Unwrapped headings prevent a false full rotation on the right-hand approach. Tests sample the displayed axle supports every 25 cm throughout all three returns.
 - Building foundations use the rendered terrain at the wall base, with ground detail retained under distant structures. Actual Nordschleife wall and bridge-clearance tests cover T13, Breidscheid, Meuspath and the entrance.
+
+## 2026-11-29 EV2 망원 후방 시점과 제동 거리표
+
+- 선택 가능한 12개 차종은 망원 후방으로 시작한다. 80~160 km/h 구간에서 망원은 32~42도, 리어뷰는 58~64도로 넓어지며 시선은 다음 코너의 출구와 전방 노면을 최대 90 m까지 따라간다.
+- 인제·에버랜드·영암 GP·영암 상설·몬차·실버스톤·스파에서 사진과 주행 영상으로 확인한 제동 거리표 31개를 반영했다. 코너별 자료 링크는 주행 화면에서 열 수 있다.

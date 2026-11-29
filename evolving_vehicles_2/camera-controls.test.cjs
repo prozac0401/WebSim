@@ -185,7 +185,7 @@ test('classic rear view restores the released lens, target, pitch, responsive di
 });
 
 test('both rear lenses widen the visible road at speed and retain the car at phone and desktop sizes', () => {
-  for (const [mode, slowFov, fastFov] of [['follow', 32, 42], ['follow-classic', 58, 72]]) {
+  for (const [mode, slowFov, fastFov] of [['follow', 32, 42], ['follow-classic', 58, 64]]) {
     for (const [width, height] of [[346, 346], [390, 844], [1200, 700]]) {
       const {renderer: r} = fixture(), car = r.race.cars[0];
       r.canvas.getBoundingClientRect = () => ({width, height});
@@ -196,16 +196,20 @@ test('both rear lenses widen the visible road at speed and retain the car at pho
       const slow = r._interactionCamera();
       const ground = r._groundPoint(width, height * .8, slow);
       near(r.getState().followCamera.verticalFovDegrees, slowFov);
-      car.speed = 95 / 3.6;
+      car.speed = 80 / 3.6;
+      r.advanceCamera(0, {snap:true});
+      near(r.getState().followCamera.verticalFovDegrees, slowFov);
+      car.speed = 120 / 3.6;
       r.advanceCamera(0, {snap: true});
       near(r.getState().followCamera.verticalFovDegrees, (slowFov + fastFov) / 2);
-      car.speed = 220 / 3.6;
+      car.speed = 160 / 3.6;
       r.advanceCamera(0, {snap: true});
       const fast = r._interactionCamera();
       near(r.getState().followCamera.verticalFovDegrees, fastFov);
+      assert(fast.cy/height > slow.cy/height + .025, mode+' looks farther down the straight');
       near(slow.distance, fast.distance);
       near(r.zoomLevel, 1.1);
-      assert(r._project(ground, fast).x < width * .91, 'space opens beyond the former road edge');
+      near(r._project(ground, fast).x, width * (1 + fast.f / slow.f) / 2);
       const corners = [];
       for (const x of [-2.5, 2.5]) for (const y of [-.925, .925]) for (const z of [0, 1.6]) {
         const p = r._project({x, y, z: 30 + z}, fast);
@@ -218,7 +222,7 @@ test('both rear lenses widen the visible road at speed and retain the car at pho
 });
 
 test('rear lens responds smoothly to acceleration and braking at different frame rates', () => {
-  for (const [mode, base, max] of [['follow', 32, 42], ['follow-classic', 58, 72]]) {
+  for (const [mode, base, max] of [['follow', 32, 42], ['follow-classic', 58, 64]]) {
     const views = [fixture().renderer, fixture().renderer];
     const fov = r => r.getState().followCamera.verticalFovDegrees;
     for (const r of views) { r.setView(mode); near(fov(r), base); r.race.cars[0].speed=60; }
@@ -246,6 +250,57 @@ test('rear lens responds smoothly to acceleration and braking at different frame
     const overviewFocal=r._interactionCamera().f;
     r.race.cars[1].speed=0;r.advanceCamera(.2);near(r._interactionCamera().f,overviewFocal);
     assert.equal(r.getState().followCamera,null);
+  }
+});
+
+test('the gaze extends with speed and follows grades in the circuit display scale', () => {
+  const {renderer:r}=fixture(),car=r.race.cars[0];
+  let grade=0;
+  r.race.sample=s=>({x:s,y:0,elevation:30+s*grade,angle:0});
+  r.setView('follow-classic');
+  const measure=speed=>{
+    car.speed=speed;
+    r.advanceCamera(0,{snap:true});
+    return r.getState().followCamera;
+  };
+  const slow=measure(7),fast=measure(45);
+  near(slow.lookAheadM,11.2); near(fast.lookAheadM,72);
+  assert(fast.centerY>slow.centerY+.025);
+  near(measure(80).lookAheadM,90);
+  grade=.09; const up=measure(44); grade=-.09; const down=measure(46);
+  assert(up.centerY>fast.centerY && down.centerY<fast.centerY);
+  r.motionPreference={matches:true};
+  const reduced=measure(45);
+  near(reduced.lookAheadM,0); near(reduced.centerX,.5); near(reduced.centerY,.64);
+});
+
+test('both chase views anticipate each side of Monza Rettifilo in driving order', t=>{
+  const previous=global.DrivingPose;
+  t.after(()=>{if(previous===undefined)delete global.DrivingPose;else global.DrivingPose=previous;});
+  global.DrivingPose=require('./driving-pose.js');
+  const Race=require('./race-engine.js'), circuit=require('./circuits.js').find(c=>c.id==='monza');
+  const {renderer:r}=fixture();
+  r.race=new Race({circuit,vehicleIds:['g80'],racingLine:true,laps:1});
+  const car=r.race.cars[0];car.speed=45;
+  const frameAt=distance=>{
+    car.distance=distance;r.advanceCamera(0,{snap:true});
+    return r.getState().followCamera;
+  };
+  for(const mode of ['follow','follow-classic']){
+    r.setView(mode);
+    const straight=frameAt(300),entry=frameAt(590),change=frameAt(620),exit=frameAt(650);
+    near(straight.centerX,.5,.02);
+    assert(entry.centerX<.45 && change.centerX<.5 && exit.centerX>.55,mode+' anticipates right, then left');
+    assert(change.lookAheadM<entry.lookAheadM && entry.lookAheadM<straight.lookAheadM);
+    for(const distance of [590,650]){
+      const info=frameAt(distance),camera=r._interactionCamera();
+      const point=r._displayPose(global.DrivingPose.sampleCar(r.race,car,distance+info.lookAheadM),car);
+      const active=r._project(point,camera),neutral=r._project(point,{...camera,cx:r.width/2});
+      assert(Math.abs(active.x-r.width/2)<Math.abs(neutral.x-r.width/2),'upcoming path moves towards the screen centre');
+    }
+    r.orbit(Math.PI/.007,0);
+    const rearFacing=r.getState().followCamera;
+    near(rearFacing.centerX,.5);near(rearFacing.centerY,.64);
   }
 });
 

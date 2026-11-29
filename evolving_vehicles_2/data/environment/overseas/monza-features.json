@@ -150,6 +150,92 @@
         "sourceId": "monza-f124-user-video",
         "evidence": "Parabolica inside Red-white curb visible at seconds 180. Endpoints approximate30m."
       }
+    ],
+    "distanceBoards": [
+      {
+        "id": "monza-t11-left-150",
+        "corner": "T11 Curva Alboreto",
+        "atM": 4663.77,
+        "offset": -9.12,
+        "label": "150",
+        "sourceId": "monza-distance-t11",
+        "evidence": "FIA F3 Monza event notes v2, §10.4, printed page 3, PDF page 4. Six low panels on both grass verges: 150 and 50 black on white, 100 white on blue. Upright fence boards are separate.",
+        "width": 1.55,
+        "height": 0.76,
+        "panelHeight": 0.76,
+        "panelColor": "#f3f4ef",
+        "inkColor": "#181a1c"
+      },
+      {
+        "id": "monza-t11-left-100",
+        "corner": "T11 Curva Alboreto",
+        "atM": 4713.77,
+        "offset": -9.12,
+        "label": "100",
+        "sourceId": "monza-distance-t11",
+        "evidence": "FIA F3 Monza event notes v2, §10.4, printed page 3, PDF page 4. Six low panels on both grass verges: 150 and 50 black on white, 100 white on blue. Upright fence boards are separate.",
+        "width": 1.55,
+        "height": 0.76,
+        "panelHeight": 0.76,
+        "panelColor": "#18588d",
+        "inkColor": "#ffffff"
+      },
+      {
+        "id": "monza-t11-left-50",
+        "corner": "T11 Curva Alboreto",
+        "atM": 4763.77,
+        "offset": -9.12,
+        "label": "50",
+        "sourceId": "monza-distance-t11",
+        "evidence": "FIA F3 Monza event notes v2, §10.4, printed page 3, PDF page 4. Six low panels on both grass verges: 150 and 50 black on white, 100 white on blue. Upright fence boards are separate.",
+        "width": 1.55,
+        "height": 0.76,
+        "panelHeight": 0.76,
+        "panelColor": "#f3f4ef",
+        "inkColor": "#181a1c"
+      },
+      {
+        "id": "monza-t11-right-150",
+        "corner": "T11 Curva Alboreto",
+        "atM": 4663.77,
+        "offset": 9.13,
+        "label": "150",
+        "sourceId": "monza-distance-t11",
+        "evidence": "FIA F3 Monza event notes v2, §10.4, printed page 3, PDF page 4. Six low panels on both grass verges: 150 and 50 black on white, 100 white on blue. Upright fence boards are separate.",
+        "width": 1.55,
+        "height": 0.76,
+        "panelHeight": 0.76,
+        "panelColor": "#f3f4ef",
+        "inkColor": "#181a1c"
+      },
+      {
+        "id": "monza-t11-right-100",
+        "corner": "T11 Curva Alboreto",
+        "atM": 4713.77,
+        "offset": 9.13,
+        "label": "100",
+        "sourceId": "monza-distance-t11",
+        "evidence": "FIA F3 Monza event notes v2, §10.4, printed page 3, PDF page 4. Six low panels on both grass verges: 150 and 50 black on white, 100 white on blue. Upright fence boards are separate.",
+        "width": 1.55,
+        "height": 0.76,
+        "panelHeight": 0.76,
+        "panelColor": "#18588d",
+        "inkColor": "#ffffff"
+      },
+      {
+        "id": "monza-t11-right-50",
+        "corner": "T11 Curva Alboreto",
+        "atM": 4763.77,
+        "offset": 9.13,
+        "label": "50",
+        "sourceId": "monza-distance-t11",
+        "evidence": "FIA F3 Monza event notes v2, §10.4, printed page 3, PDF page 4. Six low panels on both grass verges: 150 and 50 black on white, 100 white on blue. Upright fence boards are separate.",
+        "width": 1.55,
+        "height": 0.76,
+        "panelHeight": 0.76,
+        "panelColor": "#f3f4ef",
+        "inkColor": "#181a1c"
+      }
     ]
   },
   "sources": [
@@ -344,6 +430,18 @@
       "observation": "운영사 기록은 초기 건물 196.30×약12.90m, 지상 2층, 48개 모듈 및 2001–2003년 50m 연장·60개 모듈을 명시. 246.3m는 두 길이의 합산 추정이며 현재 현장 재측량값이 아님.",
       "sha256": "b1b7a17bc1029641e44cec9f6202619305c2edae6c817502211d75e308ff381f",
       "captureDate": "not stated unless specified below"
+    },
+    {
+      "id": "monza-distance-t11",
+      "title": "몬차 T11 FIA F3 경기 지침 §10.4 · 2025",
+      "url": "https://www.fia.com/system/files/decision-document/2025_monza_event_-_f3_monza_event_notes_2025_v2.pdf#page=4",
+      "evidence": "FIA F3 Monza event notes v2, §10.4, printed page 3, PDF page 4. Six low panels on both grass verges: 150 and 50 black on white, 100 white on blue. Upright fence boards are separate. Exact sign coordinates, dimensions and verge setbacks are visual estimates.",
+      "cornerEntryLonLat": [
+        9.283692,
+        45.612434
+      ],
+      "stationMethod": "Project the estimated corner-entry point onto the canonical EV2 centerline; subtract the distance on each board before the turn. Coordinates are not a survey of sign locations.",
+      "circuitMapUrl": "https://www.fia.com/system/files/decision-document/2025_monza_event_-_circuit_map_-_monza_2025.pdf"
     }
   ],
   "features": [

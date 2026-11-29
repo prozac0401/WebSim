@@ -51,8 +51,10 @@ test('actual setRace uses canonical positions without changing physics and stays
  assert.equal(r.roadMarkingStats.rejected,0);assert.equal(r.roadMarkingStats.features,38);assert.equal(r.roadMarkingStats.byType['grid-box'],18);
  assert.equal(r.environment.stats.rejected,0);assert.ok(r.environment.faces.length<55000);
  assert.ok(r.contextGround.length<120000);assert.ok(r.roadFaces.length<35000);
- assert.equal(r.tracksideBoards.stats.boards,3);assert.equal(r.tracksideBoards.stats.rejectedClearance,0);
- assert.deepEqual(r.tracksideBoards.stats.placements.map(p=>p.label),['50','150','100']);
+ assert.equal(r.tracksideBoards.stats.boards,6);assert.equal(r.tracksideBoards.stats.rejectedClearance,0);
+ assert.deepEqual(r.tracksideBoards.stats.placements.map(p=>p.label),['150','100','50','150','100','50']);
+ assert.equal(data.features.filter(f=>f.id==='everland-central-straight-covered').length,1);
+ assert.deepEqual(r._staticWorldScene.faces.filter(f=>f.kind==='distance-board'),r.tracksideBoards.faces);
  for(const f of [...r.environment.faces,...r.contextGround,...r.roadFaces,...r.tracksideBoards.faces]){
   assert.ok(f.vertices.length>=3);for(const p of f.vertices)assert.ok(Number.isFinite(p.x)&&Number.isFinite(p.y)&&Number.isFinite(p.z),'actual generated XYZ is finite');
  }

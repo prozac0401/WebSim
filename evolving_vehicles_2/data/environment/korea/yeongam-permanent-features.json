@@ -147,6 +147,17 @@
         "redistributed": false,
         "license": "No redistribution licence identified. Reference video and frames are not included in the application."
       }
+    },
+    {
+      "id": "yeongam-permanent-distance-t1",
+      "title": "영암 상설 T1 벨로스터 N 온보드 · 2023",
+      "url": "https://www.youtube.com/watch?v=H-sMvl4h4Hw&t=15s",
+      "evidence": "At 00:15.2, 00:16.1 and 00:17.4 the low driver-left grass boards read 150m, 100m and 50m in dark ink on white. Exact sign coordinates, dimensions and verge setbacks are visual estimates.",
+      "cornerEntryLonLat": [
+        126.4187597,
+        34.7388377
+      ],
+      "stationMethod": "Project the estimated corner-entry point onto the canonical EV2 centerline; subtract the distance on each board before the turn. Coordinates are not a survey of sign locations."
     }
   ],
   "metadata": {
@@ -202,6 +213,50 @@
         "style": "curb",
         "sourceId": "kmg-2025-aerial",
         "evidence": "T11 outer paved striped area meets short red-white edge segments in the operator aerial; approximate interval."
+      }
+    ],
+    "distanceBoards": [
+      {
+        "id": "yeongam-permanent-t1-left-150m",
+        "corner": "T1",
+        "atM": 1677.72,
+        "offset": -9.77,
+        "label": "150m",
+        "sourceId": "yeongam-permanent-distance-t1",
+        "evidence": "At 00:15.2, 00:16.1 and 00:17.4 the low driver-left grass boards read 150m, 100m and 50m in dark ink on white.",
+        "width": 1.55,
+        "height": 0.65,
+        "panelHeight": 0.65,
+        "panelColor": "#f4f2e9",
+        "inkColor": "#232323"
+      },
+      {
+        "id": "yeongam-permanent-t1-left-100m",
+        "corner": "T1",
+        "atM": 1727.72,
+        "offset": -9.77,
+        "label": "100m",
+        "sourceId": "yeongam-permanent-distance-t1",
+        "evidence": "At 00:15.2, 00:16.1 and 00:17.4 the low driver-left grass boards read 150m, 100m and 50m in dark ink on white.",
+        "width": 1.55,
+        "height": 0.65,
+        "panelHeight": 0.65,
+        "panelColor": "#f4f2e9",
+        "inkColor": "#232323"
+      },
+      {
+        "id": "yeongam-permanent-t1-left-50m",
+        "corner": "T1",
+        "atM": 1777.72,
+        "offset": -9.77,
+        "label": "50m",
+        "sourceId": "yeongam-permanent-distance-t1",
+        "evidence": "At 00:15.2, 00:16.1 and 00:17.4 the low driver-left grass boards read 150m, 100m and 50m in dark ink on white.",
+        "width": 1.55,
+        "height": 0.65,
+        "panelHeight": 0.65,
+        "panelColor": "#f4f2e9",
+        "inkColor": "#232323"
       }
     ]
   },
