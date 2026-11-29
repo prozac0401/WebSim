@@ -9,12 +9,24 @@ const cache=new WeakMap();
 // fill colors, not measured factory pigments. No source pixels are recolored.
 const torresPhotoFill=Object.freeze({EBL:'#848283',WAA:'#cbccc7',GAO:'#575d58',ADL:'#6d737f',BAS:'#172747',LAK:'#27282a'});
 function prepare(data){
- if(!data||!Array.isArray(data.primitives)||!['avante_n','torres'].includes(data.id))return data;
+ if(!data||!Array.isArray(data.primitives)||!['avante_n','torres','g70'].includes(data.id))return data;
  if(cache.has(data))return cache.get(data);
  const body=p=>!p.wheel&&!p.drl&&!p.drlCover&&(data.id==='avante_n'
   ?p.materialName==='M_2022_Hyundai_Elantra_N_Ceramic_White'
   :['inferred-painted-roof','inferred-painted-hood'].includes(p.name));
  const parts=list=>list.map(p=>{
+  if(data.id==='g70'){
+   // Use the neutral satin values of the G80 grille and mouldings on the
+   // separately modelled G70 brightwork. The black grille support, rubber
+   // window seals and matte intake surround keep their source materials.
+   if(p.name==='Object_33__grille-frame')return {...p,material:3.25,color:[.66,.68,.70]};
+   if(p.name==='Object_31'&&p.materialName==='chrome')return {...p,color:[.46,.47,.48]};
+   if(/^Object_5[4-7]__window-frame$/.test(p.name))return {...p,material:3.25,color:[.54,.56,.58]};
+   // The red plastic cover is a smoked film above a separate white/clear
+   // turn window. It should not glow uniformly behind the C and stop blades.
+   if(p.name==='Object_15'&&p.materialName==='Material__290')return {...p,material:1,color:[.37,.018,.030],alpha:.78};
+   return p;
+  }
   if(!body(p))return p;
   // Inferred panels are not calibrated to visible source pixels: projecting
   // the hood stretched windshield pixels over it. Keep their geometry and use

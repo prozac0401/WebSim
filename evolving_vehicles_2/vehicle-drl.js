@@ -9,27 +9,30 @@
   const recipes={
     staria:{part:p=>p.name==='VARIANTGROUP_HYBRID_HEADLIGHTS'&&p.materialName==='CheckerMat',description:'hybrid upper horizontal light guide'},
     ioniq5:{part:p=>p.name==='STOCK_LIGHTS'&&p.materialName==='REFRACT',point:(x,y,z)=>z>.72&&z<.82&&((Math.abs(y)<.64&&x>2.128)||(Math.abs(y)>.65&&x>1.927)),description:'four parametric-pixel headlamp outlines; upper-bumper LED guide excluded'},
-    santafe:{part:p=>p.materialName==='L_lamp_REF_line_Front_On.001',description:'H signature outer uprights and horizontal connecting guides'},
+    santafe:{part:p=>p.materialName==='L_lamp_REF_line_Front_On.001'||p.materialName==='L_lamp_REF_square_Front_On.001',
+      description:'four rectangular LED fields, centre crossbar and their perimeter guides in each MX5 H signature'},
     morning:{part:p=>p.name==='LightsMain__rear001'&&p.materialName==='Lights_white',point:x=>x>1.2,description:'front signature despite inherited rear source-part name'},
     k5:{part:p=>p.materialName==='white_Light223'&&/^lights front_/.test(p.name||''),description:'facelift star-map front light guides'},
     carnival:{part:p=>p.name==='HL_INNER LENS_SIGNAL'&&p.materialName==='HL',description:'star-map shared DRL/turn guide in white daytime mode; separate bulbs and fog lamps excluded'},
     g80:{part:p=>p.materialName==='LGT_DRL_TURN_LINE',description:'two-line shared DRL/turn guide in white daytime mode'},
     g70:{part:p=>p.materialName==='Material__288'&&p.name==='Object_13',component:b=>b.min[0]>2.08&&b.max[0]-b.min[0]>.14&&b.max[1]-b.min[1]>.15&&b.max[2]-b.min[2]<.06,description:'pre-facelift two narrow headlamp guides; shared projector and lower bulb components excluded'},
-    supra:{part:p=>p.materialName==='headlight',description:'A90 headlamp light-guide signature'},
+    supra:{part:p=>p.name==='Object_60'&&p.materialName==='headlight',description:'A90 switchback conductor seated in its original housing channel'},
     bmw_m2:{part:p=>p.materialName==='MAT_FRONTLIGHT'&&(p.name||'').split(' | ').every(n=>/^lights_0[123]$/.test(n)),description:'F87 corona rings and upper eyebrow guides; lens and chrome assemblies excluded'},
-    avante_n:{part:p=>/_Elantra_N_DRLs$/.test(p.materialName||''),point:x=>x>1.4,description:'CN7 front DRL strips only; shared rear and mirror geometry excluded'},
+    avante_n:{part:p=>/_Elantra_N_DRLs$/.test(p.materialName||''),
+      component:b=>b.min[0]>1.7&&b.max[0]-b.min[0]>.30&&b.max[1]-b.min[1]>.27,
+      description:'CN7 upper daytime eyebrows; grille-side turn reflectors, projectors and outer markers excluded'},
     gr86:{part:p=>p.materialName==='Ln1Mtl',point:x=>x>1.4,description:'front C-shaped guides only; shared rear geometry and separate projector lens excluded'},
     torres:{sourcePhoto:true,description:'official turntable photographs already show the white daytime signature'}
   };
-  function sourcePartMask(p){
+  function sourcePartMask(p,select){
     const parts=p.sourceParts||[];if(parts.reduce((n,s)=>n+s.triangles,0)!==p.indices.length/3)return null;
-    // The M2 converter concatenates indices in sourceParts order, retaining
-    // exact counts after simplification. Only these two outer optical lenses
-    // sit in front of the corona rings. Inner projector lenses stay unchanged.
-    return parts.flatMap(s=>Array(s.triangles).fill(/^glass_0[47]$/.test(s.name)));
+    return parts.flatMap(s=>Array(s.triangles).fill(select(s.name)));
   }
   const covers={
-    bmw_m2:{part:p=>p.materialName==='MAT_FRONTLIGHT'&&(p.sourceParts||[]).some(s=>/^glass_0[47]$/.test(s.name)),mask:sourcePartMask,cover:true,description:'two original outer corona-ring lenses'},
+    supra:{part:p=>p.name.includes('_headlampCover')&&p.materialName==='Glass.013',cover:true,alpha:.17,description:'clear front lens over the switchback conductor and projector bank'},
+    g70:{part:p=>p.name==='Object_10'&&p.materialName==='Material__286',point:(x,y,z)=>z>.54,
+      cover:true,alpha:.045,description:'clear cover above both LED eyebrows, excluding the lower bumper indicators'},
+    bmw_m2:{part:p=>p.materialName==='MAT_GLASS'&&(p.sourceParts||[]).some(s=>s.name==='glass_05'),sourcePart:n=>n==='glass_05',cover:true,alpha:.035,description:'clear headlight housing over both coronas, eyebrow and separate outer PY21W reflector'},
     avante_n:{part:p=>/_HeadLightsGlass$/.test(p.materialName||''),point:x=>x>1.4,cover:true,description:'front headlamp cover only; shared mirror cover retained'}
   };
   function compact(p,indices){
@@ -42,7 +45,17 @@
     return {...p,material:4,paint:false,color:WHITE.slice(),alpha:1,texture:null,textureIndex:undefined,photoProjected:false,
       drl:{vehicle:id,mode:'daytime',source:description}};
   }
-  function appearance(p,recipe,id){return recipe.cover?{...p,material:1,paint:false,alpha:.12,drlCover:{vehicle:id,source:recipe.description}}:illuminate(p,id,recipe.description);}
+  function appearance(p,recipe,id){return recipe.cover?{...p,material:1,paint:false,alpha:recipe.alpha??.12,drlCover:{vehicle:id,source:recipe.description}}:illuminate(p,id,recipe.description);}
+  const m2Diffusers={
+    part:p=>p.materialName==='MAT_FRONTLIGHT'&&(p.sourceParts||[]).some(s=>/^glass_0[47]$/.test(s.name)),
+    sourcePart:n=>/^glass_0[47]$/.test(n),
+    description:'continuous outer faces of the four open-top LED corona diffusers; round projector caps remain dark'
+  };
+  const g70Diffusers={
+    part:p=>p.name==='Object_7'&&p.materialName==='Material__280',
+    component:b=>b.min[0]>1.94&&b.min[0]<2.02&&b.max[0]>2.22&&b.max[1]-b.min[1]>.14&&b.max[2]-b.min[2]<.07,
+    description:'two original white diffuser faces in front of the corresponding G70 LED guides'
+  };
   function componentMask(p,select){
     // G70's source combines its two thin DRL guides, projector and three lower
     // bulbs in one material. Weld positions for connectivity (UV/normal seams
@@ -63,17 +76,22 @@
     const result=[];
     for(const p of parts){
       if(p.drl||p.wheel||!recipe.part(p)){result.push(p);continue;}
-      if(!point&&!recipe.component&&!recipe.mask){result.push(appearance(p,recipe,id));continue;}
-      const mask=recipe.mask?recipe.mask(p):recipe.component?componentMask(p,recipe.component):null;
-      if(recipe.mask&&!mask){result.push(p);continue;}
+      if(!point&&!recipe.component&&!recipe.sourcePart){result.push(appearance(p,recipe,id));continue;}
+      const mask=recipe.sourcePart?sourcePartMask(p,recipe.sourcePart):recipe.component?componentMask(p,recipe.component):null;
+      if(recipe.sourcePart&&!mask){result.push(p);continue;}
       const selected=[],rest=[],v=p.vertices;
       for(let i=0;i<p.indices.length;i+=3){const a=p.indices[i],b=p.indices[i+1],c=p.indices[i+2];
         const yes=mask?mask[i/3]:point((v[a*8]+v[b*8]+v[c*8])/3,(v[a*8+1]+v[b*8+1]+v[c*8+1])/3,(v[a*8+2]+v[b*8+2]+v[c*8+2])/3);
         (yes?selected:rest).push(a,b,c);
       }
       if(!selected.length){result.push(p);continue;}
-      if(rest.length)result.push(compact(p,rest));
-      result.push(appearance(rest.length?compact(p,selected):p,recipe,id));
+      const subset=(indices,selectedSlice)=>{
+        const part=compact(p,indices);
+        if(recipe.sourcePart)part.sourceParts=p.sourceParts.filter(s=>recipe.sourcePart(s.name)===selectedSlice);
+        return part;
+      };
+      if(rest.length)result.push(subset(rest,false));
+      result.push(appearance(rest.length?subset(selected,true):p,recipe,id));
     }
     return result;
   }
@@ -84,10 +102,15 @@
     // Torres' photographs already contain the illuminated signature. A white
     // replacement on its coarse hull introduced serrations and grille spill.
     // Preserve every primitive, material and photo projection byte-for-byte.
-    const convert=parts=>{const lit=split(parts,recipe,recipe.point,data.id);return cover?split(lit,cover,cover.point,data.id):lit;};
+    const convert=parts=>{
+      let lit=split(parts,recipe,recipe.point,data.id);
+      if(data.id==='bmw_m2')lit=split(lit,m2Diffusers,null,data.id);
+      if(data.id==='g70')lit=split(lit,g70Diffusers,null,data.id);
+      return cover?split(lit,cover,cover.point,data.id):lit;
+    };
     const result=recipe.sourcePhoto?{...data,daytimeLights:{mode:'source-photo-daytime',source:recipe.description}}:
       {...data,daytimeLights:{mode:'mesh-light-guides',source:recipe.description},primitives:convert(data.primitives),...(data.fallbackPrimitives?{fallbackPrimitives:convert(data.fallbackPrimitives)}:{})};
     cache.set(data,result);cache.set(result,result);return result;
   }
-  const api={prepare};root.VehicleDRL=api;if(typeof module!=='undefined'&&module.exports)module.exports=api;
+  const api={prepare,componentMask};root.VehicleDRL=api;if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

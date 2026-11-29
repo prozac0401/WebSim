@@ -21,7 +21,7 @@
       1.2969766698854848
     ]
   },
-  "triangles": 201832,
+  "triangles": 202268,
   "primitives": [
     {
       "materialName": "Mat_mt.001",
@@ -345,21 +345,47 @@
       "alpha": 0.06,
       "paint": false,
       "material": 1,
-      "name": "Object_19_lampCover | Object_20_lampCover",
+      "name": "Object_19_lampCover",
       "indexType": 2,
       "bounds": {
         "min": [
           -2.0475867084008383,
+          -0.7569868266499029,
+          0.7062419449863755
+        ],
+        "max": [
+          -1.825811528374217,
+          0.7569852330163518,
+          0.8254595461070128
+        ]
+      },
+      "triangles": 33
+    },
+    {
+      "materialName": "Glass.013",
+      "color": [
+        0.47,
+        0.52,
+        0.57
+      ],
+      "alpha": 0.17,
+      "paint": false,
+      "material": 1,
+      "name": "Object_20_headlampCover",
+      "indexType": 2,
+      "bounds": {
+        "min": [
+          1.6024765352417587,
           -0.8360087399197725,
           0.5157308007700181
         ],
         "max": [
           2.1025054454199714,
           0.8360086513845753,
-          0.8254595461070128
+          0.6813322130883365
         ]
       },
-      "triangles": 232
+      "triangles": 251
     },
     {
       "materialName": "Material.035",
@@ -572,6 +598,32 @@
     {
       "materialName": "headlight",
       "color": [
+        0.42,
+        0.46,
+        0.5
+      ],
+      "alpha": 1,
+      "paint": false,
+      "material": 3,
+      "name": "Object_59",
+      "indexType": 2,
+      "bounds": {
+        "min": [
+          1.6722089814712813,
+          -0.7450740617138838,
+          0.5590428390301599
+        ],
+        "max": [
+          1.8043893749677848,
+          0.7449759647152876,
+          0.6712376069638435
+        ]
+      },
+      "triangles": 72
+    },
+    {
+      "materialName": "headlight",
+      "color": [
         0.88,
         0.93,
         0.98
@@ -579,21 +631,21 @@
       "alpha": 1,
       "paint": false,
       "material": 4,
-      "name": "Object_59 | Object_60",
+      "name": "Object_60",
       "indexType": 2,
       "bounds": {
         "min": [
-          1.42116140916501,
-          -0.818717461748449,
-          0.5302057743155799
+          1.421161413192749,
+          -0.8187174797058105,
+          0.5302057862281799
         ],
         "max": [
-          2.0489919390522084,
-          0.8185807634038348,
-          0.6712376069638435
+          2.0423115451511586,
+          0.8185807466506958,
+          0.6573612093925476
         ]
       },
-      "triangles": 552
+      "triangles": 600
     },
     {
       "materialName": "headlight.007",
@@ -605,7 +657,7 @@
       "alpha": 1,
       "paint": false,
       "material": 2,
-      "name": "Object_61 | Object_62 | Object_63 | Object_64 | Object_65 | Object_66 | Object_67 | Object_68 | Object_69 | Object_70 | Object_71 | Object_72 | Object_73 | Object_74 | Object_75 | Object_76 | Object_77 | Object_78 | Object_79 | Object_80 | Object_81 | Object_82 | Object_83",
+      "name": "Object_61 | Object_62 | Object_63 | Object_64 | Object_65 | Object_66 | Object_67 | Object_68 | Object_69 | Object_71 | Object_72 | Object_73 | Object_74 | Object_75 | Object_76 | Object_77 | Object_78 | Object_79 | Object_80 | Object_81 | Object_82 | Object_83",
       "indexType": 2,
       "bounds": {
         "min": [
@@ -619,7 +671,33 @@
           1.1854340079474333
         ]
       },
-      "triangles": 39133
+      "triangles": 38079
+    },
+    {
+      "materialName": "headlight.007",
+      "color": [
+        0.22,
+        0.24,
+        0.26
+      ],
+      "alpha": 1,
+      "paint": false,
+      "material": 3.25,
+      "name": "Object_70",
+      "indexType": 2,
+      "bounds": {
+        "min": [
+          1.4201216518080484,
+          -0.8208014032222365,
+          0.5272172244634923
+        ],
+        "max": [
+          2.0401256702549024,
+          0.8206291137283122,
+          0.6583133716663966
+        ]
+      },
+      "triangles": 1318
     },
     {
       "materialName": "mat_mt",
@@ -1185,21 +1263,47 @@
       "alpha": 0.06,
       "paint": false,
       "material": 1,
-      "name": "Object_19_lampCover | Object_20_lampCover",
+      "name": "Object_19_lampCover",
       "indexType": 2,
       "bounds": {
         "min": [
           -2.05121257887061,
-          -0.7929313199324465,
-          0.6037897229651654
+          -0.7519974256066835,
+          0.7157780268187711
         ],
         "max": [
-          1.939958010464537,
-          0.7911532675652923,
+          -1.8485020370170107,
+          0.7519958319731322,
           0.8293349087627453
         ]
       },
-      "triangles": 22
+      "triangles": 12
+    },
+    {
+      "materialName": "Glass.013",
+      "color": [
+        0.47,
+        0.52,
+        0.57
+      ],
+      "alpha": 0.17,
+      "paint": false,
+      "material": 1,
+      "name": "Object_20_headlampCover",
+      "indexType": 2,
+      "bounds": {
+        "min": [
+          1.6024765352417587,
+          -0.8360087399197725,
+          0.5166339040499641
+        ],
+        "max": [
+          2.1025054454199714,
+          0.8360086513845753,
+          0.6800488511360343
+        ]
+      },
+      "triangles": 67
     },
     {
       "materialName": "Material.035",
@@ -1412,6 +1516,32 @@
     {
       "materialName": "headlight",
       "color": [
+        0.42,
+        0.46,
+        0.5
+      ],
+      "alpha": 1,
+      "paint": false,
+      "material": 3,
+      "name": "Object_59",
+      "indexType": 2,
+      "bounds": {
+        "min": [
+          1.676803249929,
+          -0.7205684044562716,
+          0.5783898159473361
+        ],
+        "max": [
+          1.8043893749677848,
+          0.7204717682884307,
+          0.6337200202958697
+        ]
+      },
+      "triangles": 12
+    },
+    {
+      "materialName": "headlight",
+      "color": [
         0.88,
         0.93,
         0.98
@@ -1419,21 +1549,21 @@
       "alpha": 1,
       "paint": false,
       "material": 4,
-      "name": "Object_59 | Object_60",
+      "name": "Object_60",
       "indexType": 2,
       "bounds": {
         "min": [
-          1.4305875745499714,
-          -0.8009627903545148,
-          0.5314579718784364
+          1.421161413192749,
+          -0.818689227104187,
+          0.5302057862281799
         ],
         "max": [
-          2.0464786018715695,
-          0.8008646933559186,
-          0.6549905571769444
+          2.0421174480631676,
+          0.8185807466506958,
+          0.656171441078186
         ]
       },
-      "triangles": 52
+      "triangles": 194
     },
     {
       "materialName": "headlight.007",
@@ -1445,7 +1575,7 @@
       "alpha": 1,
       "paint": false,
       "material": 2,
-      "name": "Object_61 | Object_62 | Object_63 | Object_64 | Object_65 | Object_66 | Object_67 | Object_68 | Object_69 | Object_70 | Object_71 | Object_72 | Object_73 | Object_74 | Object_75 | Object_76 | Object_77 | Object_78 | Object_79 | Object_80 | Object_81 | Object_82 | Object_83",
+      "name": "Object_61 | Object_62 | Object_63 | Object_64 | Object_65 | Object_66 | Object_67 | Object_68 | Object_69 | Object_71 | Object_72 | Object_73 | Object_74 | Object_75 | Object_76 | Object_77 | Object_78 | Object_79 | Object_80 | Object_81 | Object_82 | Object_83",
       "indexType": 2,
       "bounds": {
         "min": [
@@ -1459,7 +1589,33 @@
           1.1852067380959923
         ]
       },
-      "triangles": 1223
+      "triangles": 1155
+    },
+    {
+      "materialName": "headlight.007",
+      "color": [
+        0.22,
+        0.24,
+        0.26
+      ],
+      "alpha": 1,
+      "paint": false,
+      "material": 3.25,
+      "name": "Object_70",
+      "indexType": 2,
+      "bounds": {
+        "min": [
+          1.4206564043996739,
+          -0.8200572648890228,
+          0.5272172244634923
+        ],
+        "max": [
+          2.0401256702549024,
+          0.8201358841442153,
+          0.6583133716663966
+        ]
+      },
+      "triangles": 262
     },
     {
       "materialName": "mat_mt",
@@ -1697,7 +1853,7 @@
       "triangles": 160
     }
   ],
-  "fallbackTriangles": 8577,
+  "fallbackTriangles": 8982,
   "sourceBounds": {
     "min": [
       -0.6775500178337097,

@@ -83,9 +83,9 @@
     const t=Math.max(0,Math.min(1,(depth-start)/AIR_RANGE));
     return AIR_OPACITY*t*t*(3-2*t);
   }
-  function rasterize(queue,width,height,scale=1,{surface,camera,sun,hazeStart=0}={}){
+  function rasterize(queue,width,height,scale=1,{surface,camera,sun,hazeStart=0}={},worldDepth){
     const w=Math.max(1,Math.round(width*scale)),h=Math.max(1,Math.round(height*scale));
-    const pixels=new Uint8ClampedArray(w*h*4),words=new Uint32Array(pixels.buffer),depths=new Float32Array(w*h),groups=ordered(queue);
+    const pixels=new Uint8ClampedArray(w*h*4),words=new Uint32Array(pixels.buffer),depths=worldDepth||new Float32Array(w*h),groups=ordered(queue);
     const packedColor=new Uint8ClampedArray(4),packedWord=new Uint32Array(packedColor.buffer);
     const wet=wetLighting(surface,camera,sun);
     const alphaSeen=groups.transparent.length?new Uint32Array(w*h):null;let faceId=0;
@@ -174,7 +174,7 @@
         }
       }
     }
-    return {pixels,width:w,height:h};
+    return {pixels,depths,width:w,height:h};
   }
   function depthAt(p,c){return c.distance+(p.x-c.target.x)*c.sinYaw*c.cosPitch-(p.y-c.target.y)*c.cosYaw*c.cosPitch-(p.z-c.target.z)*c.sinPitch;}
   function eyeAt(c){return {x:c.target.x-c.sinYaw*c.cosPitch*c.distance,y:c.target.y+c.cosYaw*c.cosPitch*c.distance,z:c.target.z+c.sinPitch*c.distance};}
@@ -394,8 +394,9 @@
         if(!this.software){this.software=root.document.createElement('canvas');this.context=this.software.getContext('2d');}
         // Bound CPU work on high-density/mobile displays. Geometry and reciprocal
         // depth are unchanged; only the fallback image resolution is reduced.
-        const data=rasterize(queue,width,height,Math.min(1,800/Math.max(width,height)),options);
-        this.software.width=data.width;this.software.height=data.height;const image=this.context.createImageData(data.width,data.height);image.data.set(data.pixels);this.context.putImageData(image,0,0);return this.software;
+        const scale=Math.min(1,800/Math.max(width,height)),data=rasterize(queue,width,height,scale,options);
+        this.frameDepth={camera:options.camera,scale,depths:data.depths};
+        return this._softwareLayer(data);
       }
       const gl=this.gl,w=Math.round(width*dpr),h=Math.round(height*dpr);
       if(this.canvas.width!==w||this.canvas.height!==h){this.canvas.width=w;this.canvas.height=h;}
@@ -403,8 +404,11 @@
       setRoadLighting(gl,this.road,wetLighting(options.surface,options.camera,options.sun));
       setHaze(gl,this.haze,options.hazeStart);
       let near=Infinity,far=1;for(const f of queue)for(const p of f.points){near=Math.min(near,p.depth);far=Math.max(far,p.depth);}
-      if(!Number.isFinite(near))return this.canvas;
-      gl.uniform4f(this.view,width,height,Math.max(.01,near*.99),far+1);gl.bindBuffer(gl.ARRAY_BUFFER,this.buffer);
+      // Include the space above the nearest visible road and foreground car.
+      near=options.camera?Math.max(.3,options.camera.distance*.018):Number.isFinite(near)?Math.max(.01,near*.99):.01;
+      far=Math.max(far+1,options.subjectFar||0,near+1);
+      this.frameDepth={camera:options.camera,near,far};
+      gl.uniform4f(this.view,width,height,near,far);gl.bindBuffer(gl.ARRAY_BUFFER,this.buffer);
       const groups=ordered(queue);
       for(const [faces,transparent]of [[groups.opaque,false],[groups.transparent,true]]){
         if(!faces.length)continue;
@@ -412,6 +416,41 @@
         this._drawScreen(faces);
       }
       gl.depthMask(true);gl.disable(gl.BLEND);return this.canvas;
+    }
+    _softwareLayer(data){
+      if(this.software.width!==data.width||this.software.height!==data.height){this.software.width=data.width;this.software.height=data.height;}
+      const image=this.context.createImageData(data.width,data.height);image.data.set(data.pixels);
+      this.context.putImageData(image,0,0);return this.software;
+    }
+    releaseWorldAttributes(){
+      this._disableWorldAttributes();
+      for(const a of [this.point,this.color,this.detail])if(a>=0)this.gl.disableVertexAttribArray(a);
+    }
+    restoreWorldTextures(){
+      if(!this.detailTexture)return;
+      const gl=this.gl;
+      // Disabled attributes still have a current value. A vehicle colour at
+      // the same attribute location must not become a terrain material index.
+      if(this.detail>=0)gl.vertexAttrib4f(this.detail,0,0,0,1);
+      if(this._worldProgram?.detail>=0)gl.vertexAttrib4f(this._worldProgram.detail,0,0,0,1);
+      gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,this.asphaltTexture);
+      gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,this.detailTexture);
+    }
+    // A sharp vehicle layer is composited after road motion blur. Clear only
+    // colour: its fragments still test against the exact world pixels.
+    renderVehicleFaces(queue,width,height){
+      const {depths,scale,near,far}=this.frameDepth;
+      if(depths)return this._softwareLayer(rasterize(queue,width,height,scale,{},depths));
+      const gl=this.gl;
+      this.releaseWorldAttributes();gl.useProgram(this.program);gl.bindBuffer(gl.ARRAY_BUFFER,this.buffer);
+      gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.uniform4f(this.view,width,height,near,far);setHaze(gl,this.haze,0);
+      const {opaque,transparent}=ordered(queue);
+      gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.depthMask(true);gl.disable(gl.BLEND);this._drawScreen(opaque);
+      if(transparent.length){
+        gl.depthMask(false);gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+        this._drawScreen(transparent);gl.depthMask(true);gl.disable(gl.BLEND);
+      }
+      return this.canvas;
     }
     _drawScreen(faces){
       const gl=this.gl;
@@ -481,7 +520,10 @@
         }
         const cache=this._sceneCache,program=this._worldProgram,w=Math.round(width*dpr),h=Math.round(height*dpr);
         if(this.canvas.width!==w||this.canvas.height!==h){this.canvas.width=w;this.canvas.height=h;}
-        const range=sceneRange(cache,camera,dynamicQueue),matrix=cameraMatrix(camera,width,height,range.near,range.far),eye=eyeAt(camera),origin=cache.origin;
+        const range=sceneRange(cache,camera,dynamicQueue);
+        range.far=Math.max(range.far,options.subjectFar||0);
+        this.frameDepth={camera,...range};
+        const matrix=cameraMatrix(camera,width,height,range.near,range.far),eye=eyeAt(camera),origin=cache.origin;
         gl.viewport(0,0,w,h);gl.clearColor(0,0,0,0);gl.depthMask(true);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.disable(gl.CULL_FACE);gl.disable(gl.BLEND);
         let active=null;
         const world=()=>{

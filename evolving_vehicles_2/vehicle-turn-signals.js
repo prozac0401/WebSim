@@ -23,16 +23,17 @@
       rear(.035,.468,.788,.55,.798,.613,.804),fender(.026,1.569,.525,1.586,.496,1.623,.441,1.641,.406)]},
     g70:{size:[4.73,1.371],lamps:[
       front(.033,.673,.397,.724,.412,.777,.451),
-      rear(.031,.47,.714,.60,.725,.736,.74),mirror(.015,.54,.93,.615,.933,.693,.929)]},
+      rear(.031,.57,.717,.63,.725,.731,.74),mirror(.015,.54,.93,.615,.933,.693,.929)]},
     g80:{size:[5.016,1.491],lamps:[
       front(.014,.58,.632,.72,.64,.83,.647,.884,.647),front(.014,.647,.686,.76,.698,.884,.703),
-      rear(.019,.406,.772,.64,.769,.819,.777),
+      rear(.010,.406,.786,.590,.786),rear(.010,.607,.786,.737,.790,.829,.792),
+      rear(.011,.375,.831,.600,.833),rear(.011,.617,.833,.737,.835,.829,.837),
       fender(.014,1.035,.745,1.214,.741,1.38,.739),fender(.014,1.037,.697,1.17,.692,1.30,.691)]},
     bmw_m2:{size:[4.468,1.428],lamps:[
       front(.035,.731,.701,.766,.718,.798,.73),rear(.045,.588,.857,.656,.887,.717,.905),
       mirror(.014,.413,1.015,.504,1.013,.59,1.008)]},
     avante_n:{size:[4.675,1.406],lamps:[
-      front(.036,.739,.629,.784,.647,.817,.674),rear(.036,.538,.772,.624,.765,.700,.759),
+      front(.029,.444,.605,.487,.604,.526,.599),rear(.036,.538,.772,.624,.765,.700,.759),
       mirror(.012,.58,.955,.633,.955,.673,.951)]},
     k5:{size:[4.905,1.499],lamps:[
       front(.018,.492,.696,.673,.727,.789,.752,.822,.811),
@@ -44,7 +45,7 @@
       mirror(.014,.83,1.244,.884,1.244,.948,1.236)]},
     santafe:{size:[4.841,1.781],lamps:[
       front(.03,.564,.851,.575,.976),front(.024,.588,.91,.748,.919),front(.03,.786,.844,.798,.975),
-      rear(.041,.583,.598,.675,.596,.754,.594),mirror(.015,.61,1.27,.655,1.264,.706,1.253)]},
+      rear(.0115,.322,.628,.551,.624,.776,.621),mirror(.015,.61,1.27,.655,1.264,.706,1.253)]},
     ioniq5:{size:[4.655,1.636],lamps:[
       front(.018,.465,.78,.465,.734,.593,.734,.593,.78),
       front(.018,.675,.794,.675,.747,.822,.752,.822,.798),
@@ -75,6 +76,57 @@
       lamps:[front(.033,...a),rear(.036,...b),mirror(.015,...c)]};
   }
 
+  // Group the existing indices once. Unlit primitives still use a single draw
+  // and the same vertex buffer, UVs, normals and triangle count as the source.
+  function prepare(data){
+    const recipes=(root.KiaTurnSignalOptics||{})[data.id]||(root.HyundaiTurnSignalOptics||{})[data.id]||(root.FleetTurnSignalOptics||{})[data.id];
+    if(!recipes)return data;
+    const midY=(data.bounds.min[1]+data.bounds.max[1])/2;
+    const prepared={...data};
+    for(const level of ['primitives','fallbackPrimitives']){
+      if(!data[level])continue;
+      const parts=recipes.prepareParts?recipes.prepareParts(data[level]):data[level];
+      prepared[level]=parts.map(p=>{
+        if(p.wheel||p.turnRanges)return p;
+        const rules=recipes.filter(r=>r.matches(p)).map((r,i)=>({rule:r,styleKey:r.bulb?'/bulb'+i:'',mask:r.component?root.VehicleDRL.componentMask(p,r.component):null}));
+        if(!rules.length)return p;
+        const groups=new Map(),v=p.vertices,ix=p.indices;
+        for(let i=0;i<ix.length;i+=3){
+          const a=ix[i]*8,b=ix[i+1]*8,c=ix[i+2]*8;
+          const x=(v[a]+v[b]+v[c])/3,y=(v[a+1]+v[b+1]+v[c+1])/3,z=(v[a+2]+v[b+2]+v[c+2])/3;
+          const selection=rules.find(({rule,mask})=>(!mask||mask[i/3])&&(!rule.triangle||rule.triangle(x,y,z,p,i/3)));
+          const hit=selection?.rule;
+          const part=hit?.part==='side-repeater'?(data.id==='gr86'||data.id==='g80'?'fender-indicator':'mirror-indicator'):hit?.part;
+          const side=part?Math.sign(y-midY):0,stage=hit?.stage?.(x,y,z)||0;
+          const key=side?side+'/'+part+'/'+stage+selection.styleKey:'rest';
+          if(!groups.has(key))groups.set(key,{side,part,stage,bulb:hit?.bulb,indices:[]});
+          groups.get(key).indices.push(ix[i],ix[i+1],ix[i+2]);
+        }
+        if(![...groups.values()].some(g=>g.side))return p;
+        let first=0;
+        const indices=new ix.constructor(ix.length);
+        const turnRanges=[...groups.values()].sort((a,b)=>a.side-b.side||a.stage-b.stage).map(group=>{
+          indices.set(group.indices,first);
+          const range={first,count:group.indices.length,side:group.side,part:group.part,stage:group.stage};
+          if(group.bulb)range.bulb=group.bulb;
+          first+=range.count;
+          return range;
+        });
+        return {...p,indices,turnRanges};
+      });
+    }
+    return prepared;
+  }
+
+  function activeSide(car){
+    const e=car?.entry;
+    return e?.indicatorOn?(e.indicator==='left'?-1:e.indicator==='right'?1:0):0;
+  }
+  // The Korean STARIA Lounge rear lamps fill outward, over an estimated
+  // 150 ms. The entry clock owns pause, side changes and each new blink.
+  function activeStage(car){
+    return Math.min(4,Math.floor((car?.entry?.indicatorPhaseMs??150)/37.5));
+  }
   function stripSections(line,width){
     const sections=[];
     for(let i=2;i<line.length;i+=2){
@@ -145,7 +197,7 @@
       }
     }else if(native){
       for(const p of primitives){
-        if(p.wheel||p.brakeLight?.overlay)continue;
+        if(p.wheel||p.brakeLight?.overlay||p.fittedTurnLens)continue;
         const box=p.bounds;
         if(box&&(box.max[uAxis]<uLo||box.min[uAxis]>uHi||box.max[2]<vLo||box.min[2]>vHi||
             (normal>0?box.max[axis]:-box.min[axis])<minDepth))continue;
@@ -218,18 +270,67 @@
     }
     const frame={id,profile,native,depths,capture,cursor:0,side:native?side*Math.sign(mesh.modelScale[1]):side,
       sx:mesh.length/profile.size[0],sy:mesh.width/(root.VehicleMeshes?.MODELS[id]?.width||mesh.width),sz:mesh.height/profile.size[1]};
-    const faces=profile.lamps.flatMap(guide=>native&&((id==='supra'&&guide.part==='mirror-indicator')||(id==='gr86'&&guide.part==='fender-indicator'))?
-      opticalCover(mesh,primitives,frame.side,guide.part):project(mesh,primitives,guide,frame));
+    const covered=new Set(),faces=[];
+    if(native){
+      for(const p of primitives)for(const range of p.turnRanges||[]){
+        if(range.side===frame.side)covered.add(range.part);
+      }
+    }else{
+      // Reference-built bodies have a different silhouette. Use their own
+      // authored diffuser faces, including the shared front DRL where present.
+      for(const f of mesh.faces){
+        if(!f.fill||!f.vertices.every(v=>v.y*side>0))continue;
+        const sharedFront=(id==='k5'||id==='carnival')&&f.part==='lamp-signature'&&f.fill==='#cfe3ed'&&f.vertices[0].x>0;
+        const part=sharedFront?'front-indicator':f.part;
+        if(part!=='front-indicator'&&part!=='rear-indicator')continue;
+        covered.add(part);faces.push({vertices:f.vertices,fill:'#ffad18',material:'light',flat:true,part,stage:f.turnStage||0});
+      }
+    }
+    for(const guide of profile.lamps){
+      const cover=native&&((id==='supra'&&guide.part==='mirror-indicator')||(id==='gr86'&&guide.part==='fender-indicator'));
+      if(covered.has(guide.part)&&!capture){
+        // Baked samples include every projected guide, in profile order.
+        if(depths&&!cover)frame.cursor+=guide.edges?guide.edges.length*2:stripSections(guide.line,guide.w).reduce((n,rows)=>n+rows.length*2,0);
+        continue;
+      }
+      const patches=cover?opticalCover(mesh,primitives,frame.side,guide.part):project(mesh,primitives,guide,frame);
+      for(const patch of patches)faces.push(patch);
+    }
     return {faces,length:mesh.length,width:mesh.width,height:mesh.height};
   }
   function create(car,mesh,useAsset){
     const e=car.entry;
     if(!e?.indicatorOn||(e.indicator!=='left'&&e.indicator!=='right'))return null;
+    if(!mesh.manufacturer&&!mesh.faces?.length)return null;
     const key=(useAsset&&mesh.manufacturer?'asset-':'shell-')+e.indicator;
     let row=cache.get(mesh);if(!row){row={};cache.set(mesh,row);}
-    return row[key]||(row[key]=fit(mesh,e.indicator,useAsset));
+    const signal=row[key]||(row[key]=fit(mesh,e.indicator,useAsset));
+    if(mesh.metadata?.id!=='staria'||useAsset)return signal;
+    const stage=activeStage(car);
+    if(stage===4)return signal;
+    const phaseKey=key+stage;
+    return row[phaseKey]||(row[phaseKey]={...signal,distant:undefined,faces:signal.faces.filter(f=>!(f.stage>stage))});
   }
-  const api={create};root.VehicleTurnSignals=api;
+  // Below nine screen pixels one sample per optic suffices. Cache the
+  // selected source triangles without expanding an entire Canvas body.
+  function distantFaces(car,mesh){
+    const signal=create(car,mesh,false);
+    if(!signal)return [];
+    if(signal.distant)return signal.distant;
+    const byPart=new Map(signal.faces.map(f=>[f.part,f]));
+    const side=activeSide(car)*Math.sign(mesh.modelScale?.[1]||1);
+    for(const p of mesh.manufacturer?.fallbackPrimitives||[])for(const r of p.turnRanges||[]){
+      if(r.side!==side||byPart.has(r.part))continue;
+      const i=r.first+3*Math.floor(r.count/6),vertices=[];
+      for(let n=0;n<3;n++){
+        const k=p.indices[i+n]*8,scale=mesh.modelScale,off=mesh.modelOffset;
+        vertices.push({x:(p.vertices[k]+off[0])*scale[0],y:(p.vertices[k+1]+off[1])*scale[1],z:(p.vertices[k+2]+off[2])*scale[2]});
+      }
+      byPart.set(r.part,{vertices,part:r.part});
+    }
+    return signal.distant=[...byPart.values()];
+  }
+  const api={create,prepare,activeSide,activeStage,distantFaces};root.VehicleTurnSignals=api;
   if(typeof module!=='undefined'&&module.exports)module.exports={...api,bakeDepths(mesh,side,asset){
     const samples=[];fit(mesh,side,asset,samples);return samples;
   }};

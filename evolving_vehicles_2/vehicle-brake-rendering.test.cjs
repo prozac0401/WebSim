@@ -136,8 +136,16 @@ test('all thirteen actual model registrations expose existing fallback stop face
     for(const f of lights){assert.ok(f.vertices.every(v=>v.x<0),id+' rear lamps only');assert.ok(f.fill,'source lens appearance retained');}
     const sourceLights=mesh.manufacturer.primitives.filter(p=>p.brakeLight);
     assert.ok(sourceLights.length,id+' actual source has stop-lamp metadata');
-    for(const item of [...sourceLights,...lights])assert.deepEqual(Array.from(item.brakeLight.tint||[]),id==='ioniq5'?[1,.38,.24]:[],
-      id+' custom tint belongs only to Ioniq source lamps and is propagated to its authored Canvas lamps');
+    for(const item of [...sourceLights,...lights]){
+      if(id==='g70'&&item.brakeLight.role==='high-mount'){
+        assert.deepEqual(Array.from(item.brakeLight.tint),[1,.15,.075],id+' upper window stop lens');
+      }else if(id==='bmw_m2'&&item.brakeLight.emissionMap){
+        const [r,g,b]=item.brakeLight.tint;
+        assert.ok(r>=.37&&r<=1&&g>=.025&&g<=.25&&b>=.035&&b<=.18,'F87 red bulb response on its original lower lens');
+      }else if(id==='gr86'&&item.brakeLight.overlay){
+        assert.deepEqual(Array.from(item.brakeLight.tint),[1,.10,.035],'ZN8 lower outboard stop sector');
+      }else assert.deepEqual(Array.from(item.brakeLight.tint||[]),id==='ioniq5'?[1,.38,.24]:[],id+' calibrated stop tint');
+    }
     if(!mesh.manufacturer.fallbackPrimitives){
       assert.equal(faces.length,authored.faces.length,id+' authored body triangle count unchanged');
       assert.deepEqual(appearance(faces),appearance(authored.faces),id+' only metadata changes in authored fallback');

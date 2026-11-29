@@ -2,7 +2,7 @@
 
 확인일: 2026-10-19. 한 레이스에는 선택한 차체 한 종류만 들어갑니다. 배기량, 엔진, 구동계, 출력, 토크, 공차중량은 아래의 **완성된 출고 조합** 중에서 뽑습니다. 각 수치를 따로 추첨하거나 다른 차종의 엔진을 붙이지 않습니다. 전기차의 배기량은 `null`이며 화면에는 전기모터로 표시합니다. **예산 없음**은 튜닝과 보정 혜택을 모두 끈 출고 상태 비교입니다.
 
-현재 선택 목록은 **13차종·39사양**입니다. 그랜저·일반 아반떼·레이·무쏘 EV·포터 II는 적합한 외형을 확보할 때까지 숨깁니다. 아래 문서와 엔진 데이터의 **18차종·53사양**은 복구를 위해 보존하며, CN7 아반떼 N은 계속 선택할 수 있습니다.
+현재 선택 목록은 **12차종·37사양**입니다. 그랜저·일반 아반떼·레이·무쏘 EV·포터 II는 적합한 외형을 확보할 때까지 숨깁니다. 아래 문서와 엔진 데이터의 **17차종·51사양**은 복구를 위해 보존하며, CN7 아반떼 N은 계속 선택할 수 있습니다.
 
 ## 출처와 수록 범위
 
@@ -19,7 +19,6 @@
 | 싼타페 | 2.5 터보 8DCT 5인승 21인치, 1.6 터보 HEV 6AT 5인승 18인치 · 각각 FWD/AWD | [공식 소개·제원](https://www.hyundai.com/kr/ko/e/vehicles/santafe/intro), [HEV 제원](https://www.hyundai.com/kr/ko/e/vehicles/santafe-hybrid/intro), [2026 가격표의 중량·변속기](https://www.hyundai.com/contents/repn-car/catalog/santafe-2026-price.pdf) 3쪽 |
 | 스타리아 | 현행 라운지 7인승 3.5 LPG FWD, 2021 국내 라운지 7인승 2.2 디젤 FWD/AWD | [현행 소개·제원](https://www.hyundai.com/kr/ko/e/vehicles/the-new-staria-lounge/intro), [2021 출시형](https://www.hyundai.com/kr/ko/brand/brandstory/model/staria-history/2021-staria-lounge), [2021 제조사 카탈로그 보관본](https://autocatalogarchive.com/wp-content/uploads/2021/05/Hyundai-Staria-Lounge-2021-KR.pdf) |
 | 무쏘 EV | 17인치 FWD/AWD · 80.6 kWh | [KGM 공식 쇼룸](https://www.kg-mobility.com/pr/model/show-room/200000100030003) |
-| 토레스 | 1.5 터보 8AT FWD/AWD | [KGM 공식 쇼룸](https://www.kg-mobility.com/pr/model/show-room/200000100010001) |
 | 포터 II | 초장축 슈퍼캡 RWD · 현행 2.5 LPG 터보 및 2020 국내 A-2 2.5 CRDi 디젤 · 각각 6MT/5AT | [현행 LPG 카탈로그](https://www.hyundai.com/contents/repn-car/catalog/porter2-catalog.pdf), [2020년 3월 디젤 카탈로그](https://www.hyundai.com/content/dam/hyundai/kr/ko/data/vehicles/catalog/porter2-catalog.pdf) |
 | G70 전기형 | 2019 국내 2.0T/3.3T 가솔린·2.2 디젤 RWD/AWD · 모두 8AT | [제조사 카탈로그 보관본](https://www.auto-brochures.com/makes/genesis/G70/Genesis_int%20G70_2019.pdf), [2편 추가 차량의 출처·연식 구분](ADDITIONAL-VEHICLES.md) |
 | GR 수프라 A90 | 2019 일본 RZ 3.0T RWD · 8AT · 19인치 단일 사양 | [일본 공식 제원표](https://toyota.jp/pages/contents/carlineup/archive/supra/2019-05/pdf/supra_main_s_201905.pdf), [2편 추가 차량의 출처·연식 구분](ADDITIONAL-VEHICLES.md) |
@@ -117,7 +116,7 @@ G80 2.5T는 3.5T에 비해 가속력 15 P, 최고속도 15 P의 추가 보상과
 
 `getRules(vehicleId, variantId, {budget})`는 선택한 예산의 상한·보정을 반환합니다. 세 번째 인수를 생략하면 기존 API와 같이 유료 튜닝 규칙을 반환합니다. 순정 모드를 판정할 때는 `{budget:0}`을 넘기거나 해당 예산을 넣은 `quote`의 결과를 사용합니다. `quote`와 `createEntrant`는 예산 0에서 하나라도 양의 튜닝 단계가 요청되면 거절합니다. 유효한 순정 견적의 단계 상한·보상·비용·잔액은 모두 0입니다.
 
-현재 내보낸 목록은 **18차종·53사양**입니다. 검증: `node --test evolving_vehicles_2/tuning-evolution.test.cjs`. 순정 제원 객체 보존, 조합별 정확히 한 대 배정, 단일 사양의 1대 평가, 보정 우회 차단, 재추첨·직접 다음 세대 호출의 조합 수와 0단계 유지, 이전 유료 유전자 차단, 유료 18·30·45 P의 보정·다양성 유지와 기존 평가·진화 동작을 검사합니다.
+현재 내보낸 목록은 **17차종·51사양**입니다. 검증: `node --test evolving_vehicles_2/tuning-evolution.test.cjs`. 순정 제원 객체 보존, 조합별 정확히 한 대 배정, 단일 사양의 1대 평가, 보정 우회 차단, 재추첨·직접 다음 세대 호출의 조합 수와 0단계 유지, 이전 유료 유전자 차단, 유료 18·30·45 P의 보정·다양성 유지와 기존 평가·진화 동작을 검사합니다.
 
 ## 2026-10-15 기어비 점검과 타이어 반경
 

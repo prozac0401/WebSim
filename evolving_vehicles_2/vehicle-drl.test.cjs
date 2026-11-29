@@ -27,11 +27,26 @@ test('preparation preserves source bytes and every indexed position, normal and 
   assert.equal(digest(source[key]),before,id+' immutable');assert.equal(a.count,b.count,id+' exact triangle count');for(let i=0;i<a.sums.length;i++)assert.ok(Math.abs(a.sums[i]-b.sums[i])<Math.max(1e-5,Math.abs(a.sums[i])*1e-10),id+' indexed geometry component '+i);
  }}
 });
+test('CN7 N daytime eyebrows leave the two grille-side turn reflectors unlit between flashes at both LODs',()=>{
+ const data=DRL.prepare(load('avante_n'));
+ for(const key of ['primitives','fallbackPrimitives']){
+  const shared=data[key].filter(p=>/_Elantra_N_DRLs$/.test(p.materialName));
+  const eyebrows=shared.filter(p=>p.drl);
+  assert.ok(eyebrows.length);
+  const belowEyebrow=(p,i)=>p.vertices[8*i]>2.14&&Math.abs(p.vertices[8*i+1])<.50&&p.vertices[8*i+2]<.61;
+  for(const p of eyebrows)assert.ok(!p.indices.some(i=>belowEyebrow(p,i)),key+' keeps amber reflectors out of the white signature');
+  for(const side of [-1,1])assert.ok(shared.some(p=>!p.drl&&p.indices.some(i=>belowEyebrow(p,i)&&p.vertices[8*i+1]*side>0)),key+' keeps both original turn bowls');
+ }
+});
 test('G70 connected guides exclude the projector and three lower bulbs sharing their material',()=>{
- const data=DRL.prepare(load('g70'));for(const key of ['primitives','fallbackPrimitives']){const on=data[key].find(p=>p.drl),off=data[key].find(p=>p.name==='Object_13'&&!p.drl);assert.ok(on&&off);
+ const data=DRL.prepare(load('g70'));for(const key of ['primitives','fallbackPrimitives']){const on=data[key].find(p=>p.drl&&p.name==='Object_13'),off=data[key].find(p=>p.name==='Object_13'&&!p.drl);assert.ok(on&&off);
   assert.equal(on.indices.length/3,key==='primitives'?2990:50,'only four narrow light-guide components');
   const projector=p=>{for(const index of p.indices){const k=index*8;if(p.vertices[k]>2.04&&p.vertices[k]<2.07&&Math.abs(p.vertices[k+1])>.69)return true;}return false;};
   assert.equal(projector(on),false);assert.equal(projector(off),true,'original textured projector remains unlit');assert.notEqual(off.texture,null);
+  const diffuser=data[key].find(p=>p.name==='Object_7'&&p.drl);
+  assert.ok(diffuser);assert.ok(diffuser.indices.every(i=>diffuser.vertices[8*i]>1.94&&Math.abs(diffuser.vertices[8*i+1])<.70),'only front-facing eyebrow diffusers');
+  const cover=data[key].find(p=>p.name==='Object_10'&&p.drlCover);assert.ok(cover&&cover.alpha<.05);
+  assert.ok(cover.indices.every(i=>cover.vertices[8*i+2]>.54),'bumper lenses retain original opacity');
  }
 });
 test('shared lamp materials retain their rear geometry and excluded bulbs, signals, glass and trim',()=>{
@@ -41,8 +56,14 @@ test('shared lamp materials retain their rear geometry and excluded bulbs, signa
  for(const id of ['avante_n','gr86']){const source=load(id),out=DRL.prepare(source),changed=new Set(out.primitives.filter(p=>p.drl).map(p=>p.name));const retained=out.primitives.filter(p=>changed.has(p.name)&&!p.drl);assert.ok(retained.length,id+' retains combined rear lamps');for(const p of retained)assert.ok(p.indices.some(i=>p.vertices[i*8]<0),id+' original rear geometry present');}
 });
 test('only verified front optical covers are made transparent, preserving their original texture and geometry',()=>{
- for(const id of ['bmw_m2','avante_n']){const source=load(id),out=DRL.prepare(source);for(const key of ['primitives','fallbackPrimitives']){const covers=out[key].filter(p=>p.drlCover);assert.ok(covers.length);for(const p of covers){assert.equal(p.material,1);assert.equal(p.alpha,.12);assert.ok(!p.drl&&!p.paint&&!p.wheel);assert.ok(p.indices.every(i=>p.vertices[i*8]>1.4));const original=source[key].find(s=>s.name===p.name);assert.equal(p.texture,original.texture);assert.deepEqual(p.color,original.color);}
-   if(id==='bmw_m2')assert.equal(covers.reduce((n,p)=>n+p.indices.length/3,0),key==='primitives'?596:124,'only glass_04 and glass_07, never inner projector glass or black frame');
+ for(const id of ['bmw_m2','avante_n']){const source=load(id),out=DRL.prepare(source);for(const key of ['primitives','fallbackPrimitives']){const covers=out[key].filter(p=>p.drlCover);assert.ok(covers.length);for(const p of covers){assert.equal(p.material,1);assert.equal(p.alpha,id==='bmw_m2'?.035:.12);assert.ok(!p.drl&&!p.paint&&!p.wheel);assert.ok(p.indices.every(i=>p.vertices[i*8]>1.4));const original=source[key].find(s=>s.name===p.name);assert.equal(p.texture,original.texture);assert.deepEqual(p.color,original.color);}
+   if(id==='bmw_m2'){
+     assert.equal(covers.reduce((n,p)=>n+p.indices.length/3,0),key==='primitives'?367:98,'only the complete headlamp housing glass_05 is translucent');
+     assert.ok(covers.every(p=>p.sourceParts.every(s=>s.name==='glass_05')));
+     const rings=out[key].filter(p=>p.drl&&p.sourceParts?.some(s=>/^glass_0[47]$/.test(s.name)));
+     assert.equal(rings.reduce((n,p)=>n+p.indices.length/3,0),key==='primitives'?596:124,'original four full diffuser faces emit');
+     assert.ok(rings.every(p=>p.sourceParts.every(s=>/^glass_0[47]$/.test(s.name))));
+   }
    if(id==='avante_n')assert.ok(out[key].some(p=>/_HeadLightsGlass$/.test(p.materialName||'')&&!p.drlCover&&p.indices.some(i=>p.vertices[i*8]<1)),'mirror covers unchanged');
   }}
 });
@@ -55,7 +76,7 @@ test('actual manufacturer Canvas fallbacks preserve clear optical covers, white 
   const raw=register(false),lit=register(true),spec={lengthMm:4650,heightMm:1450,widthMm:1850},before=raw.create(id,spec,'#23678a').faces,after=lit.create(id,spec,'#23678a').faces,data=lit.get(id);
   assert.equal(before.length,after.length,id+' fallback triangle count');
   const expectedCovers=data.fallbackPrimitives.filter(p=>p.drlCover).reduce((n,p)=>n+p.indices.length/3,0),expectedGuides=data.fallbackPrimitives.filter(p=>p.drl).reduce((n,p)=>n+p.indices.length/3,0);
-  assert.equal(after.filter(f=>/^rgba\([^)]*,0\.12\)$/.test(f.fill)).length,expectedCovers,id+' actual transparent Canvas covers');
+  assert.equal(after.filter(f=>f.fill?.endsWith(','+(id==='bmw_m2'?.035:.12)+')')).length,expectedCovers,id+' actual transparent Canvas covers');
   assert.equal(after.filter(f=>f.drl).length,expectedGuides);for(const f of after.filter(f=>f.drl)){assert.equal(f.material,'light');assert.equal(f.fill,'#edf6ff');}
   // The asset has one common body paint material (M2) or fixed white trim
   // (CN7). Compare every unchanged face as a multiset of actual positions,

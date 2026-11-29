@@ -126,7 +126,8 @@
       entry.indicator=side;
       entry.indicatorSinceMs=clockMs;
     }
-    entry.indicatorOn=side!==null && (clockMs-entry.indicatorSinceMs)%SIGNAL_PERIOD_MS<SIGNAL_PERIOD_MS/2;
+    entry.indicatorPhaseMs=side===null?0:(clockMs-entry.indicatorSinceMs)%SIGNAL_PERIOD_MS;
+    entry.indicatorOn=side!==null && entry.indicatorPhaseMs<SIGNAL_PERIOD_MS/2;
   }
 
   // The display supplies unscaled elapsed time even on frames with no physics

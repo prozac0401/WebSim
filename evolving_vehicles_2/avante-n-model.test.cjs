@@ -206,3 +206,48 @@ test('CN7 N fallback painted panels stay close to the main surface instead of br
   assert(p95 < .006, 'The reduced panels should follow the same continuous body surface');
   assert(maximum < .025, 'A coarse triangle must not cut deeply across a neighboring body sheet');
 });
+
+test('both CN7 N detail levels blink the globe and its reflector independently of the white, red and clear lenses', () => {
+  const signals = require('./vehicle-turn-signals');
+  require('./vehicle-drl'); require('./vehicle-brake-lights'); require('./vehicle-turn-signal-hyundai');
+  require('./manufacturer-models');
+  const registry = globalThis.ManufacturerModels;
+  registry.register(model);
+  const mesh = registry.create('avante_n', {lengthMm: 4675, widthMm: 1825, heightMm: 1415}, '#dddddd');
+  for (const parts of [mesh.manufacturer.primitives, mesh.manufacturer.fallbackPrimitives]) {
+    assert(parts.some(p => p.drl) && parts.some(p => p.brakeLight));
+    assert(parts.filter(p => p.brakeLight || p.drl || p.materialName.endsWith('_OrangeSide')).every(p => !p.turnRanges));
+    for (const side of [-1, 1]) for (const end of ['front', 'rear']) {
+      const optics = parts.flatMap(p => (p.turnRanges || []).filter(r => r.part === end+'-indicator' && r.side === side).map(r => [p,r]));
+      assert.equal(optics.length, 2, end+' globe and reflector');
+      const [glass, core] = optics.find(([,r]) => r.bulb[3]<0);
+      const [reflector, ring] = optics.find(([,r]) => r.bulb[3]>0);
+      assert(glass.materialName.endsWith(end==='front'?'_HeadLightsGlass':side===1?'_BrakeLightsGlass':'_Elantra_N_DRLs'));
+      assert(reflector.materialName.endsWith('_Elantra_N_DRLs'));
+      assert.deepEqual(core.bulb.slice(0,3),ring.bulb.slice(0,3));
+      const widths = [];
+      for (const [p,r] of [[glass,core],[reflector,ring]]) {
+        const indices = p.indices.subarray(r.first,r.first+r.count);
+        const y = Array.from(indices,i=>p.vertices[8*i+1]);
+        assert(y.every(v=>v*side>0));
+        widths.push(Math.max(...y)-Math.min(...y));
+      }
+      assert(widths[0]>.008 && widths[0]<.017, 'only the physical bulb globe inside the glass');
+      assert(widths[1]>(end==='front'?.09:.17), 'original broad reflector behind the bulb');
+      assert(glass.turnRanges.some(r=>r.side===0),'outer clear cover is always unlit');
+    }
+  }
+  for(const indicator of ['left','right'])for(const brake of [0,1])for(const native of [true,false]){
+    const car={entry:{indicator,indicatorOn:true},brakeLightState:{intensity:brake}};
+    assert.deepEqual(signals.create(car,mesh,native).faces,[],'all three lenses are supplied by the model');
+    car.entry.indicatorOn=false;
+    assert.equal(signals.create(car,mesh,native),null,'off phase restores normal optics at either brake intensity');
+  }
+  for(const end of ['front','rear']){
+    const faces=mesh.faces.filter(f=>f.turnPart===end+'-indicator'&&f.turnSide===1);
+    const colors=new Set(faces.map(f=>f.turnFill));
+    assert(colors.size>12,'software fallback has distinct lit reflector facets and a compact bright globe');
+    assert(faces.some(f=>parseInt(f.turnFill.slice(1,3),16)<160));
+    assert(faces.some(f=>f.turnFill.startsWith('#ff')&&parseInt(f.turnFill.slice(3,5),16)>155));
+  }
+});

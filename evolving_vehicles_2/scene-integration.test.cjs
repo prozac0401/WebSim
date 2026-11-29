@@ -52,10 +52,22 @@ test('the watched vehicle uses full geometry and the reduced asset retains its s
   r.render([{mesh,position:{x:0,y:0},selected:true}],camera,800,600);
   assert.deepEqual(draws,[false]);
   delete r._drawAsset;r.attributes={};r.lodCache=new WeakMap();
-  for(const name of ['uniform3fv','disableVertexAttribArray','depthMask'])r.gl[name]=()=>{};
+  for(const name of ['uniform1i','uniform3fv','disableVertexAttribArray','depthMask'])r.gl[name]=()=>{};
   const sources=[];r._assetBuffers=model=>{sources.push(model);return[]};
   r._drawAsset(mesh,{},camera,false);r._drawAsset(mesh,{},camera,true);r._drawAsset(mesh,{},camera,true);
   assert.equal(sources[0],source);assert.equal(sources[1].primitives,source.fallbackPrimitives);assert.equal(sources[1],sources[2]);
+});
+
+test('watched vehicle preserves world depth and projection; the isolated inset starts with its own depth',()=>{
+  const {renderer:r,uniforms}=surfaceFixture(),clears=[],clip={near:.46,far:2048};
+  const gl=r.gl;Object.assign(gl,{COLOR_BUFFER_BIT:1,DEPTH_BUFFER_BIT:2,clear:mask=>clears.push(mask),activeTexture(){},depthMask(){}});
+  r.attributes={};r.worldSurface={releaseWorldAttributes(){},restoreWorldTextures(){}};
+  const c=Renderer.prototype._createCamera({x:1,y:2,z:3},18,.2,.3,180,150,100);
+  const entry={mesh:{manufacturer:{},length:5,width:2,height:1.6},position:{x:1,y:2,elevation:3},selected:true};
+  r.render([entry],c,300,200,1,clip);
+  assert.deepEqual(clears,[gl.COLOR_BUFFER_BIT]);assert.deepEqual(uniforms.get('uClip'),[clip.near,clip.far]);
+  clears.length=0;r.render([entry],c,300,200);
+  assert.ok(clears[0]&gl.DEPTH_BUFFER_BIT);
 });
 
 test('browser HTML order installs the official profile before TrackRace and shared poses before the renderer',()=>{
@@ -84,7 +96,7 @@ test('browser HTML order installs the official profile before TrackRace and shar
   const needed=new Set(['../evolving_vehicles/vehicle-specs.js','circuit-vehicle-specs.js','spa-elevation-profile.js','taebaek-elevation-profile.js','powertrain-profiles.js','powertrain-dynamics.js','powertrain-telemetry.js','circuits.js','vehicle-racing-line.js','race-engine.js','driving-pose.js','racing-guidance.js']);
   for(const file of scripts)if(needed.has(file))vm.runInContext(fs.readFileSync(path.resolve(__dirname,file),'utf8'),context,{filename:file});
   const race=vm.runInContext("new TrackRace({circuit:RaceCircuits.find(c=>c.id==='spa'),vehicleIds:['g80'],racingLine:true})",context);
-  assert.equal(context.TrackRace.VEHICLES.length,18);
+  assert.equal(context.TrackRace.VEHICLES.length,17);
   assert.equal(race.track.elevationProfile.id,Profile.metadata.id);
   close(race.track.points[0].z,418,'browser start elevation');
   const point=context.DrivingPose.sample(race,1050);assert.ok(point.grade>.09,'browser and Node both apply the real climb');

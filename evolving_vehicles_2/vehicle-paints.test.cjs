@@ -8,6 +8,8 @@ test('F87 launch palette excludes later-generation colors and retains official f
 });
 test('early ZN8 palette includes pearl white and all seven ordinary Toyota color codes',()=>{
  assert.deepEqual(new Set(paints.get('gr86').map(p=>p.code)),new Set(['DCK','D4S','K1X','DAR','G1U','P8Y','WCH']));
+ assert.equal(paints.choose('gr86',0).code,'K1X');
+ assert.equal(paints.get('gr86').find(p=>p.id==='spark-red').code,'DCK');
  assert.equal(paints.get('gr86').find(p=>p.code==='K1X').finish,'pearl');
  assert.match(paints.provenance.gr86.modelYears,/2023/);
 });

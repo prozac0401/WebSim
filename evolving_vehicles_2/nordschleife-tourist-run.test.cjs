@@ -67,11 +67,13 @@ test('turn lamps share a 720 ms presentation period across speeds, immediate rev
     Tourist.setIndicatorClock(entry,5000+elapsed);
     if(rate)Tourist.state(car,simulation);
     assert.equal(entry.indicatorOn,on,'display time '+elapsed);
+    assert.equal(entry.indicatorPhaseMs,elapsed%720,'unscaled progress within each blink');
   }
   Tourist.setIndicatorClock(entry,5000+10450);assert.equal(entry.indicatorOn,false);
   car.distance=g.exitStart;
   Tourist.state(car,simulation);
   assert.equal(entry.indicator,'right');assert.equal(entry.indicatorOn,true);
+  assert.equal(entry.indicatorPhaseMs,0,'changing direction starts a fresh sweep');
   car.distance=0;Tourist.state(car,simulation);
   assert.equal(entry.indicator,null);assert.equal(entry.indicatorOn,false);
 });

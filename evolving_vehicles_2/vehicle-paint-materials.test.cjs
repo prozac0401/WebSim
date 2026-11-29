@@ -11,11 +11,25 @@ test('all thirteen selectable exteriors expose isolated paint while wheel, lamp 
   assert.equal(Paint.prepare(source),out);assert.equal(Paint.prepare(out),out);
   for(const key of ['primitives','fallbackPrimitives']){if(!source[key])continue;assert.equal(out[key].length,source[key].length,id+' primitive count');
    const paint=out[key].filter(p=>p.paint);assert.ok(paint.length,id+' '+key+' has painted body');
-   for(let i=0;i<source[key].length;i++){const a=source[key][i],b=out[key][i];assert.equal(b.vertices,a.vertices);assert.equal(b.indices,a.indices);assert.equal(b.texture,a.texture);assert.equal(b.alpha,a.alpha);
-    if(!b.paint)assert.equal(b,a,id+' immutable nonpaint '+a.name);
+   for(let i=0;i<source[key].length;i++){const a=source[key][i],b=out[key][i];assert.equal(b.vertices,a.vertices);assert.equal(b.indices,a.indices);assert.equal(b.texture,a.texture);if(!(id==='g70'&&a.name==='Object_15'))assert.equal(b.alpha,a.alpha);
+    if(!b.paint&&!(id==='g70'&&/^(?:Object_15|Object_31|Object_33__grille-frame|Object_5[4-7]__window-frame)$/.test(a.name)))assert.equal(b,a,id+' immutable nonpaint '+a.name);
     if(b.paint){assert.equal(b.material,0);assert.ok(!b.wheel&&!b.drl&&!b.drlCover&&!b.photoProjected);assert.ok(!b.texture,'no original pigment texture multiplies the replacement color');}
    }
   }
+ }
+});
+test('G70 calibrates existing metallic window trim and grille surround without brightening the grille backing or the mirrors',()=>{
+ const source=load('g70'),out=Paint.prepare(source);
+ for(const key of ['primitives','fallbackPrimitives']){
+  const original=source[key],parts=out[key];
+  for(const name of ['Object_31','Object_33__grille-frame',...['54','55','56','57'].map(n=>'Object_'+n+'__window-frame')]){
+   const p=parts.find(q=>q.name===name),raw=original.find(q=>q.name===name);
+   assert.ok(p&&raw,key+' '+name);assert.equal(p.material,name==='Object_31'?3:3.25);assert.equal(p.indices,raw.indices);assert.equal(p.vertices,raw.vertices);
+   assert.notDeepEqual(p.color,raw.color);
+  }
+  assert.ok(parts.includes(original.find(p=>p.name==='Object_33__grille-support')));
+  const film=parts.find(p=>p.name==='Object_15');
+  assert.equal(film.material,1);assert.ok(film.color[0]>.3&&film.color[1]<.03&&film.alpha<1);
  }
 });
 test('CN7 recolors only Ceramic White in both LODs, retaining red accents, black moldings and every glass material',()=>{

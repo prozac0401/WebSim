@@ -11,10 +11,11 @@ const rgb=hex=>{
 const materials={paint:0,glass:1,rubber:2,chrome:3,light:4,interior:2,plastic:2};
 const defaultBrakeTint=[1,.18,.06];
 class VehicleSurfaces {
- constructor(onUpdate, sunsetLighting) {
-  this.canvas=document.createElement('canvas');this.cache=new Map();this.assetCache=new Map();this.lodCache=new WeakMap();this.textures=new Map();this.repeatTextureKeys=new Map();this.textureGeneration=0;this.available=false;this.onUpdate=onUpdate;
+ constructor(onUpdate, sunsetLighting, worldSurface) {
+  this.worldSurface=worldSurface?.available?worldSurface:null;
+  this.canvas=this.worldSurface?.canvas||document.createElement('canvas');this.cache=new Map();this.assetCache=new Map();this.lodCache=new WeakMap();this.textures=new Map();this.repeatTextureKeys=new Map();this.textureGeneration=0;this.available=false;this.onUpdate=onUpdate;
   try {
-   this.gl=this.canvas.getContext('webgl',{alpha:true,antialias:true,premultipliedAlpha:true,preserveDrawingBuffer:true,powerPreference:'high-performance'});
+   this.gl=this.worldSurface?.gl||this.canvas.getContext('webgl',{alpha:true,antialias:true,premultipliedAlpha:true,preserveDrawingBuffer:true,powerPreference:'high-performance'});
    const gl=this.gl;if(!gl)return;
    const vertex=`
     precision highp float;
@@ -46,7 +47,7 @@ class VehicleSurfaces {
     precision highp float;
     varying vec3 vNormal;varying vec3 vColor;varying vec3 vWorld;varying vec3 vLocal;varying float vMaterial;varying vec2 vUV;uniform vec3 uEye;
     uniform vec4 uPaint;uniform sampler2D uFlakes;
-    uniform sampler2D uTexture;uniform bool uHasTexture;uniform bool uOpaqueTexture;uniform float uOpacity;uniform float uBrake;uniform float uBrakeBoost;uniform vec3 uBrakeTint;
+    uniform sampler2D uTexture;uniform bool uHasTexture;uniform bool uOpaqueTexture;uniform float uOpacity;uniform bool uIndicator;uniform vec4 uBulb;uniform float uBrake;uniform bool uBrakeMap;uniform float uBrakeBoost;uniform vec3 uBrakeTint;
     varying vec3 vPhotoA;varying vec3 vPhotoB;uniform bool uPhotoMode;uniform sampler2D uPhotoTextureA;uniform sampler2D uPhotoTextureB;uniform float uPhotoBlend;
     uniform vec3 uSunDirection;
     vec3 sunsetReflection(vec3 ray,float sharpness){
@@ -67,6 +68,22 @@ class VehicleSurfaces {
      vec3 direct=sunset?vec3(1.12,.99,.86):vec3(1.0);
      float sky=.5+.5*N.z;vec3 c;
      if(material>3.5){c=base*(.88+.12*ndl);}
+     else if(material>3.32){
+      vec3 R=reflect(-V,N);
+      vec3 env=mix(vec3(.055,.065,.075),vec3(.79,.84,.89),smoothstep(-.055,.085,R.z));
+      c=base*.13+env*(.69+.23*fres)+vec3(.74)*pow(max(0.0,dot(N,H)),140.0);
+      if(material<3.38){
+       // Only the last 12 mm of the pipe barrel joins the polished rolled tip.
+       c=mix(c,base*(.48+.32*ndl),smoothstep(-2.185,-2.180,vLocal.x));
+      }
+     }
+     else if(material>3.15){
+      // Satin exterior brightwork on G70. A broad sky reflection keeps
+      // the trim legible in daylight as the grazing angle changes.
+      vec3 R=reflect(-V,N);
+      vec3 env=mix(vec3(.17,.18,.19),vec3(.58,.64,.70),smoothstep(-.12,.24,R.z));
+      c=base*(.30+.20*ndl)+env*(.46+.30*fres)+vec3(.40)*pow(max(0.0,dot(N,H)),82.0);
+     }
      else if(material>2.5){c=base*(.32+.38*ndl)+vec3(.50)*pow(max(0.0,dot(N,H)),90.0)+vec3(.25)*fres;}
      else if(material>1.5){c=base*(.52+.48*ndl);}
      else if(material>.5){
@@ -108,6 +125,13 @@ class VehicleSurfaces {
        if(uPaint.z<0.0)coatEnvironment=vec3(dot(coatEnvironment,vec3(.2126,.7152,.0722)));
        c=pigment*diffuse*(1.0-.14*coat*fres);
        c+=coatEnvironment*(.12+.62*fres)*coat;
+       if(uPaint.w>1.0){
+        float gloss=uPaint.w-1.0;
+        float skyline=smoothstep(-.055,.065,R.z);
+        vec3 skyCoat=sunset?coatEnvironment:vec3(.66,.74,.83);
+        c*=1.0-gloss*.11;
+        c+=gloss*skyline*skyCoat*(.30+.38*fres);
+       }
        c+=direct*.52*pow(max(0.0,dot(N,H)),mix(260.0,35.0,rough))*coat;
        c+=sqrt(max(base,vec3(0.0)))*(.16*uPaint.y)*sheen+vec3(grain*.10*uPaint.y*sheen);
       }else {
@@ -125,7 +149,30 @@ class VehicleSurfaces {
     }
     void main(){
      vec4 texel=uPhotoMode?mix(texture2D(uPhotoTextureA,vPhotoA.xy/vPhotoA.z),texture2D(uPhotoTextureB,vPhotoB.xy/vPhotoB.z),uPhotoBlend):uHasTexture?texture2D(uTexture,vUV):vec4(1.0);
-     float alpha=(uOpaqueTexture||uPhotoMode?1.0:texel.a)*uOpacity;if(alpha<.02)discard;
+     float coverage=uOpaqueTexture||uPhotoMode?1.0:texel.a;
+     float alpha=coverage*uOpacity;if((uIndicator?coverage:alpha)<.02)discard;
+     if(uIndicator){
+      // The diffuser emits across its own lens surface. Keep the texture's
+      // prism relief and vary the amber core gently with viewing angle.
+      float facing=abs(dot(normalize(vNormal),normalize(uEye-vWorld)));
+      float detail=dot(texel.rgb,vec3(.2126,.7152,.0722));
+      if(uBulb.w!=0.0){
+       if(uBulb.w<0.0){
+        gl_FragColor=vec4(1.0,.60+.22*facing,.13+.19*facing*facing,coverage);
+       }else{
+        vec3 offset=(vec3(vLocal.x,abs(vLocal.y),vLocal.z)-uBulb.xyz)*vec3(.30,1.,1.)/uBulb.w;
+        float falloff=1.0/(1.0+dot(offset,offset));
+        float facets=(.32+.68*facing*facing)*(.70+.30*detail);
+        vec3 base=shade(vColor*texel.rgb,vMaterial);
+        vec3 reflection=vec3(1.0,.48+.16*falloff,.050)*falloff*(.45+.55*facets);
+        gl_FragColor=vec4(clamp(.24*base+vec3(.24,.082,.010)*facets+reflection,0.,1.),coverage);
+       }
+       return;
+      }
+      float core=.62*facing+.23*detail+.15;
+      gl_FragColor=vec4(1.0,mix(.48,.76,core),mix(.035,.24,core*core),coverage);
+      return;
+     }
      vec3 c=shade(vColor*texel.rgb,vMaterial);
      // A per-instance lamp signal leaves the shared body/texture untouched.
      // Retain lens detail while making the lit red independent of sunlight.
@@ -133,6 +180,7 @@ class VehicleSurfaces {
      // LDR output needs a warmer luminous core, not just saturated red with
      // almost the same luminance as an unlit red lens. Preserve G70/G80 tuning.
      vec3 stopColor=mix(vec3(1.0,.055,.025),uBrakeTint,uBrakeBoost);
+     if(uBrakeMap)stopColor=mix(vec3(.37,.025,.035),uBrakeTint,texel.a);
      c=mix(c,stopColor*(.88+.12*lens),clamp(uBrake,0.0,1.0)*.94);
      gl_FragColor=vec4(clamp(c,0.0,1.0),alpha);
     }`;
@@ -144,7 +192,7 @@ class VehicleSurfaces {
     gl.uniform3fv(gl.getUniformLocation(this.program,'uSunDirection'),sunsetLighting.direction);
    }
    this.attributes=Object.fromEntries(['aPosition','aNormal','aColor','aMaterial','aUV'].map(n=>[n,gl.getAttribLocation(this.program,n)]));
-   this.uniforms=Object.fromEntries(['uCar','uPose','uTarget','uCamera','uViewport','uClip','uEye','uModelScale','uModelOffset','uWheel','uWheelSteer','uPaint','uFlakes','uTexture','uHasTexture','uOpaqueTexture','uOpacity','uBrake','uBrakeBoost','uBrakeTint','uPhotoMode','uPhotoMatrixA','uPhotoMatrixB','uPhotoTextureA','uPhotoTextureB','uPhotoBlend'].map(n=>[n,gl.getUniformLocation(this.program,n)]));
+   this.uniforms=Object.fromEntries(['uCar','uPose','uTarget','uCamera','uViewport','uClip','uEye','uModelScale','uModelOffset','uWheel','uWheelSteer','uPaint','uFlakes','uTexture','uHasTexture','uOpaqueTexture','uOpacity','uIndicator','uBulb','uBrake','uBrakeMap','uBrakeBoost','uBrakeTint','uPhotoMode','uPhotoMatrixA','uPhotoMatrixB','uPhotoTextureA','uPhotoTextureB','uPhotoBlend'].map(n=>[n,gl.getUniformLocation(this.program,n)]));
    this.uintIndices=gl.getExtension('OES_element_index_uint');
    this.available=true;
   } catch(error){this.failure=String(error);}
@@ -307,24 +355,30 @@ class VehicleSurfaces {
   }
   gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,this.paintTexture);gl.uniform1i(U.uFlakes,3);gl.activeTexture(gl.TEXTURE0);
   const matte=finish.finish==='matte',roughness=Math.max(.04,Math.min(1,Number.isFinite(finish.roughness)?finish.roughness:.26));
-  gl.uniform4f(U.uPaint,matte?Math.max(.65,roughness):roughness,matte||finish.finish==='solid'?0:.75,finish.photoFill?-1:finish.finish==='pearl'?1:0,matte?0:Math.max(0,Math.min(1,finish.clearcoat??.9)));
+  gl.uniform4f(U.uPaint,matte?Math.max(.65,roughness):roughness,matte||finish.finish==='solid'?0:.75,finish.photoFill?-1:finish.finish==='pearl'?1:0,matte?0:Math.max(0,Math.min(1,finish.clearcoat??.9))*(finish.coatReflection??1));
  }
  _drawAsset(mesh,position,camera,useLowDetail=false,car){
   const gl=this.gl,A=this.attributes,U=this.uniforms;
   gl.uniform3fv(U.uModelScale,mesh.modelScale);gl.uniform3fv(U.uModelOffset,mesh.modelOffset);
   gl.disableVertexAttribArray(A.aColor);gl.disableVertexAttribArray(A.aMaterial);
-  let boundPhotoCamera=null,boundPhoto=null;
+  let boundPhotoCamera=null,boundPhoto=null,boundBulb=null,brakeMap=false;
+  const turnSide=(root.VehicleTurnSignals?.activeSide(car)||0)*Math.sign(mesh.modelScale[1]);
+  const turnStage=turnSide?root.VehicleTurnSignals.activeStage(car):0;
+  gl.uniform1i(U.uIndicator,0);
   // The watched vehicle keeps its full exterior. Ghost cars share a reduced
   // version of that same source, avoiding repeated high-detail geometry.
   let model=mesh.manufacturer;
   if(useLowDetail&&model.fallbackPrimitives){if(!this.lodCache.has(model))this.lodCache.set(model,{primitives:model.fallbackPrimitives});model=this.lodCache.get(model);}
   for(const b of this._assetBuffers(model)){
-   const p=b.p,brake=p.brakeLight?Math.max(0,Math.min(1,car?.brakeLightState?.intensity||0)):0;
-   if(p.brakeLight?.overlay&&!brake)continue;
+   const p=b.p,brake=p.brakeLight?(root.VehicleBrakeLights?.intensity?.(car,p.brakeLight)??Math.max(0,Math.min(1,car?.brakeLightState?.intensity||0))):0;
+   const turning=turnSide&&p.turnRanges?.some(range=>range.side===turnSide);
+   const brakeOnlyOverlay=p.brakeLight?.overlay&&!p.brakeLight.position&&!p.brakeLight.restingLens;
+   if(brakeOnlyOverlay&&!brake&&!turning)continue;
    const boost=p.brakeLight?.boost||0,alpha=p.alpha??1;
-   const opacity=p.brakeLight?.overlay?alpha*brake:alpha+(1-alpha)*brake*boost;
+   const opacity=brakeOnlyOverlay?alpha*brake:alpha+(1-alpha)*brake*boost;
    gl.uniform1f(U.uBrake,brake);gl.uniform1f(U.uBrakeBoost,boost);gl.bindBuffer(gl.ARRAY_BUFFER,b.buffer);
    gl.uniform3fv(U.uBrakeTint,p.brakeLight?.tint||defaultBrakeTint);
+   if(!!p.brakeLight?.emissionMap!==brakeMap){brakeMap=!brakeMap;gl.uniform1i(U.uBrakeMap,brakeMap); }
    const wheel=p.wheel,localWheel=wheel&&root.VehicleWheels?.localWheel?.(mesh,wheel);
    // Optional per-wheel phases use FL, FR, RL, RR in metric model coordinates
    // (+Y is the left contact in drift). Existing EV2 callers retain distance/r.
@@ -347,16 +401,47 @@ class VehicleSurfaces {
    gl.uniform1i(U.uPhotoMode,photoMode);
    if(p.texture){gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,this._texture(p.texture,!!p.textureRepeat).texture);gl.uniform1i(U.uTexture,0);}
    if(opacity<.99){gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);}else{gl.disable(gl.BLEND);gl.depthMask(true);}
-   if(b.indexBuffer){gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,b.indexBuffer);gl.drawElements(gl.TRIANGLES,b.count,b.type,0);}else gl.drawArrays(gl.TRIANGLES,0,b.count);
+   if(b.indexBuffer)gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,b.indexBuffer);
+   if(turning){
+    for(let i=0;i<p.turnRanges.length;i++){
+     const range=p.turnRanges[i],lit=range.side===turnSide&&!(range.stage>turnStage);
+     // All adjacent ranges of the same appearance share one draw call. Five
+     // sequential pixel columns need at most one lit run between two unlit runs.
+     let count=range.count;
+     while(i+1<p.turnRanges.length){
+      const next=p.turnRanges[i+1];
+      if((next.side===turnSide&&!(next.stage>turnStage))!==lit||(lit&&next.bulb!==range.bulb))break;
+      count+=next.count;i++;
+     }
+     if(brakeOnlyOverlay&&!brake&&!lit)continue;
+     if(brakeOnlyOverlay)gl.uniform1f(U.uOpacity,lit?alpha:opacity);
+     // The lit diffuser is opaque even when the resting part is clear.
+     // Stop the far side of the housing from tinting its front face again.
+     if(opacity<.99)gl.depthMask(lit&&(!p.texture||p.textureOpaque===true));
+     gl.uniform1i(U.uIndicator,lit);
+     if(lit&&(range.bulb||null)!==boundBulb){
+      boundBulb=range.bulb||null;
+      if(boundBulb)gl.uniform4f(U.uBulb,...boundBulb);
+      else gl.uniform4f(U.uBulb,0,0,0,0);
+     }
+     if(b.indexBuffer)gl.drawElements(gl.TRIANGLES,count,b.type,range.first*p.indexType);
+     else gl.drawArrays(gl.TRIANGLES,range.first,count);
+    }
+    gl.uniform1i(U.uIndicator,0);
+   }else if(b.indexBuffer)gl.drawElements(gl.TRIANGLES,b.count,b.type,0);
+   else gl.drawArrays(gl.TRIANGLES,0,b.count);
   }
+  if(boundBulb)gl.uniform4f(U.uBulb,0,0,0,0);
+  if(brakeMap)gl.uniform1i(U.uBrakeMap,0);
   gl.depthMask(true);gl.disable(gl.BLEND);
  }
- render(entries,camera,width,height,dpr=1) {
+ render(entries,camera,width,height,dpr=1,worldDepth=null) {
   if(!this.available)return null;
   try{
   const gl=this.gl,w=Math.round(width*dpr),h=Math.round(height*dpr);
   if(this.canvas.width!==w||this.canvas.height!==h){this.canvas.width=w;this.canvas.height=h;}
-  gl.viewport(0,0,w,h);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+  this.worldSurface?.releaseWorldAttributes();
+  gl.viewport(0,0,w,h);gl.clearColor(0,0,0,0);gl.clear(worldDepth?gl.COLOR_BUFFER_BIT:gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
   gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.disable(gl.CULL_FACE);gl.disable(gl.BLEND);gl.useProgram(this.program);
   const U=this.uniforms;gl.uniform3f(U.uTarget,camera.target.x,camera.target.y,camera.target.z);
   gl.uniform4f(U.uCamera,camera.yaw,camera.pitch,camera.distance,camera.f);gl.uniform4f(U.uViewport,width,height,camera.cx,camera.cy);
@@ -365,17 +450,17 @@ class VehicleSurfaces {
   // Keep the range tight when only the watched body is present.
   let far=Math.max(100,camera.distance*2);
   for(const {mesh,position:p}of entries){const horizontal=-(p.x-camera.target.x)*camera.sinYaw+(p.y-camera.target.y)*camera.cosYaw,depth=camera.distance-horizontal*camera.cosPitch-((p.elevation||0)-camera.target.z)*camera.sinPitch;far=Math.max(far,depth+Math.hypot(mesh.length||5,mesh.width||2,mesh.height||2)+2);}
-  gl.uniform2f(U.uClip,Math.max(.3,camera.distance*.018),far);
+  gl.uniform2f(U.uClip,worldDepth?.near??Math.max(.3,camera.distance*.018),worldDepth?.far??far);
   gl.uniform3f(U.uEye,camera.target.x-Math.sin(camera.yaw)*Math.cos(camera.pitch)*camera.distance,camera.target.y+Math.cos(camera.yaw)*Math.cos(camera.pitch)*camera.distance,camera.target.z+Math.sin(camera.pitch)*camera.distance);
   // Independent ghost cars can occupy the exact same point. Draw the watched
   // body last with its own depth buffer to prevent coplanar flicker at the grid.
   for(const entry of [...entries].sort((a,b)=>Number(!!a.selected)-Number(!!b.selected))){
-   if(entry.selected)gl.clear(gl.DEPTH_BUFFER_BIT);
+   if(entry.selected&&!worldDepth)gl.clear(gl.DEPTH_BUFFER_BIT);
    const {mesh,position:p}=entry;
    gl.uniform3f(U.uCar,p.x,p.y,(p.elevation||0)+.055);gl.uniform3f(U.uPose,p.angle||0,Math.atan(p.grade||0),p.roll||0);
    if(mesh.manufacturer)this._drawAsset(mesh,p,camera,entry.selected===false,entry.car);
-   for(const geometry of [mesh.manufacturer?null:mesh,entry.effect,entry.turnSignal].filter(Boolean)){
-    gl.uniform1f(U.uBrake,0);gl.uniform1f(U.uBrakeBoost,0);gl.uniform3f(U.uBrakeTint,1,.18,.06);
+   for(const geometry of [mesh.manufacturer?null:mesh,entry.effect,entry.turnSignal?.faces.length?entry.turnSignal:null].filter(Boolean)){
+    gl.uniform1i(U.uIndicator,geometry===entry.turnSignal);gl.uniform1f(U.uBrake,0);gl.uniform1f(U.uBrakeBoost,0);gl.uniform3f(U.uBrakeTint,1,.18,.06);
     gl.uniform1i(U.uPhotoMode,0);gl.uniform4f(U.uWheel,0,0,0,0);gl.uniform1f(U.uWheelSteer,0);this._bindPaint(geometry.paintFinish||null);
     gl.uniform3f(U.uModelScale,1,1,1);gl.uniform3f(U.uModelOffset,0,0,0);gl.uniform1f(U.uOpacity,1);gl.uniform1i(U.uHasTexture,0);gl.disableVertexAttribArray(this.attributes.aUV);gl.vertexAttrib2f(this.attributes.aUV,0,0);
     const b=this._buffer(geometry);gl.bindBuffer(gl.ARRAY_BUFFER,b.buffer);
@@ -389,6 +474,13 @@ class VehicleSurfaces {
   }
   return this.canvas;
   }catch(error){this._fail(error,false);return null;}
+  finally{
+   if(this.worldSurface){
+    const gl=this.gl;
+    for(const a of Object.values(this.attributes))if(a>=0)gl.disableVertexAttribArray(a);
+    gl.depthMask(true);gl.disable(gl.BLEND);gl.activeTexture(gl.TEXTURE0);this.worldSurface.restoreWorldTextures();
+   }
+  }
  }
  clearGeometry(){if(!this.gl)return;this.textureGeneration++;for(const b of this.cache.values())this.gl.deleteBuffer(b.buffer);for(const list of this.assetCache.values())for(const b of list){this.gl.deleteBuffer(b.buffer);if(b.indexBuffer)this.gl.deleteBuffer(b.indexBuffer);}for(const t of this.textures.values())this.gl.deleteTexture(t.texture);if(this.paintTexture)this.gl.deleteTexture(this.paintTexture);this.paintTexture=null;this.cache.clear();this.assetCache.clear();this.lodCache=new WeakMap();this.textures.clear();this.repeatTextureKeys.clear();this.photoTextures?.clear();this.photoStates=new WeakMap();}
  dispose(){if(!this.gl)return;this.clearGeometry();this.available=false;this.gl.deleteProgram(this.program);}
