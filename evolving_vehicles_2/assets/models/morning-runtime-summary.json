@@ -29,7 +29,7 @@
       1.503981590270996
     ]
   },
-  "triangles": 262394,
+  "triangles": 263490,
   "primitives": [
     {
       "name": "Ext_Picanto_Base_Wheel_FL_brushedmetal001",
@@ -3535,7 +3535,7 @@
         "min": [
           -0.36917808651924133,
           0.507202684879303,
-          0.26895976066589355
+          0.2689337730407715
         ],
         "max": [
           0.7426161170005798,
@@ -3543,7 +3543,7 @@
           1.4057577848434448
         ]
       },
-      "triangles": 5857,
+      "triangles": 6422,
       "sourcePrimitive": "Mesh222",
       "textureBytes": 0
     },
@@ -4176,7 +4176,7 @@
           1.4030046463012695
         ]
       },
-      "triangles": 5208,
+      "triangles": 5739,
       "textureBytes": 0
     },
     {

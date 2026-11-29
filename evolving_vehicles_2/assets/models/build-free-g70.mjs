@@ -13,7 +13,7 @@ import { pathToFileURL, fileURLToPath } from 'node:url';
 import { refineG70Exterior } from './g70-exterior-parts.mjs';
 const require = createRequire(path.resolve('output/model-tools/package.json'));
 const { NodeIO } = await import(pathToFileURL(require.resolve('@gltf-transform/core')));
-const { weld, simplify, simplifyPrimitive, compactPrimitive, normals } = await import(pathToFileURL(require.resolve('@gltf-transform/functions')));
+const { weld, simplifyPrimitive, compactPrimitive, normals } = await import(pathToFileURL(require.resolve('@gltf-transform/functions')));
 const { MeshoptSimplifier } = await import(pathToFileURL(require.resolve('meshoptimizer')));
 const { vec3, mat3 } = require('gl-matrix');
 await MeshoptSimplifier.ready;
@@ -29,7 +29,7 @@ const source = {
   author: 'Lucas.Karlsmoen', authorUrl: 'https://sketchfab.com/Lucas.Karlsmoen',
   license: 'CC BY 4.0', licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
   configuration: 'Independent pre-facelift G70 exterior, published in 2019. Exact original trim not specified; shared exterior for simulated 2018/19 variants.',
-  changes: 'Geometry simplified; coordinates normalized; opaque cabin glazing, dark rubber and metallic wheel/brake materials adapted for the exterior renderer. Original grille mesh preserved; exterior trim and rear-skirt detail use tight simplification. Grille supports, body-painted mirror caps, glossy black B-pillars and dark-chrome window frames separated from original geometry. Original lamp and wheel UV textures retained.',
+  changes: 'Geometry simplified; coordinates normalized; opaque cabin glazing, dark rubber and metallic wheel/brake materials adapted for the exterior renderer. Original grille mesh preserved; exterior trim and rear-skirt detail use tight simplification. Grille supports, body-painted mirror caps, glossy black B-pillars and dark-chrome window frames separated from original geometry. Rear bumper and trunk retain normal-aware triangulation and the inner trunk recess uses its fitted crown normals. A narrow divider follows both rear door windows. The authored roof grooves separate the closed dark sunroof glass and seal from the body-painted rear roof. Original lamp and wheel UV textures retained.',
   redistribution: 'AllenAI Objaverse, original attribution and CC BY 4.0 license retained in the downloaded GLB.',
   downloadUrl: 'https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-067/ded2c8428fb9499ebd2bfc69c5592b02.glb',
   sha256: expectedHash
@@ -74,11 +74,32 @@ const initial = await io.read(sourcePath);
 const sourceBounds = boundsOf(initial.getRoot().listNodes().filter(n => n.getMesh()));
 const centerY = (sourceBounds.min[1] + sourceBounds.max[1]) / 2;
 const centerX = (sourceBounds.min[0] + sourceBounds.max[0]) / 2;
+function recessNormal([x,y,height],normal){
+  // Smooth crown fitted to 8,944 depth samples on the artist's recessed panel.
+  // Using the fitted surface's gradient keeps its lateral and vertical bow.
+  // The geometry, diagonal lamp creases and lower plate ledge stay intact.
+  // The retained main-mesh tire contact is 6.72 mm above the source minimum.
+  const z=height-.00672, h=(z-.77)/.1, u=(y-.000945)/.4, u2=u*u;
+  const edge=.312+.93*(z-.67)-Math.abs(y-.000945);
+  if(z<=.670||z>=.884||edge<=0||normal[0]>=-.9)return normal;
+  const crown=.0292952-.0072332*h+.0021237*h*h, shoulder=-.0070933+.0083810*h;
+  const depth=-2.237329+.0131351*h+.0015523*h*h+u2*(crown+u2*shoulder);
+  const smooth=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);};
+  const weight=smooth((z-.670)/.017)*smooth((.884-z)/.015)*smooth(edge/.035)*smooth((.0045-Math.abs(x-depth))/.0025);
+  if(!weight)return normal;
+  const dy=(2*u*crown+4*u*u2*shoulder)/.4;
+  const dz=(.0131351+.0031046*h+u2*(-.0072332+.0042474*h+u2*.0083810))/.1;
+  const length=Math.hypot(1,dy,dz),fitted=[-1/length,dy/length,dz/length];
+  const blended=normal.map((n,i)=>n+(fitted[i]-n)*weight);
+  const norm=Math.hypot(...blended);
+  return blended.map(n=>n/norm);
+}
 function geometry(primitive, matrix) {
   compactPrimitive(primitive);
   const p = primitive.getAttribute('POSITION').getArray(), normals = primitive.getAttribute('NORMAL')?.getArray();
   const uv = primitive.getAttribute('TEXCOORD_0')?.getArray(), v = vec3.create(), normal = vec3.create();
   const normalMatrix = mat3.normalFromMat4(mat3.create(), matrix);
+  const trunk=primitive.getMaterial()?.getName()==='Paint5';
   const vertices = new Float32Array(p.length / 3 * 8), min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
   for (let i = 0; i < p.length / 3; i++) {
     vec3.transformMat4(v, p.subarray(i * 3, i * 3 + 3), matrix);
@@ -86,7 +107,8 @@ function geometry(primitive, matrix) {
     vec3.transformMat3(normal, normal, normalMatrix); vec3.normalize(normal, normal);
     // Source is already Z-up; +Y is the headlamp/hood end. Rotation has det +1.
     const position = [v[1] - centerY, -v[0] + centerX, v[2] - sourceBounds.min[2]];
-    const rotatedNormal = [normal[1], -normal[0], normal[2]];
+    const originalNormal = [normal[1], -normal[0], normal[2]];
+    const rotatedNormal = trunk ? recessNormal(position,originalNormal) : originalNormal;
     for (let axis = 0; axis < 3; axis++) {
       assert(Number.isFinite(position[axis]) && Number.isFinite(rotatedNormal[axis]));
       vertices[i * 8 + axis] = Math.round(position[axis] * 10000) / 10000;
@@ -104,13 +126,28 @@ function geometry(primitive, matrix) {
 }
 async function convert(ratio, error, fallback = false) {
   const doc = await io.read(sourcePath);
+  const rearPaint = primitive => ['Paint3','Paint5'].includes(primitive.getMaterial()?.getName());
   if (fallback) for (const mesh of doc.getRoot().listMeshes()) for (const p of mesh.listPrimitives()) {
+    if (rearPaint(p)) continue;
     for (const semantic of p.listSemantics()) if (semantic !== 'POSITION') p.setAttribute(semantic, null);
   }
   await doc.transform(weld());
-  if (fallback) await doc.transform(simplify({ simplifier: MeshoptSimplifier, ratio, error }));
-  else for (const mesh of doc.getRoot().listMeshes()) for (const p of mesh.listPrimitives()) {
+  for (const mesh of doc.getRoot().listMeshes()) for (const p of mesh.listPrimitives()) {
     const name = p.getMaterial()?.getName() || '';
+    if (rearPaint(p)) {
+      // Near-flat faces can occupy the same plane while carrying very different
+      // normals along the bumper roll, plate recess or the trunk's trailing lip.
+      const normals=p.getAttribute('NORMAL').getArray(),weight=fallback ? .1 : .5;
+      const normalAware={simplify:(indices,positions,stride,target,tolerance,flags)=>
+        MeshoptSimplifier.simplifyWithAttributes(indices,positions,stride,normals,3,
+          [weight,weight,weight],null,target,tolerance,flags)};
+      simplifyPrimitive(p,{simplifier:normalAware,ratio:fallback ? .015 : .36,error:fallback ? .075 : .001});
+      continue;
+    }
+    if (fallback) {
+      simplifyPrimitive(p,{simplifier:MeshoptSimplifier,ratio,error});
+      continue;
+    }
     // Flat external panels need far tighter error limits than lamp internals.
     // A uniform 3.5% target creased the hood and let neighboring roof/trim
     // surfaces intersect. Preserve the source's panel shape and smooth normals.
@@ -119,11 +156,12 @@ async function convert(ratio, error, fallback = false) {
     // the previous 3.5% path collapsed its narrow diamond ribs and joins.
     if(name!=='chrome')simplifyPrimitive(p, { simplifier: MeshoptSimplifier, ratio: outerPanel ? .25 : ratio, error: outerPanel ? .00012 : error });
   }
-  if (fallback) await doc.transform(normals());
+  if (fallback) await doc.transform(normals({overwrite:false}));
   const primitives = [];
   for (const node of doc.getRoot().listNodes()) {
     if (!node.getMesh()) continue;
     for (const primitive of node.getMesh().listPrimitives()) {
+      if (!primitive.getAttribute('POSITION').getCount()) continue;
       const materialName = primitive.getMaterial()?.getName();
       if (materialName === 'Material__283') continue; // beige interior behind opaque glass
       if (fallback && /^Material__(278|287)$/.test(materialName)) continue; // interior reflector tessellation
@@ -169,7 +207,7 @@ const runtime = '/* Genesis G70 by Lucas.Karlsmoen, CC BY 4.0; see g70-model-sou
 fs.writeFileSync(path.join(folder, 'g70-runtime.js'), runtime);
 const summarize = ({ vertices, indices, ...p }) => p;
 const summary = { ...payload, sourceBounds, runtimeBytes: Buffer.byteLength(runtime), textures: textures.map(t => ({ bytes: t.length })),
-  simplification: { detailRatio: .035, detailError: .0045, externalPanelRatio: .25, externalPanelError: .00012, grilleMeshPreserved:true, refinedRearMaterials:['Material__275','Material__306','Material__308'], paintTriangles: primitives.filter(p => p.paint).reduce((n, p) => n + p.triangles, 0) },
+  simplification: { detailRatio: .035, detailError: .0045, externalPanelRatio: .25, externalPanelError: .00012, rearPaintRatio:.36,rearPaintNormalWeight:.5,grilleMeshPreserved:true, refinedRearMaterials:['Material__275','Material__306','Material__308'], paintTriangles: primitives.filter(p => p.paint).reduce((n, p) => n + p.triangles, 0) },
   validation: { finiteVertices: true, validIndices: true, groundZero: true, headlampsPositiveX: true, taillampsNegativeX: true },
   primitives: primitives.map(summarize), fallbackPrimitives: fallbackPrimitives.map(summarize) };
 fs.writeFileSync(path.join(folder, 'g70-runtime-summary.json'), JSON.stringify(summary, null, 2) + '\n');
@@ -181,8 +219,11 @@ sourceMetadata.conversion = {
   paintTriangles: summary.simplification.paintTriangles,
   fallbackTriangles,
   runtimeBytes: summary.runtimeBytes,
+  validation: 'Source-position and normal regression tests, unchanged exterior buffers, both divider meshes and same-angle WebGL captures of the rear and both flanks.',
+  sunroofReference: 'https://www.auto-brochures.com/makes/genesis/G70/Genesis_int%20G70_2019.pdf#page=23',
+  rearWindowReference: { dimensionedProfile: "https://www.auto-brochures.com/makes/genesis/G70/Genesis_int%20G70_2019.pdf#page=26", genesisNYIAS2018Photo26: "https://content.presspage.com/uploads/2934/3b3e1271-1c81-4393-8660-438350510b43/180328-genesispremieresthe2019g70atthenewyorkinternationalautoshow-26.jpg" },
   runtimeSha256: createHash('sha256').update(runtime).digest('hex'),
-  quality: 'Main mesh preserves the original 33,915-triangle grille lattice. Exterior chrome, mirror/pillar pieces and rear exhaust/diffuser use ratio 0.25 / relative error 0.00012. Original painted panels, lamp/wheel/glass buffers and textures are unchanged. Material groups are split without moving vertices. The 4,689-triangle Canvas fallback retains its original coarse geometry and has lower grille fidelity.'
+  quality: 'Main mesh preserves the original 33,915-triangle grille lattice. Exterior chrome, mirror/pillar pieces and rear exhaust/diffuser use ratio 0.25 / relative error 0.00012. Rear bumper Paint3 and trunk Paint5 use normal-aware simplification on both mesh levels, retaining the original plate recess and lid edge. The trunk recess crown is fitted to the original depth, with original vertices and perimeter folds retained. Both rear side window dividers follow their glazing. Original roof grooves define the closed front sunroof, narrow front glass and seal while the rear roof and side rails retain paint. Original lamp/wheel/glass geometry and textures are preserved. The Canvas fallback has lower grille fidelity.'
 };
 fs.writeFileSync(sourceMetadataPath, JSON.stringify(sourceMetadata, null, 2) + '\n');
 console.log(JSON.stringify({ id: 'g70', triangles, fallbackTriangles, runtimeBytes: summary.runtimeBytes, bounds }));

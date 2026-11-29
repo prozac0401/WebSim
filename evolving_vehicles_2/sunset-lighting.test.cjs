@@ -75,7 +75,12 @@ test('the reflected horizon moves across glossy body paint and preserves factory
   const sky = {x: 10, y: 0, z: 0}, ground = {x: 10, y: 0, z: 5};
   const shaded = (eye, finish, material = 'paint') => lighting.shadeVehicle(glossy.hex, material, panel, eye, finish);
   const bright = rgb(shaded(sky, glossy)), dark = rgb(shaded(ground, glossy));
-  assert.ok(bright.every((v, i) => v > dark[i] + 45), 'a moving sky reflection reads on the black pigment');
+  // RGB measured with the same black panel before the gloss change and at full polish.
+  const original = [23, 26, 32], polishedSky = [93, 101, 111], polishedGround = [20, 23, 28];
+  for (let i = 0; i < 3; i++) {
+    assert.ok(Math.abs(bright[i] - (original[i] + polishedSky[i]) / 2) <= 1);
+    assert.ok(Math.abs(dark[i] - (original[i] + polishedGround[i]) / 2) <= 1);
+  }
   for (const eye of [sky, ground]) {
     assert.equal(shaded(eye, matte), shaded(eye, undefined));
     for (const material of ['glass', 'trim', 'rubber', 'light']) {
@@ -117,4 +122,27 @@ test('the GR86 Canvas mesh lights its cabin windows while preserving headlamp an
   assert.ok(windows > 200 && headlamps > 100 && tail > 100);
   assert.ok(faces.slice(index).every(face => face.material === 'trim'));
   assert.equal(faces.length - index, covers.length);
+});
+
+test('all four M2 paints retain the previous full clearcoat in sky and ground reflections', () => {
+  const paints = require('./vehicle-paints.js').get('bmw_m2');
+  const references = {C16:['#64c0f4','#115274'], '300':['#ffffff','#85919d'],
+    '475':['#6b7584','#171b22'], B39:['#9dadbe','#3b444c']};
+  const panel = [{x:0,y:-1,z:0},{x:0,y:1,z:0},{x:0,y:0,z:3}];
+  for (const paint of paints) {
+    const colors = [{x:10,y:0,z:0},{x:10,y:0,z:5}].map(eye =>
+      lighting.shadeVehicle(paint.hex,'paint',panel,eye,paint));
+    assert.deepEqual(colors, references[paint.code]);
+  }
+});
+
+test('black pillar lacquer follows the viewer independently of the body finish', () => {
+  const panel = [{x:0,y:-1,z:0},{x:0,y:1,z:0},{x:0,y:0,z:3}];
+  const finishes = require('./vehicle-paints.js').get('g80');
+  const glossy = finishes.find(p => p.finish === 'metallic'), matte = finishes.find(p => p.finish === 'matte');
+  const colors = finish => [{x:10,y:0,z:0},{x:10,y:0,z:5}].map(eye =>
+    lighting.shadeVehicle('#151516','gloss-black',panel,eye,finish));
+  const [sky, ground] = colors(glossy);
+  assert.deepEqual(colors(matte), [sky,ground]);
+  assert.ok(rgb(sky)[2] > rgb(ground)[2] + 15);
 });

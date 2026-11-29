@@ -6,12 +6,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 import { gzipSync } from 'node:zlib';
+import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { pathToFileURL, fileURLToPath } from 'node:url';
+import { preservePanelIndices } from './preserve-panel-indices.mjs';
 const require = createRequire(path.resolve('output/model-tools/package.json'));
 const { NodeIO } = await import(pathToFileURL(require.resolve('@gltf-transform/core')));
 const { ALL_EXTENSIONS } = await import(pathToFileURL(require.resolve('@gltf-transform/extensions')));
-const { weld, simplify } = await import(pathToFileURL(require.resolve('@gltf-transform/functions')));
+const { weld, simplifyPrimitive } = await import(pathToFileURL(require.resolve('@gltf-transform/functions')));
 const { MeshoptSimplifier } = await import(pathToFileURL(require.resolve('meshoptimizer')));
 const draco = require('draco3dgltf');
 const { mat3, vec3 } = require('gl-matrix');
@@ -34,6 +36,11 @@ const definitions = [
     // Source front headlamps occupy X=-2.33..-1.94 metres; rear lamps X=1.83..2.34.
     forwardAxis: 0, forwardSign: -1, lateralAxis: 2,
     expectedLength: [4.75, 4.95], expectedHeight: [1.70, 1.88],
+    // The lower fascia around the plate and the side intakes is one outer
+    // sheet per side. Preserve the rounded lip and its original shading normals.
+    panels: ['71122P6000_001', '71122P6000_002'].map(node => ({
+      node, material: 'ZGE', sourceFaces: 135708, ranges: [[24030, 26537]]
+    })),
     frontNode: /Headlamp_Front/, rearNode: /^rearlamp_set1_housing/
   },
   {
@@ -45,6 +52,11 @@ const definitions = [
     // Source hybrid headlights occupy Z=2.36..2.83; liftback occupies Z=-2.26..-1.86.
     forwardAxis: 2, forwardSign: 1, lateralAxis: 0,
     expectedLength: [5.15, 5.40], expectedHeight: [1.90, 2.08],
+    // Four disconnected outer door skins in the original STARIA_COMMON paint.
+    // Each sliding door spans two disjoint index ranges in the source GLB.
+    panels: [{ node: 'STARIA_COMMON', material: 'YAC', sourceFaces: 27696,
+      ranges: [[15737,15807],[18695,19401], [16513,16593],[22659,23367],
+        [19565,20361],[24486,25282]] }],
     frontNode: /^VARIANTGROUP_HYBRID_HEADLIGHTS$/, rearNode: /^BODYTYPE_LIFTBACK_COMMON$/
   }
 ];
@@ -170,15 +182,40 @@ function save(definition, primitives, sourceBounds, selection) {
   console.log(definition.id, `${primitives.length} primitives, ${payload.triangles} triangles, ${textures.length} textures`, summary.validation);
 }
 
-for (const definition of definitions) {
+// A single-model build needs only that model's original configurator asset.
+const requested = process.argv[2];
+assert(!requested || definitions.some(d => d.id === requested), 'Expected santafe or staria');
+for (const definition of definitions.filter(d => !requested || d.id === requested)) {
   const doc = await io.read(path.join(dir, definition.id, definition.file));
   const config = JSON.parse(fs.readFileSync(path.join(dir, definition.id, 'config.json')));
   const before = selectedNodes(doc, config, definition.option);
   const sourceBounds = worldBounds(before.nodes);
-  await doc.transform(weld(), simplify({ simplifier: MeshoptSimplifier, ratio: .3, error: .00045 }));
+  await doc.transform(weld());
+  const panels = new Map();
+  for (const panel of definition.panels || []) {
+    const node = before.nodes.find(n => n.getName() === panel.node);
+    const matches = node?.getMesh().listPrimitives().filter(p => p.getMaterial()?.getName() === panel.material);
+    assert.equal(matches?.length, 1, 'Recheck manufacturer panel ' + panel.node + '/' + panel.material);
+    panels.set(matches[0], panel);
+  }
+  for (const mesh of doc.getRoot().listMeshes()) for (const primitive of mesh.listPrimitives()) {
+    const panel = panels.get(primitive);
+    const simplifier = panel ? {
+      simplify(indices, ...options) {
+        assert.equal(indices.length, panel.sourceFaces * 3, 'Recheck source faces of ' + panel.node);
+        const [reduced, error] = MeshoptSimplifier.simplify(indices, ...options);
+        return [preservePanelIndices(indices, reduced, panel.ranges), error];
+      }
+    } : MeshoptSimplifier;
+    simplifyPrimitive(primitive, { simplifier, ratio: .3, error: .00045 });
+  }
   const selection = selectedNodes(doc, config, definition.option), primitives = [];
   for (const node of selection.nodes) for (const primitive of node.getMesh().listPrimitives()) {
     primitives.push({ ...transformGeometry(primitive, node.getWorldMatrix(), definition, sourceBounds), name: node.getName(), ...appearance(primitive, definition) });
   }
   save(definition, primitives, sourceBounds, selection.resolved);
+  if (definition.id === 'santafe') {
+    // Ship the Korean 21-inch wheel option with every fresh body conversion.
+    execFileSync(process.execPath, [path.join(dir, 'build-wheel-variants.mjs')], { stdio: 'inherit' });
+  }
 }

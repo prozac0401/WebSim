@@ -1600,3 +1600,11 @@ Original prompt: 다음 시뮬레이터를 만들어 보려고 해요. 기존 �
 - 공장 유광 78종의 클리어코트에 하늘과 낮은 해의 반사를 강화했다. G80 유광과 순정 무광을 동일한 위치·조명에서 확인했다. 유광의 밝은 도장부가 선명해졌고 도장 재질만 바꾼 비교에서는 무광의 세 시점이 픽셀까지 일치했다. [도장 비교](evolving_vehicles_2/qa/nordschleife-factory-paint-comparison.webp)
 - 자동변속기 순항과 가속 준비를 분리했다. 출고 수프라는 30 km/h를 3단 약 1,640 rpm으로 유지하고, 완만한 가속 중 4단에서 3단·2단으로 내려와 60 km/h 전에 변속을 끝냈다. 8단 자동 및 DCT의 실제 기어 선택, 수동·무단·전기 구동, BTG 재진입을 검증했다.
 - G80은 MY26 2.5T Advanced AWD 제조사 원본의 보닛만 표면 방향을 고려해 다시 경량화했다. 보닛 삼각형은 2,850개에서 4,817개로 늘었고, 원본 대비 반사에 쓰는 표면 방향 오차의 95백분위는 9.03°에서 0.55°로 줄었다. Canvas 모형에서도 앞유리와 보닛 단면의 기울기를 분리해 가로 함몰을 바로잡았다. [G80 보닛 반사 비교](evolving_vehicles_2/qa/g80-hood-comparison.webp) · [제네시스 외관 자료](https://newsroom.genesis.com/genesis-unveils-newly-designed-g80/)
+
+## 2026-11-29 EV2 도장 광택과 외판 반사
+
+- 일반 유광 도장은 처음과 강화 버전의 중간 광택으로 조정했다. BMW M2는 네 가지 출고색 모두 강화 버전의 반사를 유지한다. 동일한 실차 시점 렌더에서 G80 무광과 M2 네 가지 도장을 각각 기준 버전과 대조했다.
+- 스타리아 앞문·슬라이딩 도어와 아이오닉 5의 네 문, 싼타페 번호판 양옆 전면 범퍼, 모닝 운전석 앞뒤 문 사이를 원본 표면과 대조해 복원했다. 모닝 조수석은 기준 화면과 픽셀이 일치한다. [도어와 범퍼 비교](evolving_vehicles_2/qa/door-and-bumper-surfaces.webp)
+- 카니발 후드와 테일게이트, 뒤 범퍼, 양쪽 도어 하단, 앞뒤 휀더에 원본 곡면을 적용했다. 휠 아치와 캐릭터 라인을 따라 삼각형의 위치·법선·UV를 검사했다. [카니발 외판 비교](evolving_vehicles_2/qa/carnival-hood-doors-tailgate.webp)
+- G80 뒤 번호판 주위와 앞 휀더, 뒤 쿼터패널과 주유구 덮개를 반사 방향에 맞춰 다시 경량화했다. G80과 G70의 검정 필러에는 차체 색과 독립된 유광 재질을 적용했다. [G80·카니발 휀더 비교](evolving_vehicles_2/qa/g80-and-carnival-fenders.webp)
+- G70은 뒤 범퍼와 트렁크 리드의 좌우 굴곡을 정리했다. 뒤 도어의 가는 유리 분할바 위치와 기울기는 동시대 실차 측면의 휠베이스와 창틀을 기준으로 맞췄다. 가로 파팅선 앞에는 닫힌 가동 선루프 유리를 표현했다. [제네시스 외판·필러·루프 비교](evolving_vehicles_2/qa/genesis-rear-and-pillars.webp) [초기형 G70 사용설명서, 3–31쪽](https://www.genesis.com/content/dam/genesis/au/en/documents/owners-manual/g70/Genesis-G70-IK-2018-2020-owners-manual.pdf)

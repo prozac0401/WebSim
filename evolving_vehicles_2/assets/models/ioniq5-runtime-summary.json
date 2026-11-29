@@ -18,7 +18,7 @@
       1.638833999633789
     ]
   },
-  "triangles": 69110,
+  "triangles": 69862,
   "primitives": [
     {
       "indexType": 2,
@@ -34,7 +34,7 @@
           1.5629615783691406
         ]
       },
-      "triangles": 2876,
+      "triangles": 3628,
       "name": "ExteriorBaseModel",
       "materialName": "AtlasWhiteMatte",
       "color": [

@@ -29,13 +29,18 @@
   "sourceLocalPath": "output/free-models/g70/g70-lucas-original.glb",
   "buildCommand": "node evolving_vehicles_2/assets/models/build-free-g70.mjs",
   "conversion": {
-    "mainTriangles": 303581,
-    "paintTriangles": 92555,
-    "fallbackTriangles": 4689,
-    "runtimeBytes": 11342340,
-    "runtimeSha256": "abd9b30fc2170557bcf994a5dfae0d521e9b32922b023ca3d585f6d520ec8e50",
-    "quality": "Main mesh preserves the original 33,915-triangle grille lattice. Exterior chrome, mirror/pillar pieces and rear exhaust/diffuser use ratio 0.25 / relative error 0.00012. Original painted panels, lamp/wheel/glass buffers and textures are unchanged. Material groups are split without moving vertices. The 4,689-triangle Canvas fallback retains its original coarse geometry and has lower grille fidelity.",
-    "validation": "Dedicated geometry/material/provenance regressions and final production WebGL front, side, rear, red-body and fallback captures reviewed on 2026-10-20. No driving physics or vehicle specifications changed."
+    "mainTriangles": 312986,
+    "paintTriangles": 97485,
+    "fallbackTriangles": 5707,
+    "runtimeBytes": 11626736,
+    "runtimeSha256": "8227f244165cffb416df8d62eb5044d667d7846eec70a86854e7246b7c502638",
+    "quality": "Main mesh preserves the original 33,915-triangle grille lattice. Exterior chrome, mirror/pillar pieces and rear exhaust/diffuser use ratio 0.25 / relative error 0.00012. Rear bumper Paint3 and trunk Paint5 use normal-aware simplification on both mesh levels, retaining the original plate recess and lid edge. The trunk recess crown is fitted to the original depth, with original vertices and perimeter folds retained. Both rear side window dividers follow their glazing. Original roof grooves define the closed front sunroof, narrow front glass and seal while the rear roof and side rails retain paint. Original lamp/wheel/glass geometry and textures are preserved. The Canvas fallback has lower grille fidelity.",
+    "validation": "Source-position and normal regression tests, unchanged exterior buffers, both divider meshes and same-angle WebGL captures of the rear and both flanks.",
+    "rearWindowReference": {
+      "dimensionedProfile": "https://www.auto-brochures.com/makes/genesis/G70/Genesis_int%20G70_2019.pdf#page=26",
+      "genesisNYIAS2018Photo26": "https://content.presspage.com/uploads/2934/3b3e1271-1c81-4393-8660-438350510b43/180328-genesispremieresthe2019g70atthenewyorkinternationalautoshow-26.jpg"
+    },
+    "sunroofReference": "https://www.auto-brochures.com/makes/genesis/G70/Genesis_int%20G70_2019.pdf#page=23"
   },
   "visualReferences": {
     "purpose": "Pre-facelift identity and selective finish/detail review; independent artist geometry retained, not manufacturer CAD.",

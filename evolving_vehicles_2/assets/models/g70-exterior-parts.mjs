@@ -1,5 +1,5 @@
 /* Selective material boundaries in the attributed, fixed-hash G70 source.
- * Runtime +X forward / +Y right / +Z up, metres. No geometry is moved.
+ * Runtime +X forward / +Y right / +Z up, metres.
  * Components are joined by quantized position to cross normal/UV seams. */
 const decode=(s,T)=>{const b=Buffer.from(s,'base64');return new T(b.buffer,b.byteOffset,b.byteLength/T.BYTES_PER_ELEMENT);};
 const encode=a=>Buffer.from(a.buffer,a.byteOffset,a.byteLength).toString('base64');
@@ -70,8 +70,122 @@ function split(p,kind){
   return result;
  });
 }
+// Clip in the plane of each source triangle, preserving normals, UVs and
+// winding along the cut. Both the roof and the quarter-window seals use it.
+function clip(polygon,distance){
+ const out=[];
+ for(let i=0;i<polygon.length;i++){
+  const a=polygon[i],b=polygon[(i+1)%polygon.length],da=distance(a),db=distance(b);
+  if(da>=0)out.push(a);
+  if((da<0)!==(db<0))out.push(a.map((n,k)=>n+(b[k]-n)*da/(da-db)));
+ }
+ return out;
+}
+
+// Object_30 contains the pressed grooves of the closed sunroof in the same
+// paint material as the antenna-side rear roof. The separate Object_24 rails
+// are already painted. Split the original surface so the glass stays flush.
+function splitRoof(part){
+ const v=decode(part.vertices,Float32Array),ix=decode(part.indices,part.indexType===2?Uint16Array:Uint32Array);
+ const groups=new Map();
+ // Long triangles next to the rear gasket inherited its steep side-wall
+ // normals. Fit the smooth crown on both banks of the groove (960 measured
+ // points) so a glancing reflection follows the seal continuously.
+ function sealNormal(p){
+  const x=p[0]+.6125,y=p[1]-.000945,edge=Math.abs(x);
+  if(edge>=.125||p[2]<1.2)return p;
+  const fade=Math.min(1,(.125-edge)/.055),weight=fade*fade*(3-2*fade);
+  const dx=.05287-.21594*x+.03553*y*y,dy=2*y*(-.09187+.03553*x)+.13549*y**3;
+  const len=Math.hypot(dx,dy,1),normal=[-dx/len,-dy/len,1/len];
+  const n=normal.map((target,i)=>p[3+i]+weight*(target-p[3+i])),norm=Math.hypot(...n);
+  const result=p.slice();
+  for(let k=0;k<3;k++)result[k+3]=n[k]/norm;
+  return result;
+ }
+ function add(role,polygon){
+  if(polygon.length<3)return;
+  let group=groups.get(role);
+  if(!group){group={vertices:[],indices:[],ids:new Map(),bounds:{min:[Infinity,Infinity,Infinity],max:[-Infinity,-Infinity,-Infinity]}};groups.set(role,group);}
+  const local=polygon.map(p=>{
+   const point=sealNormal(p);
+   const key=point.map(Math.fround).join(',');
+   if(!group.ids.has(key)){
+    group.ids.set(key,group.ids.size);group.vertices.push(...point);
+    for(let n=0;n<3;n++){group.bounds.min[n]=Math.min(group.bounds.min[n],point[n]);group.bounds.max[n]=Math.max(group.bounds.max[n],point[n]);}
+   }
+   return group.ids.get(key);
+  });
+  for(let k=1;k+1<local.length;k++)if(local[0]!==local[k]&&local[0]!==local[k+1]&&local[k]!==local[k+1])group.indices.push(local[0],local[k],local[k+1]);
+ }
+ function assign(polygon,distance,role){
+  if(polygon.every(p=>distance(p)<0))return polygon;
+  if(polygon.every(p=>distance(p)>=0)){add(role,polygon);return [];}
+  add(role,clip(polygon,distance));
+  return clip(polygon,p=>-distance(p));
+ }
+ const front=p=>p[0]-(.201-.151*(p[1]-.000945)**2);
+ // Inner edge of the side seal, sampled along the existing roof-to-rail join.
+ const widths=[[-.615,.479],[-.45,.484],[-.25,.491],[-.05,.501],[.05,.509],[.15,.519],[.20,.526],[.31,.545]];
+ function outsideSeal(p,side){
+  const i=widths.findIndex((k,n)=>n>0&&p[0]<=k[0]);
+  if(i<1)return -1;
+  const [ax,ay]=widths[i-1],[bx,by]=widths[i];
+  return side*(p[1]-.000945)-(ay+(by-ay)*(p[0]-ax)/(bx-ax));
+ }
+ for(let i=0;i<ix.length;i+=3){
+  let poly=Array.from(ix.subarray(i,i+3),index=>Array.from(v.subarray(index*8,index*8+8)));
+  if(poly[0][2]<1.2){add('original',poly);continue;}
+  poly=assign(poly,p=>-.6155-p[0],'original');
+  poly=assign(poly,p=>-.6095-p[0],'sunroof-seal');
+  poly=assign(poly,p=>outsideSeal(p,-1),'sunroof-seal');
+  poly=assign(poly,p=>outsideSeal(p,1),'sunroof-seal');
+  poly=assign(poly,p=>front(p)-.0025,'sunroof-front-glass');
+  poly=assign(poly,p=>front(p)+.0025,'sunroof-seal');
+  add('sunroof-glass',poly);
+ }
+ return [...groups].map(([role,{vertices,indices,bounds}])=>{
+  const original=role==='original',seal=role==='sunroof-seal';
+  return {...part,name:part.name+'__'+role,sourcePart:part.name,exteriorRole:role,
+   ...(!original&&{materialName:seal?'sunroof_weatherstrip':'sunroof_glazing',material:seal?2:1,paint:false,alpha:1,
+    color:seal?[.026,.029,.032]:[.043,.058,.070]}),bounds,triangles:indices.length/3,indexType:2,
+   vertices:encode(new Float32Array(vertices)),indices:encode(new Uint16Array(indices))};
+ });
+}
+// The artist mesh joins each moving rear window and its fixed quarter light
+// into one pane. Cut the divider footprint out of that curved surface. Clipping
+// each front face also ends the strip exactly at the two modelled window rails.
+function rearWindowDivider(glass){
+ const v=decode(glass.vertices,Float32Array),ix=decode(glass.indices,glass.indexType===2?Uint16Array:Uint32Array);
+ const vertices=[],indices=[],bounds={min:[Infinity,Infinity,Infinity],max:[-Infinity,-Infinity,-Infinity]};
+ // The period specifications side elevation and Genesis NYIAS photo 26 place
+ // the beltline end about 0.135 wheelbases ahead of the rear axle. The roof end
+ // is only 16 mm farther aft. Each end is clipped to its own side's window seal.
+ const lowerX=-.900,upperX=-.916,lowerZ=.975,upperZ=1.252;
+ const distance=p=>p[0]-(lowerX+(upperX-lowerX)*(p[2]-lowerZ)/(upperZ-lowerZ));
+ for(let i=0;i<ix.length;i+=3){
+  const corners=Array.from(ix.subarray(i,i+3),n=>Array.from(v.subarray(n*8,n*8+8)));
+  const side=Math.sign(corners[0][1]);
+  if(corners.reduce((sum,p)=>sum+p[4]*side,0)<1.5)continue;
+  const polygon=clip(clip(corners,p=>.012-distance(p)),p=>.012+distance(p));
+  if(polygon.length<3)continue;
+  const start=vertices.length/8;
+  for(const p of polygon){
+   p[1]+=side*.003;
+   const length=Math.hypot(p[3],p[4],p[5]);
+   for(let a=0;a<3;a++){p[a+3]/=length;bounds.min[a]=Math.min(bounds.min[a],p[a]);bounds.max[a]=Math.max(bounds.max[a],p[a]);}
+   vertices.push(...p);
+  }
+  for(let k=1;k+1<polygon.length;k++)indices.push(start,start+k,start+k+1);
+ }
+ if(!indices.length)throw Error('G70 rear divider did not meet the rear door glass');
+ return {name:glass.name+'__rear-window-divider',sourcePart:glass.name,exteriorRole:'rear-window-divider',
+  materialName:'rear_window_divider',material:1,color:colors.dark,alpha:1,paint:false,
+  vertices:encode(new Float32Array(vertices)),indices:encode(new Uint16Array(indices)),indexType:2,triangles:indices.length/3,bounds};
+}
 export function refineG70Exterior(primitives){
  return primitives.flatMap(p=>{
+  if(p.name==='Object_30'&&p.materialName==='Paint8')return splitRoof(p);
+  if(p.name==='Object_59'&&p.materialName==='window_glass0')return [p,rearWindowDivider(p)];
   if(p.materialName==='Material__297')return[{...p,color:colors.dark,exteriorRole:'grille-backing'}];
   if(p.materialName==='Material__275')return split(p,'rear-exhaust');
   if(p.materialName==='Material__306')return split(p,'rear-diffuser');

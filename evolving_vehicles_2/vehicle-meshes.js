@@ -240,6 +240,11 @@
       const pts=[[-.355,.73],[-.285,.974],[-.20,.976],[-.24,.704]];
       face(pts.map(([x,z])=>sidePoint(x,z,side,.016)),'#1c2428',null,.4,'plastic');
     }
+    if(id==='g80')for(const side of [-1,1])for(let i=1;i<m.glass.length;i++){
+      // The B-pillar and quarter-window divider follow the adjoining panes.
+      const rear=m.glass[i-1],front=m.glass[i];
+      face([rear[3],rear[2],front[1],front[0]].map(([x,z])=>sidePoint(x,z,side,.014)),'#151516',null,.4,'gloss-black');
+    }
     function roundedOutline(source){
       if(angular)return source;
       const fraction=m.type==='box'?.10:.055,out=[];

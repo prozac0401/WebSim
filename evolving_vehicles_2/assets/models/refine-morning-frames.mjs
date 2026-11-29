@@ -6,8 +6,9 @@
 import fs from 'node:fs';import path from 'node:path';import vm from 'node:vm';
 import assert from 'node:assert/strict';import {fileURLToPath} from 'node:url';
 import {gzipSync,gunzipSync} from 'node:zlib';
-const here=path.dirname(fileURLToPath(import.meta.url)),input=process.argv[2]||path.join(here,'morning-runtime.js'),output=process.argv[3]||here;
-let data;vm.runInNewContext(fs.readFileSync(input,'utf8'),{ManufacturerModels:{registerCompressed:s=>data=JSON.parse(gunzipSync(Buffer.from(s,'base64')))}});
+
+const here=path.dirname(fileURLToPath(import.meta.url));
+export function refineMorningFrames(data){
 if(data.source.windowFrameFinish)throw Error('Morning window frames were already separated; rebuild the original source first.');
 const black=data.primitives.find(p=>p.name==='Mesh221_2').color;
 const b64=a=>Buffer.from(a.buffer,a.byteOffset,a.byteLength).toString('base64');
@@ -63,8 +64,17 @@ data.primitives=data.primitives.flatMap(p=>{
  });
 });
 data.source.windowFrameFinish={version:2,description:'Connected door perimeter frames/B pillars use body paint; separate rear window dividers, mirror housings and delta plastics are black. Original vertex positions, normals, UVs, glass and interior are preserved.',triangles:stats.doorFrame,parts:stats};
+
+return data;
+}
+
+if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
+const input=process.argv[2]||path.join(here,'morning-runtime.js'),output=process.argv[3]||here;
+let data;vm.runInNewContext(fs.readFileSync(input,'utf8'),{ManufacturerModels:{registerCompressed:s=>data=JSON.parse(gunzipSync(Buffer.from(s,'base64')))}});
+refineMorningFrames(data);
 fs.mkdirSync(output,{recursive:true});fs.writeFileSync(path.join(output,'morning-runtime.js'),'/* Manufacturer source geometry; see assets/models/README.md and SOURCES.json. */\nManufacturerModels.registerCompressed('+JSON.stringify(gzipSync(JSON.stringify(data),{level:9}).toString('base64'))+');\n');
 const summary=JSON.parse(fs.readFileSync(path.join(here,'morning-runtime-summary.json'),'utf8'));
 summary.source=data.source;summary.primitives=data.primitives.map(({vertices,indices,texture,...p})=>({...p,textureBytes:(texture||data.textures?.[p.textureIndex])?.length||0}));
 fs.writeFileSync(path.join(output,'morning-runtime-summary.json'),JSON.stringify(summary,null,2)+'\n');
-console.log(JSON.stringify({output,...stats,primitives:data.primitives.length}));
+console.log(JSON.stringify({output,...data.source.windowFrameFinish.parts,primitives:data.primitives.length}));
+}

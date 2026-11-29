@@ -12,7 +12,9 @@ test('all thirteen selectable exteriors expose isolated paint while wheel, lamp 
   for(const key of ['primitives','fallbackPrimitives']){if(!source[key])continue;assert.equal(out[key].length,source[key].length,id+' primitive count');
    const paint=out[key].filter(p=>p.paint);assert.ok(paint.length,id+' '+key+' has painted body');
    for(let i=0;i<source[key].length;i++){const a=source[key][i],b=out[key][i];assert.equal(b.vertices,a.vertices);assert.equal(b.indices,a.indices);assert.equal(b.texture,a.texture);if(!(id==='g70'&&a.name==='Object_15'))assert.equal(b.alpha,a.alpha);
-    if(!b.paint&&!(id==='g70'&&/^(?:Object_15|Object_31|Object_33__grille-frame|Object_5[4-7]__window-frame)$/.test(a.name)))assert.equal(b,a,id+' immutable nonpaint '+a.name);
+    const pillar=id==='g80'&&a.name==='82250T1000_1'||id==='g70'&&['b-pillar','rear-window-divider'].includes(a.exteriorRole);
+    if(pillar){assert.equal(b.material,2.25);assert.equal(b.paint,false);assert.deepEqual(b.color,a.color);}
+    else if(!b.paint&&!(id==='g70'&&/^(?:Object_15|Object_31|Object_33__grille-frame|Object_5[4-7]__window-frame)$/.test(a.name)))assert.equal(b,a,id+' immutable nonpaint '+a.name);
     if(b.paint){assert.equal(b.material,0);assert.ok(!b.wheel&&!b.drl&&!b.drlCover&&!b.photoProjected);assert.ok(!b.texture,'no original pigment texture multiplies the replacement color');}
    }
   }
