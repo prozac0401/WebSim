@@ -290,7 +290,7 @@ test('both chase views anticipate each side of Monza Rettifilo in driving order'
     r.setView(mode);
     const straight=frameAt(300),entry=frameAt(590),change=frameAt(620),exit=frameAt(650);
     near(straight.centerX,.5,.02);
-    assert(entry.centerX<.45 && change.centerX<.5 && exit.centerX>.55,mode+' anticipates right, then left');
+    assert(entry.centerX<.495 && change.centerX<.5 && exit.centerX>.505,mode+' anticipates right, then left');
     assert(change.lookAheadM<entry.lookAheadM && entry.lookAheadM<straight.lookAheadM);
     for(const distance of [590,650]){
       const info=frameAt(distance),camera=r._interactionCamera();
@@ -301,6 +301,52 @@ test('both chase views anticipate each side of Monza Rettifilo in driving order'
     r.orbit(Math.PI/.007,0);
     const rearFacing=r.getState().followCamera;
     near(rearFacing.centerX,.5);near(rearFacing.centerY,.64);
+  }
+});
+
+test('the car stays near the centre without a fast sideways sweep through linked turns', t => {
+  const previous = global.DrivingPose;
+  t.after(() => { if (previous === undefined) delete global.DrivingPose; else global.DrivingPose = previous; });
+  global.DrivingPose = require('./driving-pose.js');
+  const Race = require('./race-engine.js'), circuits = require('./circuits.js');
+  const courses = [['monza', 580, 695, 16], ['de-20832', 5170, 5350, 26]];
+  for (const [id, start, end, speed] of courses) {
+    const race = new Race({circuit: circuits.find(c => c.id === id), vehicleIds:['supra'], racingLine:true, touristEntry:false});
+    const car = race.cars[0];
+    for (const [width, height] of [[900,565], [390,844]]) for (const mode of ['follow','follow-classic']) for (const playback of [1,2]) {
+      const distancePerSecond = speed * playback;
+      const checkpoints = [];
+      for (const cadence of [[1/60], [1/30, 1/45, 1/90]]) {
+        const {renderer:r} = fixture();
+        r.race = race; r.width = width; r.height = height;
+        const origin = start - 60, duration = (end - origin) / distancePerSecond;
+        car.distance = origin; car.speed = speed; r.setView(mode);
+        const projectedCarX = () => {
+          const camera = r._interactionCamera(), body = r._followSample(car, car.distance);
+          return r._project(body, camera).x / width;
+        };
+        let last = projectedCarX(), min = 1, max = 0, peakRate = 0, time = 0, frame = 0;
+        const positions = [];
+        while (time < duration - 1e-9) {
+          const checkpoint = Math.min(duration, Math.floor(time + 1e-8) + 1);
+          const dt = Math.min(checkpoint - time, cadence[frame++ % cadence.length]);
+          time += dt; car.distance = origin + time * distancePerSecond; r.advanceCamera(dt);
+          const x = projectedCarX();
+          if (car.distance >= start) {
+            min = Math.min(min, x); max = Math.max(max, x);
+            peakRate = Math.max(peakRate, Math.abs(x - last) / dt);
+          }
+          if (Math.abs(time - checkpoint) < 1e-8) positions.push(x);
+          last = x;
+        }
+        const context = id + ' ' + mode + ' ' + width + '×' + height + ' ' + playback + 'x';
+        assert(min < .495 && max > .505, context + ' shows both sides of the turn');
+        assert(min > .425 && max < .575, context + ' projected car range ' + min + '..' + max);
+        assert(peakRate < .25, context + ' lateral speed in frame widths per second ' + peakRate);
+        if (checkpoints.length) positions.forEach((x,i) => near(x,checkpoints[i],.005));
+        else checkpoints.push(...positions);
+      }
+    }
   }
 });
 
