@@ -100,6 +100,39 @@ test('every ticket island and every lane sits on the paved fan; the parking apro
   for(const f of paved)for(const p of f.vertices)assert(Number.isFinite(p.z));
   assert.equal(sceneAPI.build(null),null);
 });
+test('the return-lane asphalt follows the terrain folds before the forecourt',()=>{
+  const lane=route.returnRoute,gate=route.gates[1];
+  const triangles=parts('asphalt').filter(f=>f.vertices.some(v=>{
+    const s=local(v,gate).along;return s> -175&&s< -48;
+  })).flatMap(f=>f.vertices.slice(2).map((c,i)=>{
+    const a=f.vertices[0],b=f.vertices[i+1];
+    return {a,b,c,minX:Math.min(a.x,b.x,c.x),maxX:Math.max(a.x,b.x,c.x),
+      minY:Math.min(a.y,b.y,c.y),maxY:Math.max(a.y,b.y,c.y)};
+  }));
+  function deckHeight(x,y){
+    let highest=-Infinity;
+    for(const {a,b,c,minX,maxX,minY,maxY} of triangles){
+      if(x<minX||x>maxX||y<minY||y>maxY)continue;
+      const ux=b.x-a.x,uy=b.y-a.y,vx=c.x-a.x,vy=c.y-a.y,det=ux*vy-uy*vx;
+      if(Math.abs(det)<1e-10)continue;
+      const u=((x-a.x)*vy-(y-a.y)*vx)/det,v=(ux*(y-a.y)-uy*(x-a.x))/det;
+      if(u>=-1e-8&&v>=-1e-8&&u+v<=1+1e-8)highest=Math.max(highest,a.z+u*(b.z-a.z)+v*(c.z-a.z));
+    }
+    return highest;
+  }
+  let count=0;
+  for(let s=lane.gateDistance-170;s<lane.gateDistance-52;s+=.37){
+    const p=lane.sample(s);
+    for(let across=-1.6;across<=1.6;across+=.2){
+      const x=p.x-Math.sin(p.angle)*across,y=p.y+Math.cos(p.angle)*across;
+      if(edge(p.centerS,x,y).distance<2)continue;
+      const clearance=deckHeight(x,y)-terrain.sampleHeight(x,y);
+      assert(clearance>.025&&clearance<.12,'deck clearance '+clearance+' at '+s+', '+across);
+      count++;
+    }
+  }
+  assert(count>3500);
+});
 test('each selected lane opens its own boom while both adjacent ticket lanes stay closed',()=>{
   const allDown=scene.armFaces(0);
   assert.strictEqual(scene.armFaces(0,'left'),allDown);

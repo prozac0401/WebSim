@@ -65,11 +65,33 @@
     function strip(branch,from,to,left,right,fill,kind,lift=0) {
       const n=Math.ceil((to-from)/2);
       if(!n)return;
+      function panel(s0,s1,left,right,a,b,c,d,depth){
+        const vertices=[a,c,d,b];
+        if(kind==='asphalt'&&vertices.every(p=>inRing(p,apron)))return;
+        // A bank seam can run diagonally through a road panel. Follow the
+        // sampled ground on both shoulders, across the width and on the
+        // actual render diagonal, retaining broad faces on planar ground.
+        if(depth<4){
+          const s=(s0+s1)/2,y=(left+right)/2;
+          const leftMid=cross(branch,s,left,lift),rightMid=cross(branch,s,right,lift);
+          const startMid=cross(branch,s0,y,lift),endMid=cross(branch,s1,y,lift);
+          const center=cross(branch,s,y,lift);
+          const error=(p,u,v)=>Math.abs(p.z-(u.z+v.z)/2);
+          if(Math.max(error(leftMid,a,c),error(rightMid,b,d),error(startMid,a,b),
+            error(endMid,c,d),error(center,a,d))>.018){
+            panel(s0,s,left,y,a,startMid,leftMid,center,depth+1);
+            panel(s0,s,y,right,startMid,b,center,rightMid,depth+1);
+            panel(s,s1,left,y,leftMid,center,c,endMid,depth+1);
+            panel(s,s1,y,right,center,rightMid,endMid,d,depth+1);
+            return;
+          }
+        }
+        clippedStrip(vertices,fill,kind);
+      }
       let a=cross(branch,from,left,lift),b=cross(branch,from,right,lift);
       for(let i=1;i<=n;i++){
         const s=from+(to-from)*i/n,c=cross(branch,s,left,lift),d=cross(branch,s,right,lift);
-        const vertices=[a,c,d,b];
-        if(kind!=='asphalt'||!vertices.every(p=>inRing(p,apron)))clippedStrip(vertices,fill,kind);
+        panel(from+(to-from)*(i-1)/n,s,left,right,a,b,c,d,0);
         a=c;b=d;
       }
     }

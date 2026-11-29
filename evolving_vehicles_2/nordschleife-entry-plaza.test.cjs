@@ -75,3 +75,33 @@ test('the rounded pedestrian island holds the objects visible from the operating
   for(const f of feature('white-kiosk'))assert(f.vertices.every(p=>inside(p,entry.parkingApron)));
   assert(feature('roller-door').length&&feature('door').length&&feature('steps').length);
 });
+
+test('the two car parks and diner connect to the L93 roundabout without paving its central island',()=>{
+  const ground=new Set(['forecourt','access-road','l93-roundabout','l93-road','l93-access']);
+  const paint=plaza.faces.filter(f=>ground.has(f.plazaPart));
+  const covered=(u,v)=>paint.some(f=>inside(xy(u,v),f.vertices));
+  for(let v=12.13;v<64;v+=.5){
+    assert(covered(-42.69-(v-10)*.013,v),'public entrance at '+v);
+  }
+  for(const [u,v] of [[-68.5,11.3],[-61.4,12],[-53.2,15],[-47.3,13],[-42.2,13.3],
+    [-80,43.7],[-66.7,44.7],[-54.3,46.6],[-44.8,46.6],[-37.4,33.7],[-46.5,32.2],
+    [-45.3,63.2],[-31.7,71.2],[-48,90.5],[-62,77.1],[-22.6,74.5]]){
+    assert(covered(u,v),u+','+v+' lies on mapped access');
+    const p=xy(u,v);assert(plaza.contains(p.x,p.y),'clear of procedural trees');
+  }
+  for(const [u,v] of [[-43.2,77.5],[-62,4],[-18,64]]){
+    assert(!covered(u,v),'preserve grass at '+u+','+v);
+  }
+  assert(feature('splitter-mark').length&&feature('access-mark').length);
+});
+test('finished road triangles stay above the draped terrain between sampled vertices',()=>{
+  const paved=new Set(['forecourt','access-road','l93-roundabout','l93-road','l93-access','walkway']);
+  for(const f of plaza.faces.filter(f=>paved.has(f.plazaPart))){
+    const [a,b,c]=f.vertices;
+    for(let i=1;i<5;i++)for(let j=1;i+j<5;j++){
+      const u=i/5,v=j/5,x=a.x+u*(b.x-a.x)+v*(c.x-a.x),y=a.y+u*(b.y-a.y)+v*(c.y-a.y);
+      const z=a.z+u*(b.z-a.z)+v*(c.z-a.z);
+      assert(z-height(x,y)>.014,f.plazaPart+' terrain puncture at '+x+','+y);
+    }
+  }
+});
