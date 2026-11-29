@@ -1053,7 +1053,7 @@
         const turning=turnSide&&face.turnSide===turnSide&&!(face.turnStage>turnStage);
         if(brakeOnlyOverlay&&!brake&&!turning)continue;
         const wheel=face.wheel&&root.VehicleWheels?.localWheel(mesh,face.wheel),spin=wheel?root.VehicleWheels.angle(mesh,face.wheel,car):0;
-        const vertices=face.vertices.map(v=>transform(spin?root.VehicleWheels.rotate(v,wheel,spin,face.wheel.space==='mesh'?undefined:mesh.modelScale):v));let fill=face.fill;
+        const vertices=(turning&&face.turnVertices||face.vertices).map(v=>transform(spin?root.VehicleWheels.rotate(v,wheel,spin,face.wheel.space==='mesh'?undefined:mesh.modelScale):v));let fill=face.fill;
         // Reference meshes include physical trim ribbons. Skip their duplicate
         // stroke-only representation, and seal antialiased polygon seams below.
         if(root.VehicleMeshes&&!fill)continue;

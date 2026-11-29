@@ -145,7 +145,8 @@
   }
   const facing=Math.abs(normal[0])/(Math.hypot(...normal)||1);
   let channels;
-  if(bulb[3]<0)channels=[1,.60+.22*facing,.13+.19*facing*facing];
+  if(bulb[3]===-1)channels=bulb.slice(0,3).map(c=>c*(.98+.02*facing));
+  else if(bulb[3]<0)channels=[1,.60+.22*facing,.13+.19*facing*facing];
   else{
    const d2=(.30*(center[0]-bulb[0]))**2+(Math.abs(center[1])-bulb[1])**2+(center[2]-bulb[2])**2;
    const falloff=1/(1+d2/(bulb[3]*bulb[3])),facets=.32+.68*facing*facing,strength=falloff*(.45+.55*facets);
@@ -186,6 +187,12 @@
         for(let j=0;j<3;j++){const k=p.indices[i+j]*8;vertices.push({x:(p.vertices[k]+mesh.modelOffset[0])*mesh.modelScale[0],y:(p.vertices[k+1]+mesh.modelOffset[1])*mesh.modelScale[1],z:(p.vertices[k+2]+mesh.modelOffset[2])*mesh.modelScale[2]});}
         if(side<0)[vertices[1],vertices[2]]=[vertices[2],vertices[1]];
         const turnSide=p.canvasTurnEmitter?Math.sign(vertices[0].y):(lens?.side||0)*side;
+        let turnVertices;
+        if(turnSide&&p.turnPositions){
+         turnVertices=[];
+         for(let j=0;j<3;j++){const k=p.indices[i+j]*3;turnVertices.push({x:(p.turnPositions[k]+mesh.modelOffset[0])*mesh.modelScale[0],y:(p.turnPositions[k+1]+mesh.modelOffset[1])*mesh.modelScale[1],z:(p.turnPositions[k+2]+mesh.modelOffset[2])*mesh.modelScale[2]});}
+         if(side<0)[turnVertices[1],turnVertices[2]]=[turnVertices[2],turnVertices[1]];
+        }
         const glass=Number.isFinite(glassLimit)&&p.vertices[p.indices[i]*8]<glassLimit;
         let brakeLight=p.brakeLight;
         if(brakeLight?.sampleEmission){
@@ -193,7 +200,7 @@
          const strength=brakeLight.sampleEmission((v[a+1]+v[b+1]+v[c+1])/3,(v[a+2]+v[b+2]+v[c+2])/3);
          brakeLight={...brakeLight,tint:[.37,.025,.035].map((base,k)=>base+(brakeLight.tint[k]-base)*strength)};
         }
-        faces.push({vertices,fill,material:glass?'glass':material,...(p.drl?{drl:true}:{}),...(turnSide?{turnSide,turnPart:lens.part,turnStage:lens.stage}:{}),...(lens?.bulb?{turnFill:bulbFaceFill(p,i,lens.bulb)}:{}),...(brakeLight?{brakeLight}:{}),...(p.wheel?{wheel:p.wheel}:{})});
+        faces.push({vertices,fill,material:glass?'glass':material,...(p.drl?{drl:true}:{}),...(turnSide?{turnSide,turnPart:lens.part,turnStage:lens.stage,...(turnVertices?{turnVertices}:{})}:{}),...(lens?.bulb?{turnFill:bulbFaceFill(p,i,lens.bulb)}:{}),...(brakeLight?{brakeLight}:{}),...(p.wheel?{wheel:p.wheel}:{})});
        }
       }
       fallback={faces};

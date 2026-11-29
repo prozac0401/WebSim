@@ -243,7 +243,8 @@
           }else if(style==='morning'){
             for(let j=0;j<3;j++){
               const u=d.u-.056+j*.030;
-              highPanel(-1,mirror(rect(u,d.lo+.078+j*.004,u+.012,d.lo+.151-j*.003),s),'#67584b','glass',.020,'rear-indicator');
+              // Keep a visible break between adjacent lens flutes at this scale.
+              highPanel(-1,mirror(rect(u-.004,d.lo+.078+j*.004,u+.016,d.lo+.151-j*.003),s),'#67584b','glass',.020,'rear-indicator');
             }
           }else for(let j=0;j<3;j++)highStrip(-1,mirror([[d.u-.02+j*.035,d.lo+.06],[d.u-.02+j*.035,d.lo+.12]],s),.009);
         }

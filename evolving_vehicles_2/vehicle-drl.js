@@ -112,5 +112,66 @@
       {...data,daytimeLights:{mode:'mesh-light-guides',source:recipe.description},primitives:convert(data.primitives),...(data.fallbackPrimitives?{fallbackPrimitives:convert(data.fallbackPrimitives)}:{})};
     cache.set(data,result);cache.set(result,result);return result;
   }
-  const api={prepare,componentMask,compact};root.VehicleDRL=api;if(typeof module!=='undefined'&&module.exports)module.exports=api;
+  // Trace the edges of a physical diffuser in front elevation. Only its
+  // illuminated silhouette uses this aperture. Resting buffers and optics,
+  // including the unlit projector, keep their original indexed geometry.
+  function frontAperture(p,glass,spreadY,spreadZ){
+    if(p.turnPositions)return p;
+    const v=p.vertices,points=[],keys=new Map(),ids=[],edges=new Map();
+    for(let i=0;i<v.length;i+=8){
+      const key=[v[i],v[i+1],v[i+2]].map(x=>Math.round(x*1e5)).join(',');
+      if(!keys.has(key)){keys.set(key,points.length);points.push({y:v[i+1],z:v[i+2],dy:0,dz:0});}
+      ids.push(keys.get(key));
+    }
+    for(let i=0;i<p.indices.length;i+=3){
+      for(let j=0;j<3;j++){
+        const a=ids[p.indices[i+j]],b=ids[p.indices[i+(j+1)%3]],c=points[ids[p.indices[i+(j+2)%3]]];
+        const lo=Math.min(a,b),hi=Math.max(a,b),A=points[lo],B=points[hi];
+        const cross=(B.y-A.y)*(c.z-A.z)-(B.z-A.z)*(c.y-A.y);
+        if(Math.abs(cross)<1e-11)continue;
+        const key=lo+','+hi,e=edges.get(key)||{lo,hi,sides:0};
+        e.sides|=cross>0?1:2;edges.set(key,e);
+      }
+    }
+    for(const {lo,hi,sides} of edges.values()){
+      if(sides===3)continue;
+      const a=points[lo],b=points[hi],dy=b.y-a.y,dz=b.z-a.z,len=Math.hypot(dy,dz);
+      const sign=(sides===1?1:-1)/len;
+      for(const q of [a,b]){q.dy+=dz*sign;q.dz-=dy*sign;}
+    }
+    // Cover triangles are indexed once in 4 cm bins. Reuse the exact ray
+    // intersection for UV seams; no sampling or projection runs per frame.
+    const bins=new Map(),V=glass?.vertices;
+    if(glass)for(let i=0;i<glass.indices.length;i+=3){
+      const [a,b,c]=Array.from(glass.indices.subarray(i,i+3),n=>8*n);
+      if(Math.max(V[a],V[b],V[c])<1)continue;
+      const y=V[a+1],z=V[a+2],by=V[b+1]-y,bz=V[b+2]-z,cy=V[c+1]-y,cz=V[c+2]-z,det=by*cz-bz*cy;
+      if(Math.abs(det)<1e-10)continue;
+      const tri={a,b,c,y,z,by,bz,cy,cz,det};
+      for(let Y=Math.floor(Math.min(y,y+by,y+cy)*25);Y<=Math.floor(Math.max(y,y+by,y+cy)*25);Y++)
+        for(let Z=Math.floor(Math.min(z,z+bz,z+cz)*25);Z<=Math.floor(Math.max(z,z+bz,z+cz)*25);Z++){
+          const cell=Y+','+Z;if(!bins.has(cell))bins.set(cell,[]);bins.get(cell).push(tri);
+        }
+    }
+    const turnPositions=new Float32Array(v.length/8*3);
+    for(let i=0;i<ids.length;i++){
+      const q=points[ids[i]],length=Math.hypot(q.dy,q.dz)||1;
+      const y=q.y+spreadY*q.dy/length,z=q.z+spreadZ*q.dz/length;
+      let x=v[i*8];
+      if(q.frontX===undefined){
+        let depth=-Infinity;
+        for(const t of bins.get(Math.floor(y*25)+','+Math.floor(z*25))||[]){
+          const u=((y-t.y)*t.cz-(z-t.z)*t.cy)/t.det,w=(t.by*(z-t.z)-t.bz*(y-t.y))/t.det;
+          if(u<-.00001||w<-.00001||u+w>1.00001)continue;
+          const hit=V[t.a]+u*(V[t.b]-V[t.a])+w*(V[t.c]-V[t.a]);
+          if(hit>x-.012&&hit<x+.13)depth=Math.max(hit,depth);
+        }
+        q.frontX=depth;
+      }
+      if(Number.isFinite(q.frontX))x=q.frontX+.0008;
+      turnPositions.set([x,y,z],i*3);
+    }
+    return {...p,turnPositions};
+  }
+  const api={prepare,componentMask,compact,frontAperture};root.VehicleDRL=api;if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

@@ -63,14 +63,19 @@
       // JA GT-line: the diagonal facets below the white upper guide are the
       // front turn optic. These faces sit 6–30 mm behind the clear cover;
       // the surrounding chrome lips and white upper/vertical guides stay unlit or white.
-      {part:front,matches:p=>p.name==='Ext_headlights_GTL_chrome__squares001',
+      {part:front,bulb:[1,.82,.11,-1],matches:p=>p.name==='Ext_headlights_GTL_chrome__squares001',
         component:b=>b.min[2]<.74&&b.max[2]<.78},
       // Type B diagram calls out the three lower reflector flutes in the
       // rear combination lamp, below the four separate red stop flutes.
-      {part:rear,matches:p=>p.name==='Ext_GTL_taillights_chrome__squares001'},
+      {part:rear,bulb:[1,.91,.23,-1],matches:p=>p.name==='Ext_GTL_taillights_chrome__squares001'},
       {part:side,matches:p=>/^Mesh22[12]_7$/.test(p.name)&&p.materialName==='Glass_clear',
         triangle:(x,y)=>Math.abs(y)>.8}
     ]
+  };
+  recipes.morning.prepareParts=parts=>{
+    const cover=parts.find(p=>p.name==='Ext_headlights_GTL_glassclear001');
+    return parts.map(p=>p.name==='Ext_headlights_GTL_chrome__squares001'?
+      root.VehicleDRL.frontAperture(p,cover,.0025,.0045):p);
   };
   root.FleetTurnSignalOptics=recipes;
   if(typeof module!=='undefined'&&module.exports)module.exports=recipes;
