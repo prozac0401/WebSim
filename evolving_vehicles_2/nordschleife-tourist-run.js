@@ -88,7 +88,7 @@
     const cycle=returnStart+road.length+returnTail.length+joinToBridge;
     const layout=Object.freeze({start, timedLength, firstDistance, firstTail, route, road, exitStart,
       diverge, returnStart, returnTail, merge, cycle, halfCarLength:(car.spec.lengthMm||4500)/2000});
-    return {layout,phase:'approach',gateOpen:0,routeDistance:0,visit:0,waitingSince:null,clearedAt:null,
+    return {layout,lane:route.lane ?? 'middle',phase:'approach',gateOpen:0,routeDistance:0,visit:0,waitingSince:null,clearedAt:null,
       indicator:null,indicatorOn:false,indicatorSince:0};
   }
 

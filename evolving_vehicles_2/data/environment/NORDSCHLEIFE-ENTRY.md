@@ -4,7 +4,15 @@
 
 ## 도로와 시설물
 
-도팅어 회에 본선 오른쪽에서 갈라지는 일방통행 전용차로, 세 매표 차로의 중심선 및 차단기 위치를 OpenStreetMap에서 가져왔다. 중앙 차로로 차단기를 지난 뒤 왼쪽 본선에 합류한다. 첫 출발 지점은 회전교차로를 지난 중앙 차로에서 차단기 28 m 앞에 잡았다. 차로 폭 3.4 m와 접근 속도, 차단기 작동 시간은 시뮬레이션용 설정이다. 외측 두 차로를 따라 매표소 앞 포장면을 만들고, 오른쪽 주차장 외곽은 8개 꼭짓점으로 옮겼다. [본선 분기·합류, way 42746353 v10](https://www.openstreetmap.org/way/42746353/history/10) · [중앙 차로, way 769107219 v2](https://www.openstreetmap.org/way/769107219/history/2) · [오른쪽 차로, way 769107220 v3](https://www.openstreetmap.org/way/769107220/history/3) · [인접 주차장, way 123174921 v5](https://www.openstreetmap.org/way/123174921/history/5) · [현장 차단기 사진, Genesis Track Taxi](https://tracktaxi-nordschleife.genesis.com/cdn/shop/files/mag7-03.jpg?v=1760988295)
+도팅어 회에 본선 오른쪽에서 갈라지는 일방통행 전용차로, 세 매표 차로의 중심선 및 차단기 위치를 OpenStreetMap에서 가져왔다. 회전교차로를 지나 선택한 차로의 차단기 28 m 앞에서 출발한다. 왼쪽·가운데·오른쪽 차로는 각각 지도에 있는 분기와 합류, 개별 차단기를 따라가며 출구 쪽에서 하나로 모여 왼쪽 본선에 합류한다. 본선에서 다시 진입해 한 바퀴를 더 도는 경우에도 실제 일방통행 연결로에서 세 차로에 접근할 수 있다. 본선 분기에서 다시 본선에 합류하기까지의 거리는 왼쪽 280.6 m, 가운데 283.0 m, 오른쪽 284.6 m이다. 차로 폭 3.4 m와 접근 속도, 차단기 작동 시간은 시뮬레이션용 설정이다. 외측 두 차로를 따라 매표소 앞 포장면을 만들고, 오른쪽 주차장 외곽은 8개 꼭짓점으로 옮겼다. [본선 분기·합류, way 42746353 v10](https://www.openstreetmap.org/way/42746353/history/10) · [중앙 차로, way 769107219 v2](https://www.openstreetmap.org/way/769107219/history/2) · [오른쪽 차로, way 769107220 v3](https://www.openstreetmap.org/way/769107220/history/3) · [인접 주차장, way 123174921 v5](https://www.openstreetmap.org/way/123174921/history/5) · [현장 차단기 사진, Genesis Track Taxi](https://tracktaxi-nordschleife.genesis.com/cdn/shop/files/mag7-03.jpg?v=1760988295)
+
+### 왼쪽 차로와 전광판
+
+현장 사진에는 세 차로 각각에 카드 판독기와 차단봉이 보인다. 운전자 기준 맨 왼쪽 분리섬에는 승용차와 우하향 화살표가, 그 옆 분리섬에는 승용차와 양쪽 화살표가 표시되어 있다. 두 섬 사이가 맨 왼쪽 차량 통로다. 이 차로는 지도에도 일방통행 유료 진입로로 등록되어 있다. 운영사는 현장의 개별 차로 개방 일정을 공개된 진출입 안내에서 따로 지정하지 않는다. [현장 사진](https://tracktaxi-nordschleife.genesis.com/cdn/shop/files/mag7-03.jpg?v=1760988295) · [왼쪽 차로](https://www.openstreetmap.org/way/42746353/history/10) · [왼쪽 차단기](https://www.openstreetmap.org/node/370475173) · [운영사의 진출입 안내](https://nuerburgring.de/news/touristenfahrten-neue-zufahrts-und-ausfahrtsregelung?locale=de)
+
+검은 전광판은 사진에서 차단기 뒤쪽의 본선 측 철망을 따라 세운 단독 기둥 위에 있다. 사진 촬영 시 화면은 꺼져 있다. 전광판의 정확한 기둥 위치를 측량한 자료가 없어, 게임에서는 지도에 있는 철망의 세 꼭짓점을 옮기고 차단기에서 진행 방향으로 약 7 m 떨어진 철망 구간을 설치 기준으로 삼았다. 이 구간의 철망은 중앙 차로 중심선보다 약 8.5 m 왼쪽에 있다. [철망, way 437726498 v1](https://www.openstreetmap.org/way/437726498/history/1) · [차단기와 전광판 사진](https://tracktaxi-nordschleife.genesis.com/cdn/shop/files/mag7-03.jpg?v=1760988295)
+
+차단기 앞 분리섬의 승용차·통행 방향 표시, 보행자와 이륜차 제한 도안, 기둥 상단의 CCTV 그림과 30 km/h 표지, 철망의 경고판은 서로 다른 각도의 사진을 대조해 그렸다. 사진에서 판독하기 어려운 작은 보조 문구는 축약했다. [제네시스 트랙 택시 현장 사진](https://tracktaxi-nordschleife.genesis.com/cdn/shop/files/mag7-03.jpg?v=1760988295) · [차로 이용 안내와 현장 사진](https://oversteer48.com/nurburgring-entrance/)
 
 ## 계측 기준
 
@@ -22,6 +30,6 @@ T13을 원점으로 둔 기존 20.832 km 중심선에서 구조물 축과 중심
 
 ## 높이와 이용 조건
 
-라인란트팔츠 주의 DOP20 정사영상에서 포장면을 대조하고 DGM1의 1 m 표고 셀에서 지면고를 읽었다. 좌표는 WGS84, 표고 단위는 m이다. 283 m 길이의 회차 도로는 양 끝에서 기존 본선과 위치와 방향을 맞춘다. 게임에 포함된 지형 메시가 노면을 뚫는 구간은 약 4 m 간격으로 높이를 0–0.76 m 보정했다. 회차 도로와 첫 출발 도로는 같은 노면을 공유한다. [DOP20 서비스 메타데이터](https://www.geoportal.rlp.de/mapbender/php/mod_showMetadata.php?id=61675&languageCode=en&layout=tabs&resource=wms) · [DGM1 제품](https://geoshop.rlp.de/opendata-dgm1.html) · [진입로 표고 타일 355/5579](https://geobasis-rlp.de/data/dgm1/current/tif/dgm1_32_355_5579_1_rp_2025.tif)
+라인란트팔츠 주의 DOP20 정사영상에서 포장면을 대조하고 DGM1의 1 m 표고 셀에서 지면고를 읽었다. 좌표는 WGS84, 표고 단위는 m이다. 세 갈래의 회차 도로는 양 끝에서 기존 본선과 위치와 방향을 맞춘다. 게임에 포함된 지형 메시가 노면을 뚫는 구간은 가운데 차로에서 약 4 m 간격으로 잡은 공통 기준점에 맞춰 높이를 0–0.76 m 보정했다. 회차 도로와 첫 출발 도로는 같은 노면을 공유한다. [DOP20 서비스 메타데이터](https://www.geoportal.rlp.de/mapbender/php/mod_showMetadata.php?id=61675&languageCode=en&layout=tabs&resource=wms) · [DGM1 제품](https://geoshop.rlp.de/opendata-dgm1.html) · [진입로 표고 타일 355/5579](https://geobasis-rlp.de/data/dgm1/current/tif/dgm1_32_355_5579_1_rp_2025.tif)
 
 지도 데이터 © OpenStreetMap contributors, ODbL 1.0. 지형 데이터 © GeoBasis-DE / LVermGeoRP 2026, 데이터 가공(Daten bearbeitet), dl-de/by-2-0. [OSM 이용 조건](https://www.openstreetmap.org/copyright) · [독일 공공 데이터 이용 조건](https://www.govdata.de/dl-de/by-2-0)

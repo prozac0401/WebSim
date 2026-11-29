@@ -53,15 +53,85 @@ test('new arrival and returning driver reach exactly the same gate and join tang
   }
 });
 
-test('the access road sits above the packaged terrain from queue to merge and around the return',()=>{
-  const terrain=Terrain.unpack(mesh),ret=route.returnRoute;
-  for(let s=0;s<=ret.length;s+=.5){
-    const p=ret.sample(s),ground=terrain.sampleHeight(p.x,p.y);
-    assert(p.z>ground+.025 && p.z<ground+.8, 'surface clearance at '+s);
-    assert(Number.isFinite(p.grade) && Math.abs(p.grade)<.12,'grade at '+s);
+test('the selected route crosses only its own mapped gate on the first arrival and each return', () => {
+  assert.equal(Entry.build(track), route.lanes.middle);
+  assert.equal(Entry.build(track, 'center'), route.lanes.middle);
+  const mid = route.lanes.middle.returnRoute;
+  for (const [index, name] of ['left', 'middle', 'right'].entries()) {
+    const entry = Entry.build(track, name), returning = entry.returnRoute;
+    assert.equal(entry, route.lanes[name]);
+    assert.equal(entry.lane, name);
+    assert.equal(returning.lane, name);
+    assert.equal(entry.gates.filter(g => g.active).length, 1);
+    const gate = entry.gates[index];
+    assert.equal(gate.active, true);
+    const dx = Math.cos(gate.angle), dy = Math.sin(gate.angle);
+    for (const branch of [entry, returning]) {
+      const pose = branch.sample(branch.gateDistance);
+      for (const k of ['x', 'y', 'z', 'angle']) near(pose[k], gate[k]);
+      // Allow a 2.2 m-wide body and reserve the 0.5 m island footprint at each reader.
+      for (let offset = -5; offset <= 5; offset += .25) {
+        const car = branch.sample(branch.gateDistance + offset);
+        const side = -(car.x - gate.x) * dy + (car.y - gate.y) * dx;
+        assert(Math.abs(side) + 1.1 < entry.width / 2 - .25);
+        for (const other of entry.gates.filter(g => !g.active)) {
+          assert(Math.abs(-(car.x - other.x) * dy + (car.y - other.y) * dx) > entry.width / 2 + 1.1);
+        }
+      }
+    }
+    for (let s = 0; s < entry.length; s += 1.8) {
+      const p = entry.sample(s), q = returning.sample(returning.joinDistance + s);
+      for (const k of ['x', 'y', 'z', 'angle']) near(p[k], q[k]);
+    }
+    // The first 110 m of the return and the last 30 m of the merge use the same pavement.
+    for (let s = 0; s <= 110; s += 2) {
+      const p = returning.sample(s), q = mid.sample(s);
+      for (const k of ['x', 'y', 'z']) near(p[k], q[k]);
+    }
+    for (let back = 0; back <= 30; back += 2) {
+      const p = returning.sample(returning.length - back), q = mid.sample(mid.length - back);
+      for (const k of ['x', 'y', 'z']) near(p[k], q[k]);
+    }
+    for (const k of ['exitCenterS', 'mergeCenterS', 'timingStartCenterS', 'timingFinishCenterS']) {
+      near(entry[k], route[k]);
+    }
   }
-  for(const lane of [route,ret]){
-    assert.equal(lane.sample(-100).s,0);
-    assert.equal(lane.sample(lane.length+100).s,lane.length);
+});
+
+test('all toll lanes stay above the packaged terrain along the driver and wheel paths', () => {
+  const terrain = Terrain.unpack(mesh);
+  for (const entry of Object.values(route.lanes)) {
+    const ret = entry.returnRoute;
+    for (let s = 0; s <= ret.length; s += .5) {
+      const p = ret.sample(s), ground = terrain.sampleHeight(p.x, p.y);
+      assert(p.z > ground + .025 && p.z < ground + .8, 'surface clearance at ' + s);
+      assert(Number.isFinite(p.grade) && Math.abs(p.grade) < .12, 'grade at ' + s);
+      for (const offset of [-.85, .85]) {
+        const wheelX = p.x - Math.sin(p.angle) * offset, wheelY = p.y + Math.cos(p.angle) * offset;
+        assert(p.z > terrain.sampleHeight(wheelX, wheelY), 'wheel path at ' + s);
+      }
+    }
+    for (const lane of [entry, ret]) {
+      assert.equal(lane.sample(-100).s, 0);
+      assert.equal(lane.sample(lane.length + 100).s, lane.length);
+    }
   }
+});
+
+test('the mapped track-side fence runs outside the three toll lanes at the board station', () => {
+  const gate = route.gates[1], leftGate = route.gates[0];
+  const forward = {x: Math.cos(gate.angle), y: Math.sin(gate.angle)};
+  function local(point) {
+    const dx = point.x - gate.x, dy = point.y - gate.y;
+    return {along: dx * forward.x + dy * forward.y, side: -dx * forward.y + dy * forward.x};
+  }
+  assert.equal(route.tracksideFence.length, 3);
+  assert(route.tracksideFence.every(p => Number.isFinite(p.z)));
+  const [before, after] = route.tracksideFence.slice(1).map(local);
+  const station = 7;
+  assert(before.along < station && after.along > station);
+  const t = (station - before.along) / (after.along - before.along);
+  const fenceSide = before.side + (after.side - before.side) * t;
+  near(fenceSide, -8.42, .03);
+  assert(fenceSide < local(leftGate).side - route.width / 2 - 2);
 });

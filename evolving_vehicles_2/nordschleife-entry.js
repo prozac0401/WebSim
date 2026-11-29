@@ -22,6 +22,7 @@
     10,10,11,11,10,11,10,11,10,8,6,3,6,7,7,6,5,5,4,4,2,1,1,0
   ];
   const gateIndex = 6;
+  const names = ['left', 'middle', 'right'];
   const gateMarks = [[6.9657432,50.3459721,572.287], access[gateIndex], [6.9656896,50.3460330,572.457]];
   // Limits of the fan of paved toll lanes, tracing the two outer mapped lane centrelines.
   const apronLeft = [access[4],[6.9662091,50.3461626,570.580],gateMarks[0],[6.9653660,50.3458226,573.596],access[8]];
@@ -37,6 +38,11 @@
     [6.9660360,50.3462920,571.080],
     [6.9658854,50.3464499,572.430],
     [6.9657739,50.3465647,573.070]
+  ];
+  // Track-side mesh fence, OSM way 437726498 v1, in the direction of travel.
+  const fenceLine = [
+    [6.9673791,50.3465780,565.710], [6.9658931,50.3459832,571.820],
+    [6.9653406,50.3457590,573.800]
   ];
   const bridgeAxis = [[6.9599658,50.3436787,588.866],[6.9604685,50.3431959,591.999]];
   const gantryAxis = [[6.9806809,50.3518473,551.629],[6.9808548,50.3516536,551.891]];
@@ -110,16 +116,65 @@
     };
   }
 
-  function build(track) {
+  function build(track, lane = 'middle') {
     if (track?.id !== 'de-20832') return null;
-    if (cache.has(track)) return cache.get(track);
+    const selected = names.includes(lane) ? lane : 'middle';
+    if (cache.has(track)) return cache.get(track)[selected];
     const world = coords => project(track.projection, coords);
-    const nodes = access.map(world);
-    const exit = closest(track, nodes[0], 19176), merge = closest(track, nodes.at(-1), 19454);
-    nodes[0] = exit;
-    nodes[nodes.length - 1] = merge;
-    const tangents = nodes.map((point, i) =>
-      point.direction || unit(nodes[i - 1], nodes[i + 1]));
+    const sharedNodes = access.map(world);
+    const exit = closest(track, sharedNodes[0], 19176);
+    const merge = closest(track, sharedNodes.at(-1), 19454);
+    sharedNodes[0] = exit;
+    sharedNodes[sharedNodes.length - 1] = merge;
+    // Shared OSM junction nodes keep the same approach and departure tangent
+    // when an outer lane branches from or rejoins the common roadway.
+    const shared = new Map(access.map((coords, i) => {
+      const point = sharedNodes[i];
+      return [coords, {point, direction: point.direction || unit(sharedNodes[i - 1], sharedNodes[i + 1])}];
+    }));
+    const middle = makeLane(track, 'middle', access, shared, exit, merge);
+    const lanePath = outer => [...access.slice(0, 4), ...outer, ...access.slice(9)];
+    const left = makeLane(track, 'left', lanePath(apronLeft), shared, exit, merge, middle.returnRoute);
+    const right = makeLane(track, 'right', lanePath(apronRight), shared, exit, merge, middle.returnRoute);
+    const lanes = {left, middle, right};
+
+    function boundary(coords, side) {
+      const row = coords.map(world);
+      return row.map((p, i) => {
+        const tangent = unit(row[Math.max(0, i - 1)], row[Math.min(row.length - 1, i + 1)]);
+        const offset = side * width / 2;
+        return {x: p.x - offset * tangent.y, y: p.y + offset * tangent.x, z: p.z};
+      });
+    }
+    const apronEdges = {left: boundary(apronLeft, -1), right: boundary(apronRight, 1)};
+    const bridge = {ends: bridgeAxis.map(world)}, gantry = {ends: gantryAxis.map(world)};
+    const timingStartCenterS = crossing(track, bridge.ends, 19843);
+    const timingFinishCenterS = crossing(track, gantry.ends, 18108);
+    const fixtures = {
+      apronEdges, apron: [...apronEdges.left, ...apronEdges.right.slice().reverse()],
+      parkingApron: parkingBoundary.map(world), tracksideFence: fenceLine.map(world),
+      bridge, gantry, timingStartCenterS, timingFinishCenterS, exitCenterS: exit.s,
+      timedLength: track.centerlineLength - timingStartCenterS + timingFinishCenterS
+    };
+    const gatePoses = names.map(name => lanes[name].sample(lanes[name].gateDistance));
+    for (const name of names) {
+      const route = lanes[name];
+      Object.assign(route, fixtures);
+      route.gates = gatePoses.map((p, i) => ({
+        x: p.x, y: p.y, z: p.z, angle: p.angle, active: names[i] === name, lane: names[i]
+      }));
+      // A non-enumerable navigation link keeps this graph out of serialized state.
+      Object.defineProperty(route, 'lanes', {value: lanes});
+    }
+    Object.defineProperty(lanes, 'center', {value: middle});
+    cache.set(track, lanes);
+    return lanes[selected];
+  }
+
+  function makeLane(track, lane, coordinates, shared, exit, merge, middleRoad) {
+    const nodes = coordinates.map(q => shared.get(q)?.point || project(track.projection, q));
+    const tangents = coordinates.map((q, i) => shared.get(q)?.direction || unit(nodes[i - 1], nodes[i + 1]));
+    const gateNode = gateMarks[names.indexOf(lane)];
     const points = [];
     let gateDistance = 0, station = exit.s;
 
@@ -138,13 +193,20 @@
         const s = prev ? prev.s + Math.hypot(x - prev.x, y - prev.y) : 0;
         station = closest(track, {x, y}, station).s;
         points.push({x, y, z: mix(a.z, b.z, t), s, centerS: station});
-        if (i + 1 === gateIndex && j === count) gateDistance = s;
+        if (coordinates[i + 1] === gateNode && j === count) gateDistance = s;
       }
     }
 
-    const length = points.at(-1).s;
+    // Reference all three clearance profiles to the same surveyed station.
+    // Shared segments then have identical elevations even though each route is a different length.
+    const correctionLine = middleRoad?.points || points;
+    const length = correctionLine.at(-1).s;
+    let segment = 0;
     for (const p of points) {
-      const at = p.s / length * (deckAdjustmentCm.length - 1);
+      while (segment + 2 < correctionLine.length && correctionLine[segment + 1].centerS < p.centerS) segment++;
+      const a = correctionLine[segment], b = correctionLine[segment + 1];
+      const ratio = (p.centerS - a.centerS) / (b.centerS - a.centerS);
+      const at = mix(a.s, b.s, ratio) / length * (deckAdjustmentCm.length - 1);
       const i = Math.min(Math.floor(at), deckAdjustmentCm.length - 2);
       p.z += mix(deckAdjustmentCm[i], deckAdjustmentCm[i + 1], at - i) * .01;
     }
@@ -162,19 +224,10 @@
 
     function makeRoute(list, gateS) {
       return {
-        points: list, length: list.at(-1).s, gateDistance: gateS, mergeCenterS: merge.s,
+        lane, points: list, length: list.at(-1).s, gateDistance: gateS, mergeCenterS: merge.s,
         width, mergeIndicator: 'left', sample: s => sampleLine(list, s)
       };
     }
-    function boundary(coords, side) {
-      const row = coords.map(world);
-      return row.map((p, i) => {
-        const tangent = unit(row[Math.max(0, i - 1)], row[Math.min(row.length - 1, i + 1)]);
-        const offset = side * width / 2;
-        return {x: p.x - offset * tangent.y, y: p.y + offset * tangent.x, z: p.z};
-      });
-    }
-
     const approachLength = 28;
     const split = gateDistance - approachLength;
     const queue = [{...sampleLine(points, split), s: 0}];
@@ -182,22 +235,7 @@
       if (p.s > split) queue.push({...p, s: p.s - split});
     }
     const route = makeRoute(queue, approachLength);
-    const gatePose = route.sample(route.gateDistance);
-    const gateCorrection = gatePose.z - gateMarks[1][2];
-    route.gates = gateMarks.map((q, i) => ({
-      ...world(q), z: q[2] + gateCorrection, angle: gatePose.angle, active: i === 1
-    }));
-    route.apronEdges = {left: boundary(apronLeft, -1), right: boundary(apronRight, 1)};
-    route.apron = [...route.apronEdges.left, ...route.apronEdges.right.slice().reverse()];
-    route.parkingApron = parkingBoundary.map(world);
-    route.exitCenterS = exit.s;
     route.returnRoute = {...makeRoute(points, gateDistance), joinDistance: split};
-    route.bridge = {ends: bridgeAxis.map(world)};
-    route.gantry = {ends: gantryAxis.map(world)};
-    route.timingStartCenterS = crossing(track, route.bridge.ends, 19843);
-    route.timingFinishCenterS = crossing(track, route.gantry.ends, 18108);
-    route.timedLength = track.centerlineLength - route.timingStartCenterS + route.timingFinishCenterS;
-    cache.set(track, route);
     return route;
   }
 

@@ -4,8 +4,9 @@
 (function(root) {
   'use strict';
   const point=(x,y,z)=>({x,y,z});
-  function build(route,terrainHeight,roadEdge) {
+  function build(route,terrainHeight,roadEdge,circuitPoints) {
     if(!route)return null;
+    route=route.lanes?.middle||route;
     const faces=[], gate=route.sample(route.gateDistance);
     const atGround=(x,y,z)=>(terrainHeight?.(x,y) ?? z)+.065;
     const surface=(x,y,z)=>point(x,y,atGround(x,y,z));
@@ -126,19 +127,107 @@
     const gates=(route.gates || [gate]).map(q=>({...q,z:atGround(q.x,q.y,q.z),angle:q.angle??gate.angle}));
     const active=gates.reduce((best,g)=>Math.hypot(g.x-gate.x,g.y-gate.y)<Math.hypot(best.x-gate.x,best.y-gate.y)?g:best);
     const halfWidth=route.width/2, readerSide=-halfWidth-.12;
-    function sign(base){
-      const v=(y,z)=>local(base,-.58,readerSide+y,2.02+z);
-      function disk(radius,depth,color){face(faces,Array.from({length:24},(_,i)=>{const q=v(radius*Math.cos(i*Math.PI/12),radius*Math.sin(i*Math.PI/12));return point(q.x-depth*Math.cos(base.angle),q.y-depth*Math.sin(base.angle),q.z);}),color,'entry-sign');}
-      disk(.31,0,'#b52d31');disk(.244,.006,'#f3f1e8');
-      const strokes=[
-        [-.15,.105,-.045,.105],[-.15,.005,-.045,.005],[-.15,-.10,-.045,-.10],[-.045,.105,-.045,-.10],
-        [.03,.105,.135,.105],[.03,-.10,.135,-.10],[.03,.105,.03,-.10],[.135,.105,.135,-.10]
-      ];
-      for(const [a,b,c,d] of strokes){
-        const vertices=[[Math.min(a,c)-.014,Math.min(b,d)-.014],[Math.max(a,c)+.014,Math.min(b,d)-.014],[Math.max(a,c)+.014,Math.max(b,d)+.014],[Math.min(a,c)-.014,Math.max(b,d)+.014]]
-          .map(([y,z])=>{const q=v(y,z);q.x-=.014*Math.cos(base.angle);q.y-=.014*Math.sin(base.angle);return q;});
-        face(faces,vertices,'#242727','entry-sign');
+    const white='#f1f0e5',blue='#165584',red='#ae2733',ink='#252b2c';
+    // Coordinates are metres in the sign plane, positive right/up as seen
+    // by the approaching driver. A few millimetres separate printed layers.
+    function artwork(base,along,across,height){
+      const polygon=(points,color,kind,depth=0)=>face(faces,points.map(([y,z])=>local(base,along-depth,across+y,height+z)),color,kind,{detail:1});
+      const rect=(x,y,w,h,color,kind,d=0)=>polygon([[x,y],[x+w,y],[x+w,y+h],[x,y+h]],color,kind,d);
+      const circle=(x,y,r,color,kind,d=0,n=16)=>polygon(Array.from({length:n},(_,i)=>[
+        x+r*Math.cos(i*2*Math.PI/n),y+r*Math.sin(i*2*Math.PI/n)]),color,kind,d);
+      const line=(x,y,x2,y2,w,color,kind,d=0)=>{
+        const len=Math.hypot(x2-x,y2-y),nx=-(y2-y)*w/(2*len),ny=(x2-x)*w/(2*len);
+        polygon([[x+nx,y+ny],[x2+nx,y2+ny],[x2-nx,y2-ny],[x-nx,y-ny]],color,kind,d);
+      };
+      return {polygon,rect,circle,line};
+    }
+    function arrow(p,x,y,r,side){
+      const kind='entry-direction-arrow',dx=side/Math.SQRT2,dy=side===0?1:-1/Math.SQRT2;
+      const at=(u,v)=>[x+r*(u*dx-v*dy),y+r*(u*dy+v*dx)];
+      p.polygon([at(-.70,-.13),at(.24,-.13),at(.24,.13),at(-.70,.13)],white,kind,.012);
+      p.polygon([at(.16,-.43),at(.78,0),at(.16,.43)],white,kind,.013);
+    }
+    const tinyFont={D:['110','101','101','101','110'],V:['101','101','101','101','010'],F:['111','100','110','100','100'],Y:['101','101','010','010','010'],A:['010','101','111','101','101'],T:['111','010','010','010','010'],
+      E:['111','100','110','100','111'],N:['101','111','111','111','101'],I:['1','1','1','1','1'],O:['111','101','101','101','111'],
+      L:['100','100','100','100','111'],Ä:['101','010','101','111','101'],R:['110','101','110','101','101'],
+      M:['101','111','111','101','101'],S:['111','100','111','001','111'],C:['111','100','100','100','111'],
+      H:['101','101','111','101','101'],U:['101','101','101','101','111'],Z:['111','001','010','100','111']};
+    function caption(p,word,x,y,pixel,color){
+      for(const c of word){
+        const glyph=tinyFont[c];
+        glyph.forEach((row,i)=>{
+          for(const match of row.matchAll(/1+/g))p.rect(x+match.index*pixel,y+(4-i)*pixel,match[0].length*pixel,pixel,color,'entry-caption',.017);
+        });
+        x+=(glyph[0].length+1)*pixel;
       }
+    }
+    function straightSign(base,x,y,height){
+      fixedBox(base,x-.03,x+.03,y-.03,y+.03,0,height+.12,metal,'entry-sign-post');
+      const p=artwork(base,x-.04,y,height);
+      p.circle(0,0,.266,white,'entry-straight');p.circle(0,0,.25,blue,'entry-straight',.005);arrow(p,0,0,.245,0);
+    }
+    function sign(base){
+      const p=artwork(base,-.59,readerSide,1.72);
+      fixedBox(base,-.58,-.53,readerSide-.35,readerSide+.35,.97,2.75,['#d6d9d2','#b5bdb9','#929c98'],'entry-regulation-panel');
+      p.rect(-.34,-.74,.68,1.76,white,'entry-regulation-panel');
+      // Surveillance camera silhouette above three small slashed pictograms.
+      // Their fine print and the distance on the lower plate cannot be read.
+      p.rect(-.215,.57,.43,.40,blue,'entry-camera-sign',.005);
+      p.line(0,.97,0,.84,.026,white,'entry-camera-sign',.010);
+      p.polygon([[-.13,.80],[.13,.86],[.16,.75],[-.10,.68]],white,'entry-camera-sign',.010);
+      p.polygon([[-.13,.76],[-.17,.74],[-.15,.69],[-.11,.70]],white,'entry-camera-sign',.010);
+      for(let i=-1;i<=1;i++){
+        const x=i*.219,z=.405,k='entry-restriction-marks';
+        p.circle(x,z,.093,red,k,.006);p.circle(x,z,.069,white,k,.010);
+        if(i===1){p.rect(x-.050,z-.032,.102,.059,ink,k,.013);p.rect(x-.022,z+.023,.038,.018,ink,k,.013);}
+        else{p.line(x-.033,z-.036,x-.016,z+.033,.023,ink,k,.013);p.circle(x+.015,z+.005,.025,ink,k,.013,8);}
+        p.line(x-.054,z+.054,x+.054,z-.054,.017,red,k,.016);
+      }
+      p.circle(0,.01,.294,red,'entry-sign',.006,24);p.circle(0,.01,.229,white,'entry-sign',.010,24);
+      // Round "30", with separate curves for the two lobes of the three.
+      const digit=(coords)=>{for(let i=1;i<coords.length;i++)p.line(...coords[i-1],...coords[i],.027,ink,'entry-sign',.015);};
+      digit([[-.156,.093],[-.128,.122],[-.076,.122],[-.047,.096],[-.050,.047],[-.096,.010],[-.053,-.010],[-.047,-.070],[-.073,-.104],[-.132,-.104],[-.163,-.076]]);
+      digit([[.038,-.071],[.031,.089],[.058,.122],[.115,.122],[.140,.090],[.140,-.072],[.115,-.105],[.064,-.105],[.038,-.071]]);
+      p.rect(-.208,-.528,.416,.168,ink,'entry-auxiliary-sign',.005);
+      p.rect(-.197,-.518,.394,.148,white,'entry-auxiliary-sign',.010);
+      for(const x of [-.15,.15]){
+        p.line(x,-.493,x,-.420,.015,ink,'entry-auxiliary-sign',.014);
+        p.polygon([[x-.033,-.435],[x,-.401],[x+.033,-.435]],ink,'entry-auxiliary-sign',.015);
+      }
+      caption(p,'LÄRMSCHUTZ',-.24,-.669,.012,ink);
+    }
+    function reader(base){
+      const p=artwork(base,-1.148,readerSide,.80);
+      p.polygon([[-.128,.167],[.118,.142],[.118,.104],[-.128,.135]],'#d6a638','entry-reader-label',.005);
+      p.rect(-.099,-.073,.198,.139,'#28708a','entry-reader-label',.008);
+      caption(p,'DRIVE',-.081,.005,.008,white);caption(p,'SAFELY',-.088,-.053,.008,white);
+      // Both exposed faces of the terminal carry the scan pad.
+      for(const side of [-1,1]){
+        const v=(x,z)=>local(base,x,readerSide+side*.156,z);
+        face(faces,[v(-1.08,.78),v(-.89,.78),v(-.89,.93),v(-1.08,.93)],'#36697b','entry-reader-pad');
+        face(faces,[v(-1.05,.86),v(-.92,.86),v(-.92,.88),v(-1.05,.88)],'#a4d4cc','entry-reader-pad');
+      }
+    }
+    function islandDirections(base,directions){
+      const span=directions.length===1?.18:.35;
+      fixedBox(base,-2.63,-2.55,readerSide-span,readerSide+span,.14,1.14,['#d7dbd4','#afb9b6','#949e9a'],'entry-direction-panel');
+      const p=artwork(base,-2.64,readerSide,.14);
+      p.rect(-span,0,2*span,1,white,'entry-direction-panel');
+      directions.forEach((direction,i)=>{
+        const x=(i-(directions.length-1)/2)*.34;
+        p.circle(x,.835,.149,blue,'entry-car-only',.005);
+        p.polygon([[x-.105,.796],[x-.104,.845],[x-.085,.856],[x-.069,.899],[x+.067,.899],[x+.085,.856],[x+.103,.844],[x+.103,.796]],white,'entry-car-only',.010);
+        p.polygon([[x-.073,.855],[x-.057,.885],[x+.055,.885],[x+.071,.855]],blue,'entry-car-only',.015);
+        for(const s of [-1,1])p.rect(x+s*.071-.014,.776,.028,.028,white,'entry-car-only',.012);
+        p.circle(x,.509,.143,red,'entry-access-limit',.005);p.circle(x,.509,.117,white,'entry-access-limit',.009);
+        p.line(x-.111,.509,x+.111,.509,.009,ink,'entry-access-limit',.013);
+        p.circle(x+.006,.591,.014,ink,'entry-access-limit',.013,8);
+        for(const [a,b,c,d] of [[.006,.574,-.006,.550],[-.006,.550,-.034,.524],[-.005,.551,.024,.523],[0,.568,.033,.548]])
+          p.line(x+a,b,x+c,d,.012,ink,'entry-access-limit',.014);
+        for(const n of [-.048,.048])p.circle(x+n,.445,.022,ink,'entry-access-limit',.013,10);
+        p.polygon([[x-.052,.453],[x-.010,.484],[x+.020,.478],[x+.050,.453],[x+.013,.453],[x-.017,.463]],ink,'entry-access-limit',.014);
+        p.circle(x,.176,.149,blue,'entry-direction-blue',.005);arrow(p,x,.176,.148,direction);
+      });
     }
     function arm(base,open) {
       const list=[],angle=open*88*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle),length=route.width+.08;
@@ -151,8 +240,11 @@
         face(list,[v(a,.055,.055),v(b,.055,.055),v(b,.055,-.055),v(a,.055,-.055)],fill,'entry-barrier-arm');
         face(list,[p,v(a,.055,-.055),v(b,.055,-.055),q],fill,'entry-barrier-arm');
       }
+      for(const f of list)f.lane=base.lane;
       return list;
     }
+    const lateral=p=>-(p.x-active.x)*Math.sin(active.angle)+(p.y-active.y)*Math.cos(active.angle);
+    const leftmost=gates.reduce((a,b)=>lateral(a)<lateral(b)?a:b);
     for(const base of gates){
       const side=readerSide;
       // Tapered white island noses divide the approaching toll lanes.
@@ -161,39 +253,88 @@
       fixedBox(base,-2.8,.85,side-.25,side+.25,.01,.12,['#777a71','#525752','#63645f'],'entry-island');
       fixedBox(base,-.22,.18,side-.17,side+.14,.12,1.11,metal,'entry-actuator');
       fixedBox(base,-1.14,-.80,side-.14,side+.15,.12,1.1,black,'entry-reader');
-      fixedBox(base,-1.15,-.93,side+.15,side+.163,.74,.94,['#36738a','#56869a','#3c7289'],'entry-reader');
-      fixedBox(base,-.56,-.49,side-.035,side+.035,.12,2.24,metal,'entry-sign-post');sign(base);
-      if(base!==active)faces.push(...arm(base,0));
+      reader(base);
+      fixedBox(base,-.56,-.49,side-.035,side+.035,.12,2.75,metal,'entry-sign-post');sign(base);
+      islandDirections(base,base===leftmost?[1]:[-1,1]);
+      if(base===leftmost)straightSign(base,-.51,side,3.04);
     }
-    // The entrance photograph shows an open wire safety fence separating
-    // the left of the readers from the main straight. Both ends stay on the
-    // separator, clear of the mapped entry and exit throats.
-    if(edgeLines){
-      const end=parallel(edgeLines.left,-1.04);
-      const row=end.filter(q=>{
-        const dx=q.x-active.x,dy=q.y-active.y,along=dx*Math.cos(active.angle)+dy*Math.sin(active.angle);
-        return along>=-42&&along<=33;
-      });
-      for(let j=1;j<row.length;j++){
-        const a=row[j-1],b=row[j],dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy),n=Math.ceil(len/3.4),angle=Math.atan2(dy,dx);
+    const outer=gates.reduce((a,b)=>lateral(a)>lateral(b)?a:b);
+    const sidewalk=local(outer,1.55,halfWidth+1.5,0);
+    straightSign({...sidewalk,angle:outer.angle,z:atGround(sidewalk.x,sidewalk.y,outer.z)},0,0,2.62);
+    // The fence separating the toll lanes from the straight is mapped.
+    // Render the gate-side stretch; use its actual position for the sign mast.
+    const station=p=>(p.x-active.x)*Math.cos(active.angle)+(p.y-active.y)*Math.sin(active.angle);
+    const fence=route.tracksideFence||[];
+    for(let j=1;j<fence.length;j++){
+        const from=fence[j-1],to=fence[j],s0=station(from),s1=station(to);
+        const clippedStart=Math.max(-42,s0),clippedEnd=Math.min(33,s1);
+        if(clippedEnd<=clippedStart)continue;
+        const at=s=>{
+          const t=(s-s0)/(s1-s0);
+          return point(from.x+(to.x-from.x)*t,from.y+(to.y-from.y)*t,from.z+(to.z-from.z)*t);
+        };
+        const a=at(clippedStart),b=at(clippedEnd),dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy),n=Math.ceil(len/3.4),angle=Math.atan2(dy,dx);
         const vertex=(t,h)=>{const x=a.x+t*dx,y=a.y+t*dy;return point(x,y,atGround(x,y,a.z+t*(b.z-a.z))+h);};
         for(let i=0;i<n;i++){
           const t=i/n,u=(i+1)/n;
           fixedBox({...vertex(t,0),angle},-.037,.037,-.032,.032,0,2.48,metal,'entry-fence-post');
-          for(const z of [.24,.68,1.13,1.58,2.03,2.4])face(faces,[vertex(t,z),vertex(u,z),vertex(u,z+.021),vertex(t,z+.021)],'#636b63','entry-fence-wire');
+          for(const z of [.24,.68,1.13,1.58,2.03,2.4])face(faces,[vertex(t,z),vertex(u,z),vertex(u,z+.021),vertex(t,z+.021)],'#636b63','entry-fence-wire',{fencePart:'wire'});
           const wires=6;
           for(let k=0;k<wires;k++){
             const f=t+(u-t)*k/wires;
-            face(faces,[vertex(f,.24),vertex(f+.0004,.24),vertex(f+.0004,2.42),vertex(f,2.42)],'#70796d','entry-fence-wire');
+            face(faces,[vertex(f,.24),vertex(f+.0004,.24),vertex(f+.0004,2.42),vertex(f,2.42)],'#70796d','entry-fence-wire',{fencePart:'wire'});
           }
         }
+        if(clippedStart<=-27&&-27<clippedEnd){
+          // The approach fence carries a red-topped ATTENTION board. Its
+          // triangular warning is readable; the fine print is unresolved.
+          const q=at(-27),b={...q,z:atGround(q.x,q.y,q.z),angle:angle-Math.PI/2};
+          const art=artwork(b,-.062,0,1.23);
+          fixedBox(b,-.06,-.01,-.7,.7,.89,1.57,['#d6d8cf','#9ea59d','#828a83'],'entry-fence-notice-post');
+          art.rect(-.7,-.34,1.4,.68,white,'entry-fence-notice');art.rect(-.7,.19,1.4,.15,red,'entry-fence-notice',.006);
+          caption(art,'ATTENTION',-.63,.218,.018,white);
+          art.polygon([[-.60,-.21],[-.21,-.21],[-.405,.119]],red,'entry-fence-notice',.007);
+          art.polygon([[-.558,-.183],[-.25,-.183],[-.405,.079]],white,'entry-fence-notice',.012);
+          art.line(-.405,.017,-.405,-.086,.028,ink,'entry-fence-notice',.015);art.circle(-.405,-.133,.016,ink,'entry-fence-notice',.015);
+        }
+        if(clippedStart<=7&&7<clippedEnd){
+          const q=at(7),board=local({...q,angle},0,.24,0);
+          const screen={...board,angle:active.angle,z:atGround(board.x,board.y,board.z)};
+          fixedBox(screen,-.12,.12,-.12,.12,0,4.1,metal,'entry-display');
+          fixedBox(screen,-.12,.14,-1.28,1.28,3.45,4.8,black,'entry-display');
+        }
+    }
+
+    // The photographed purple course-outline board stands beside the right
+    // edge beyond the gates. Place the entire structure off the paved fan.
+    if(edgeLines?.right&&circuitPoints?.length){
+      const along=21,edge=edgeLines.right;
+      for(let i=1;i<edge.length;i++){
+        const a=edge[i-1],b=edge[i],s0=station(a),s1=station(b);
+        if(along<s0||along>=s1)continue;
+        const t=(along-s0)/(s1-s0),width=5.2;
+        const q=local(active,along,lateral(a)+(lateral(b)-lateral(a))*t+.75+width/2+1.02,0);
+        const board={...q,angle:active.angle,z:atGround(q.x,q.y,a.z+(b.z-a.z)*t)};
+        for(const y of [-2.22,2.22])fixedBox(board,-.045,.045,y-.045,y+.045,0,1.96,metal,'entry-course-board-post');
+        fixedBox(board,-.074,.074,-width/2,width/2,.61,2.05,['#484552','#514c59','#38394b'],'entry-course-board');
+        const p=artwork(board,-.085,0,.65),k='entry-course-graphic';
+        p.rect(-2.57,0,5.14,1.36,'#432d55',k);
+        p.polygon([[-2.57,0],[.10,0],[-.39,1.36],[-2.57,1.36]],'#652b5b',k,.004);
+        p.rect(-2.57,0,5.14,.16,'#32628b',k,.008);
+        // Sample the actual circuit at uniform stations and fit it with a
+        // single scale, preserving north/south and the measured proportions.
+        const n=94,points=Array.from({length:n},(_,j)=>circuitPoints[Math.floor(j*circuitPoints.length/n)]);
+        const minX=Math.min(...points.map(q=>q.x)),maxX=Math.max(...points.map(q=>q.x));
+        const minY=Math.min(...points.map(q=>q.y)),maxY=Math.max(...points.map(q=>q.y));
+        const scale=Math.min(2.35/(maxX-minX),1.06/(maxY-minY));
+        const v=q=>[1.12+(q.x-(minX+maxX)/2)*scale,.77-(q.y-(minY+maxY)/2)*scale];
+        for(let j=0;j<n;j++){
+          const a=v(points[j]),b=v(points[(j+1)%n]);
+          if(Math.hypot(a[0]-b[0],a[1]-b[1])>.002)p.line(...a,...b,.030,'#e8c1d5','entry-course-outline',.015);
+        }
+        break;
       }
     }
-    // The small message board on a single mast is visible behind the readers.
-    const board=local(active,7,-halfWidth*2.5,0),screen={...board,angle:active.angle,z:atGround(board.x,board.y,active.z)};
-    fixedBox(screen,-.12,.12,-.12,.12,0,4.1,metal,'entry-display');
-    fixedBox(screen,-.12,.14,-1.28,1.28,3.45,4.8,black,'entry-display');
-
     if(route.gantry){
       const [a,b]=route.gantry.ends,span=Math.hypot(b.x-a.x,b.y-a.y);
       // The masts sit beside the main straight; the transverse beam is level.
@@ -237,7 +378,17 @@
       }
     }
     const parking=route.parkingApron||[];
-    const down=arm(active,0),up=arm(active,1);
+    // The world upload is shared by every lane and every watched car.
+    // Draw only 3 cached booms near the ticket plaza, animating the selected one.
+    const down=new Map(gates.map(g=>[g.lane,arm(g,0)]));
+    const closed=[...down.values()].flat();
+    const opened=new Map(gates.map(g=>[g.lane,gates.flatMap(other=>other===g?arm(g,1):down.get(other.lane))]));
+    function armFaces(open,lane='middle'){
+      if(!(open>0))return closed;
+      const selected=gates.find(g=>g.lane===lane)||active;
+      if(open>=1)return opened.get(selected.lane);
+      return gates.flatMap(g=>g===selected?arm(g,open):down.get(g.lane));
+    }
     const branch=route.returnRoute||route,points=branch.points||[],bounds={minX:Infinity,minY:Infinity,maxX:-Infinity,maxY:-Infinity};
     for(const q of [...points,...apron,...parking]){bounds.minX=Math.min(bounds.minX,q.x);bounds.maxX=Math.max(bounds.maxX,q.x);bounds.minY=Math.min(bounds.minY,q.y);bounds.maxY=Math.max(bounds.maxY,q.y);}
     function contains(x,y,r=0){
@@ -246,7 +397,7 @@
       if(inRing({x,y},apron)||inRing({x,y},parking))return true;
       return points.some(q=>(q.x-x)**2+(q.y-y)**2<margin*margin);
     }
-    return {faces,location:active,surface,contains,armFaces(open){return open<=0?down:open>=1?up:arm(active,open);}};
+    return {faces,location:active,surface,contains,armFaces};
   }
   const api={build};root.TouristEntryScene=api;
   if(typeof module!=='undefined'&&module.exports)module.exports=api;

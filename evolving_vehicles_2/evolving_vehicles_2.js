@@ -33,7 +33,10 @@ for(const [label,list] of [
  ['국내 · 운영 확인 필요',circuits.filter(c=>c.countryCode==='KR'&&c.category==='운영 확인 필요')],
  ['해외 · 자동차 경주장',circuits.filter(c=>c.countryCode!=='KR')]
 ]){const group=document.createElement('optgroup');group.label=label;list.forEach(c=>group.append(new Option(c.name+' · '+(c.lengthM/1000).toFixed(3)+' km',c.id)));if(list.length)$('circuit').append(group);}
-const requestedCircuit = new URLSearchParams(window.location.search).get('circuit');
+const query = new URLSearchParams(window.location.search);
+const requestedCircuit = query.get('circuit');
+const LANE_NAMES = Object.freeze({left:'왼쪽',middle:'가운데',right:'오른쪽'});
+if(Object.hasOwn(LANE_NAMES,query.get('lane'))) $('tourist-lane').value=query.get('lane');
 $('circuit').value = circuits.some(c => c.id === requestedCircuit) ? requestedCircuit : DEFAULT_CIRCUIT;
 $('circuit-quick').replaceChildren(...[...$('circuit').children].map(g=>g.cloneNode(true)));
 vehicles.forEach(v=>$('vehicle-model').append(new Option(v.name,v.id)));$('vehicle-model').value=DEFAULT_VEHICLE;
@@ -78,13 +81,13 @@ function prepareRace(note,keepWatch=false,continuation=false){
  if(!continuation){
   running=false;fast=false;lastFrame=null;
   population=population.map((p,i)=>({...p,color:palette[i%palette.length]}));
-  session=new ContinuousRace({circuit:currentCircuit(),entrants:population,seed:seedValue(),generation,stockRun,laps:Number($('laps').value),surface:$('surface').value});
+  session=new ContinuousRace({circuit:currentCircuit(),entrants:population,seed:seedValue(),generation,stockRun,laps:Number($('laps').value),surface:$('surface').value,touristLane:$('tourist-lane').value});
  }
  recorded=false;lastUI=-1;race=session.race;
  if(!keepWatch||!race.cars.some(c=>c.id===watch))watch=race.cars[0].id;
  inspectorKey='';imageId='';renderer.setRace(race,{preserveCamera:continuation});if(!continuation)renderer.setView(camera);camera=renderer.mode;
  if(continuation)renderer.advanceCamera(0,{watch,snap:true});
- const c=currentCircuit();$('circuit-quick').value=c.id;$('circuit-title').textContent=c.name;
+ const c=currentCircuit();$('tourist-lane-field').hidden=!race.entryRoute;$('circuit-quick').value=c.id;$('circuit-title').textContent=c.name;
  $('eau-rouge').hidden=c.id!=='spa';['overview','follow','follow-classic','top','eau-rouge','pits'].forEach(id=>$(id).setAttribute('aria-pressed',String(id===camera)));
  const env=window.TrackEnvironmentData?.[c.id];
  $('environment-note').replaceChildren(document.createTextNode(c.id==='de-20832'?'도로와 산비탈 높이는 라인란트팔츠 주정부의 1 m 지형 자료를 사용합니다. 숲·초지와 시설은 지도 및 항공사진을 참고했으며 개별 수목 배치는 추정입니다. ':env?.features?.length?'주변 환경: 사진·지도에서 확인한 구역과 기본 잔디·추정 배경 수목을 함께 표시합니다. 사진 밖의 식생 배치와 지형 높이는 시각적 추정입니다. ':'주변 환경: 기본 잔디와 추정 배경 수목을 표시합니다. 실제 식생 위치와 지형 높이를 측량한 자료는 아닙니다. '));
@@ -253,7 +256,12 @@ function updateTiming(car,leader){
  $('lap-stat').textContent=leader.entry&&leader.timingStartedAt==null?'계측 대기':Math.min(race.laps,leader.lap+1)+' / '+race.laps;
  if(!tourist)return;
  const lapTime=race.lapElapsedForCar(car);
- $('tourist-phase').textContent=car.finished?'BTG 완주':phase||'BTG · '+Math.min(race.laps,car.lap+1)+' / '+race.laps;
+ const inLane=['approach','waiting','opening','released','returning'].includes(car.entry.phase);
+ const laneName=LANE_NAMES[car.entry.lane];
+ let status=phase||'BTG · '+Math.min(race.laps,car.lap+1)+' / '+race.laps;
+ if(inLane&&laneName)status=laneName+' · '+phase;
+ if(car.finished)status='BTG 완주';
+ $('tourist-phase').textContent=status;
  $('tourist-clock').textContent=lapTime>0?fTime(lapTime):'00:00.000';
  updateTurnIndicator(car);
 }
@@ -371,7 +379,7 @@ $('paint-color').addEventListener('change',()=>{renderer.setPaint(watching(),$('
 $('evaluate').addEventListener('click',()=>{if(race.finished)return;running=false;fast=true;lastFrame=null;updateUI();});
 $('next-generation').addEventListener('click',()=>nextGeneration(false));$('auto-evolve').addEventListener('change',()=>{const enabled=$('auto-evolve').checked;if(stockMode())autoStockRepeat=enabled;else autoEvolution=enabled;});
 $('population-size').addEventListener('change',()=>{if(!stockMode()){paidPopulationSize=Number($('population-size').value);experiment();}});
-for(const id of ['vehicle-model','budget','seed','circuit','laps','surface'])$(id).addEventListener('change',()=>experiment());
+for(const id of ['vehicle-model','budget','seed','circuit','laps','surface','tourist-lane'])$(id).addEventListener('change',()=>experiment());
 $('circuit-quick').addEventListener('change',()=>{$('circuit').value=$('circuit-quick').value;experiment('서킷을 바꾸어 새 실험을 시작합니다.');});
 $('reroll').addEventListener('click',()=>{$('seed').value=(seedValue()+104729)%2147483646||1;experiment('새 시드로 출고 사양과 튜닝 조합을 추첨했습니다.');});
 $('speed').addEventListener('change',()=>{lastFrame=null;});
@@ -415,13 +423,13 @@ window.render_game_to_text=()=>JSON.stringify(!race?{mode:'loading',circuit:curr
  patrolLights:renderer.getPatrolInfo?.()||[],
  brakeLights:renderer.getBrakeInfo?.()||[],
  coordinateSystem:(race.entryRoute?'Tourist access and BTG flying timing. ':'')+'3D local metres: x east, y south, elevation AMSL. Performance-dependent per-car racing paths. Independent timed runs. Only the watched car is drawn.',
- tourist:watching().entry?{phase:watching().entry.phase,gateOpen:watching().entry.gateOpen,routeDistance:watching().entry.routeDistance,indicator:watching().entry.indicator,indicatorOn:watching().entry.indicatorOn,format:'BTG',startCenterS:race.entryRoute.timingStartCenterS,finishCenterS:race.entryRoute.timingFinishCenterS,lengthM:race.entryRoute.timedLength,lapSeconds:race.lapElapsedForCar(watching()),elapsedSeconds:race.elapsedForCar(watching())}:null,
+ tourist:watching().entry?{lane:watching().entry.lane,phase:watching().entry.phase,gateOpen:watching().entry.gateOpen,routeDistance:watching().entry.routeDistance,indicator:watching().entry.indicator,indicatorOn:watching().entry.indicatorOn,format:'BTG',startCenterS:race.entryRoute.timingStartCenterS,finishCenterS:race.entryRoute.timingFinishCenterS,lengthM:race.entryRoute.timedLength,lapSeconds:race.lapElapsedForCar(watching()),elapsedSeconds:race.elapsedForCar(watching())}:null,
  evaluation:{start:race.entryRoute?'tourist-access':'standing',complete:session.evaluationComplete,automaticBlocked:session.automaticBlocked},
  guidance:watching().entry&&watching().entry.phase!=='timed'?null:window.RacingGuidance?.preview(race,watching(),[watching().distance])[0],
  guidanceArrows:renderer.guidanceArrows||[],
  visualPath:DrivingPose.info(race,watching()),environment:renderer.environment?.stats||null,pitFacilities:renderer.pits?.stats||null,elevationProfile:race.track.elevationProfile||null,elevationRefinement:race.track.elevationRefinement||null,
  circuit:currentCircuit().id,vehicleId:$('vehicle-model').value,generation,seed:seedValue(),budget:Number($('budget').value),stockComparison:stockMode(),stockRun,lengthM:race.track.length,centerlineLengthM:race.track.centerlineLength||currentCircuit().lengthM,time:+race.time.toFixed(3),laps:race.laps,surface:race.surface,playback:Number($('speed').value),autoEvolve:!stockMode()&&$('auto-evolve').checked,autoRepeat:stockMode()&&$('auto-evolve').checked,watch,camera:renderer.getState(),showLine:$('show-line').checked,history:history.slice(-30),elevation:{available:race.track.hasElevation,minM:race.track.elevationMin,maxM:race.track.elevationMax},
- cars:race.standings().map((c,i)=>{const p=race.sampleForCar(c,c.distance),v=DrivingPose.sampleCar(race,c),e=c.entrant;return{id:c.id,uid:e.uid,vehicleId:c.vehicleId,variantId:e.variantId,variantLabel:e.variantLabel,position:i+1,condition:conditionSnapshot(c),lapConditions:(c.lapConditions||[]).slice(-5),serviceBrakeForceN:c.serviceBrakeForceN,regenBrakeForceN:c.regenBrakeForceN||0,frictionBrakeForceN:c.frictionBrakeForceN||0,levels:e.levels,credits:e.credits,cost:e.cost,budget:e.budget,maxLevels:e.maxLevels,massKg:c.massKg,powerPs:c.powerPs,drive:c.spec.factoryDrive,frontWeightFraction:c.spec.frontWeightFraction,x:+p.x.toFixed(2),y:+p.y.toFixed(2),elevationM:p.elevation,grade:p.grade,distanceM:+c.distance.toFixed(2),trackLengthM:c.trackLength,firstLapLengthM:c.firstLapLength,totalDistanceM:c.totalDistance,pathState:race.pathStateForCar(c),centerS:p.centerS,lineModel:c.racingLine?.method,linePerformance:c.racingLine?.performance,visual:{x:v.x,y:v.y,angle:v.angle},standingStart:c.standingStartDistance!==null,speedKmh:+(c.speed*3.6).toFixed(1),entryPhase:c.entry?.phase,indicator:c.entry?.indicator,indicatorOn:c.entry?.indicatorOn,timingStartedAt:c.timingStartedAt,lapTimes:c.lapTimes,bestLap:c.bestLap,finished:c.finished,finishTime:c.finishTime,dnf:c.dnf};})
+ cars:race.standings().map((c,i)=>{const p=race.sampleForCar(c,c.distance),v=DrivingPose.sampleCar(race,c),e=c.entrant;return{id:c.id,uid:e.uid,vehicleId:c.vehicleId,variantId:e.variantId,variantLabel:e.variantLabel,position:i+1,condition:conditionSnapshot(c),lapConditions:(c.lapConditions||[]).slice(-5),serviceBrakeForceN:c.serviceBrakeForceN,regenBrakeForceN:c.regenBrakeForceN||0,frictionBrakeForceN:c.frictionBrakeForceN||0,levels:e.levels,credits:e.credits,cost:e.cost,budget:e.budget,maxLevels:e.maxLevels,massKg:c.massKg,powerPs:c.powerPs,drive:c.spec.factoryDrive,frontWeightFraction:c.spec.frontWeightFraction,x:+p.x.toFixed(2),y:+p.y.toFixed(2),elevationM:p.elevation,grade:p.grade,distanceM:+c.distance.toFixed(2),trackLengthM:c.trackLength,firstLapLengthM:c.firstLapLength,totalDistanceM:c.totalDistance,pathState:race.pathStateForCar(c),centerS:p.centerS,lineModel:c.racingLine?.method,linePerformance:c.racingLine?.performance,visual:{x:v.x,y:v.y,angle:v.angle},standingStart:c.standingStartDistance!==null,speedKmh:+(c.speed*3.6).toFixed(1),entryLane:c.entry?.lane,entryPhase:c.entry?.phase,indicator:c.entry?.indicator,indicatorOn:c.entry?.indicatorOn,timingStartedAt:c.timingStartedAt,lapTimes:c.lapTimes,bestLap:c.bestLap,finished:c.finished,finishTime:c.finishTime,dnf:c.dnf};})
 });
 await experiment();renderer.resize();draw();requestAnimationFrame(frame);
 })();

@@ -66,3 +66,5 @@
 #turn-indicator { color:#a6ef85; opacity:.25; }
 #turn-indicator.lit { opacity:1; }
 @media(max-width:520px) { .tourist-hud { top:8px; right:8px; min-width:76px; padding:3px 6px; } .tourist-hud strong { font-size:13px; } }
+
+@media(max-width:360px) { .tourist-hud { top:44px; } }
