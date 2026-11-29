@@ -1532,3 +1532,10 @@ Original prompt: 다음 시뮬레이터를 만들어 보려고 해요. 기존 �
 - Added the red gate-side building, its mapped footprint, barrel roof, shutters, paved forecourt and pedestrian/parking connections. The ground photographs and the operator’s 2026-11-28 panorama inform the facade and street furniture. Sources and limits are documented in data/environment/NORDSCHLEIFE-ENTRY.md.
 - Browser runs checked each gate, the Y markings, the exit and the BTG start. Collision and clearance tests cover all three lanes. At 860 × 539 on Intel HD 530, an eight-Supra 2× approach averaged 59.50 FPS with a 17.5 ms p95 frame interval.
 - Extended the visible approach between both car parks and the L93 roundabout using the mapped road outlines and orthophoto. The public-road island and the planting beside the building retain their grassy interiors. Extra triangles where the ground changes slope keep grass from showing through the return road and forecourt.
+
+## 2026-11-29 · Nordschleife timing, lighting and road geometry
+
+- The default Nordschleife session enters through the selected barrier once. Hands-free continuous laps begin at the photographed T13 stripe at canonical 20,826 m. Each car times its complete circuit between successive crossings. BTG with fixed-gate re-entry remains a selectable alternative.
+- All 13 selectable exteriors use model-specific front, rear and side indicators. The directional arrows and exterior lights share a 720 ms display-clock cycle while playing, independent of the simulation rate. See data/VEHICLE-TURN-SIGNALS.md for the matched model years, optics and source manuals.
+- The 282 m return lane uses 29 surveyed DGM1 cross sections. Terrain and driving geometry share the vertical profile. Unwrapped headings prevent a false full rotation on the right-hand approach. Tests sample the displayed axle supports every 25 cm throughout all three returns.
+- Building foundations use the rendered terrain at the wall base, with ground detail retained under distant structures. Actual Nordschleife wall and bridge-clearance tests cover T13, Breidscheid, Meuspath and the entrance.

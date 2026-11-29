@@ -317,6 +317,10 @@
       const touristLane = options.touristLane ?? 'auto';
       if (touristLane !== 'auto' && !TOURIST_LANES.includes(touristLane))
         throw new RangeError('touristLane must be auto, left, middle or right.');
+      const touristRepeat = options.touristRepeat ?? 'gate';
+      if (touristRepeat !== 'gate' && touristRepeat !== 'continuous')
+        throw new RangeError('touristRepeat must be continuous or gate.');
+      this.touristTiming = this.entryRoute ? TOURIST.timingFor(this.entryRoute,touristRepeat,this.track.centerlineLength) : null;
       const gripFactor = this.surface === 'wet' ? .62 : 1;
       this.cars = ids.map((vehicleId, id) => {
         const base = BY_ID[vehicleId], entrant = entries ? entries[id] : null;
@@ -394,7 +398,7 @@
         if (this.entryRoute) {
           car.standingStartDistance = null; // access lane joins the flying line at Döttinger Höhe
           const lane = touristLane === 'auto' ? TOURIST_LANES[id % TOURIST_LANES.length] : touristLane;
-          car.entry = TOURIST.create(this.entryRoute.lanes[lane],car,d=>this._sampleMain(car,d),this.track.centerlineLength);
+          car.entry = TOURIST.create(this.entryRoute.lanes[lane],car,d=>this._sampleMain(car,d),this.track.centerlineLength,this.touristTiming);
           car.distance = car.entry.layout.firstDistance;
           car.timingStartedAt = null; car.lastLapAt = null; car.timedElapsed = 0;
         }
@@ -886,7 +890,10 @@
         if (car.condition) car.lapConditions.push({lap:car.lap+1,time:car.entry ? car.timedElapsed+lapTime : crossingTime, ...CONDITION.snapshot(car.condition)});
         car.lapTimes.push(lapTime); car.bestLap = car.bestLap === null ? lapTime : Math.min(car.bestLap, lapTime);
         if (car.entry) car.timedElapsed += lapTime;
-        car.lastLapAt = car.entry ? null : crossingTime; car.lap++; car.currentLap = Math.min(this.laps, car.lap + 1);
+        car.lap++; car.currentLap = Math.min(this.laps, car.lap + 1);
+        // Closing a full T13 lap starts the next one at the very same
+        // sub-tick crossing. A BTG finish waits for a later bridge crossing.
+        car.lastLapAt = !car.entry || (car.entry.repeatMode==='continuous' && car.lap<this.laps) ? crossingTime : null;
         if (car.lap === this.laps) {
           car.finished = true; car.finishedAt = crossingTime; car.finishTime = car.entry ? car.timedElapsed : crossingTime; car.finishSpeed = endSpeedAtLine; car.finishRemainderSeconds = dt - crossingDt; car.distance = car.totalDistance;
           car.serviceBrakeForceN = car.brakeDemand = car.regenBrakeForceN = car.frictionBrakeForceN = 0;

@@ -365,9 +365,19 @@
       this._distantGround=root.TerrainSurfaces?.distantGroundColor?.(this.roadEdgeStyle?.defaultGroundColor||'#829569');
       const relief=root.TrackRelief||(typeof require==='function'?require('./track-relief.js'):null);
       this.reliefField=relief?.compile(root.TrackEnvironmentData?.[race.track.id],z=>this._displayHeight(z),this.displayTrack)||null;
-      this.pits=root.PitFacilities?.build(this.displayTrack,root.PitFacilityData?.[race.track.id])||null;
+      const pitData=root.PitFacilityData?.[race.track.id];
+      // The packaged Nordschleife mesh already contains the whole pit area.
+      // Other circuits need preliminary footprints to establish terrain bounds.
+      const bakedGround=race.track.id==='de-20832' && this.elevationScale===1 &&
+        root.NordschleifeTerrainMesh && root.CircuitTerrain && root.TrackEnvironment;
+      this.pits=bakedGround?null:root.PitFacilities?.build(this.displayTrack,pitData)||null;
       this.environment=root.TrackEnvironment?.build(this.displayTrack,race.track.id,undefined,{excludeTree:(x,y,r)=>this.pits?.contains(x,y,r)})||null;
       this._makeContextGround();
+      // Pit footprints help build the terrain. Seat the final foundations on its actual faces.
+      if(this.terrainGeometry && root.PitFacilities && pitData){
+        const terrain=this.terrainGeometry;
+        this.pits=root.PitFacilities.build(this.displayTrack,pitData,(x,y)=>terrain.sampleHeight(x,y));
+      }
       const accessRoadEdge=(s,x,y)=>{
         const main=this.roadGeometry?.sample(s);if(!main)return null;
         const offset=-(x-main.x)*Math.sin(main.angle)+(y-main.y)*Math.cos(main.angle);
@@ -967,11 +977,10 @@
       const apparent=this._project(point(position.x,position.y,position.elevation||0),camera);
       if(apparent&&mesh.length*apparent.scale<9){
         this._queue({vertices:[point(-mesh.length*.5,-mesh.width*.40,.5),point(mesh.length*.45,-mesh.width*.42,.5),point(mesh.length*.5,0,.5),point(mesh.length*.45,mesh.width*.42,.5),point(-mesh.length*.5,mesh.width*.40,.5)].map(transform),fill:car.color||'#aacbb9'},camera,queue);
-        if(mesh.length*apparent.scale>=4&&selected&&car.entry?.indicatorOn){
-          const side=car.entry.indicator==='left'?-1:1;
-          for(const end of [-1,1]){
-            const lamp=[point(end*mesh.length*.42,side*mesh.width*.47,.53),point(end*mesh.length*.47,side*mesh.width*.26,.53),point(end*mesh.length*.47,side*mesh.width*.26,.61)];
-            this._queue({vertices:lamp.map(transform),fill:'#ffad18',stroke:'#ffad18',width:1,priority:1},camera,queue);
+        if(mesh.length*apparent.scale>=4 && selected && car.id===this.watch){
+          const signal=TURN_SIGNALS?.create(car,mesh,false);
+          for(const lamp of signal?.faces||[]){
+            this._queue({...lamp,vertices:lamp.vertices.map(transform),stroke:lamp.fill,width:.6,priority:1},camera,queue);
           }
         }
         return mesh;

@@ -6,11 +6,13 @@ Run `npm ci` and `npm run build` in this directory after rebuilding the circuit 
 
 The builder retains each outer road and kerb edge as a constraint. The adjoining ground shares those vertices at 0.07 m below the driving surface. Inside the footprint, the triangles follow the rendered pavement and both kerb strips. Bridge decks use the road profile, which includes the [documented DGM1 bridge corrections](../elevation/de-20832-dgm1.json).
 
+The tourist return lane and the three ticket lanes use 29 surveyed longitudinal and transverse DGM1 sections. Ground chains follow the width of the access pavement, blend into the verge and meet the fixed kerb at the main straight.
+
 Beyond the footprint the ground follows the 80 m DGM1 grid and selected points from the denser trackside transects. Sampling is densest on the shoulder, with wider spacing along and across the track farther away. Each interior edge has exactly two adjacent triangles. The builder rejects a seam, an unsupported index count or a degenerate face.
 
 Positions contain x, y and elevation in metres as little-endian float64 triples. The little-endian uint16 indices use counterclockwise winding in the simulator's east/south plane. Consecutive face groups identify context ground, bank and road underlay. SHA-256 values identify the relief source file, compiled road edge coordinates and decoded mesh payload.
 
-The packaged mesh contains 40,029 vertices and 79,682 triangles. Run `node --test de-20832-mesh.test.cjs` in this directory to check the source hashes, winding, full grid coverage, closed road seams and clearance under both banked concrete sections. The comparison against the original 1 m DGM1 tiles used 13,608 sample locations at six lateral offsets. The table gives absolute errors in metres for the 2,218 locations at each offset outside the corrected bridge crossings.
+The packaged mesh contains 40,314 vertices and 80,252 triangles. Run `node --test de-20832-mesh.test.cjs` in this directory to check the source hashes, winding, full grid coverage, closed road seams and clearance under both banked concrete sections. The comparison against the original 1 m DGM1 tiles used 13,608 sample locations at six lateral offsets. The table gives absolute errors in metres for the 2,218 locations at each offset outside the corrected bridge crossings.
 
 | Distance outside the kerb | Mean absolute error | 95th percentile |
 | --- | ---: | ---: |

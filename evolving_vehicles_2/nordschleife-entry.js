@@ -58,13 +58,29 @@
     [6.96524372,50.34583929,573.93], [6.96520789,50.34579131,574.058],
     [6.96517276,50.34572569,574.227], [6.96510098,50.34566713,574.446]
   ];
-  // Centimetres added to the surveyed roadbed to meet the shipped, coarser
-  // terrain mesh. Uniform stations over the return lane; both circuit joins are fixed.
-  const deckAdjustmentCm = [
-    0,10,14,18,23,27,32,36,40,45,49,54,58,62,67,71,76,71,67,67,71,71,67,68,
-    68,64,60,55,51,46,42,38,33,29,24,20,16,11,7,8,9,10,11,13,13,9,10,10,
-    10,10,11,11,10,11,10,11,10,8,6,3,6,7,7,6,5,5,4,4,2,1,1,0
+  // DGM1 samples at 29 equally spaced stations along the middle return road.
+  // The transverse slope is the height difference across its 2.30 m wheel corridor.
+  const roadElevations = [
+    563.154, 563.691, 564.202, 564.723, 565.268, 565.841, 566.359,
+    566.870, 567.378, 567.879, 568.388, 568.900, 569.434, 569.946,
+    570.468, 570.955, 571.422, 571.866, 572.293, 572.678, 573.090,
+    573.515, 573.835, 574.114, 574.440, 574.851, 575.267, 575.683,
+    576.085
   ];
+  const roadCrossfalls = [
+    -0.0100, -0.0291, -0.0217, -0.0252, -0.0122, 0.0178, 0.0387, 0.0474, 0.0400,
+    0.0270, 0.0335, 0.0335, 0.0317, 0.0261, 0.0043, 0.0265, 0.0209, 0.0148,
+    0.0200, 0.0230, 0.0143, 0.0152, 0.0287, 0.0222, -0.0009, -0.0013, -0.0117,
+    -0.0030, -0.0030
+  ];
+  function profileAt(values, station) {
+    const last = values.length - 1, t = clamp(station, 0, 1) * last;
+    const i = Math.min(last - 1, Math.floor(t)), u = t - i;
+    const a = values[i], b = values[i + 1];
+    const startSlope = i ? (b - values[i - 1]) / 2 : b - a;
+    const endSlope = i + 2 <= last ? (values[i + 2] - a) / 2 : b - a;
+    return mix(a, b, u * u * (3 - 2 * u)) + u * (1 - u) * ((1 - u) * startSlope - u * endSlope);
+  }
   // Adjacent surface car park, OpenStreetMap way 123174921 v5.
   const parkingBoundary = [
     [6.9656023,50.3465825,573.070],
@@ -145,9 +161,10 @@
     }
     const a = points[lo], b = points[hi], t = (s - a.s) / (b.s - a.s);
     const z = mix(a.z, b.z, t);
-    // The southwest-bound road stays within one continuous heading interval.
+    // Headings are unwrapped when the path is built, including the right-hand fork.
     return {
       x: mix(a.x, b.x, t), y: mix(a.y, b.y, t), z, elevation: z, s,
+      crossfall: mix(a.crossfall, b.crossfall, t),
       angle: mix(a.angle, b.angle, t), curvature: mix(a.curvature, b.curvature, t),
       grade: mix(a.grade, b.grade, t), centerS: mix(a.centerS, b.centerS, t)
     };
@@ -178,10 +195,20 @@
     const bridge = {ends: bridgeAxis.map(world)}, gantry = {ends: gantryAxis.map(world)};
     const timingStartCenterS = crossing(track, bridge.ends, 19843);
     const timingFinishCenterS = crossing(track, gantry.ends, 18108);
+    // The DOP20 cross-line is 6 m before the nearest OSM start/finish node.
+    // Sample the same display centreline used to draw the white T13 stripe.
+    const timingT13CenterS = 20826;
+    const poses = root.DrivingPose || (typeof require === 'function' && require('./driving-pose.js'));
+    const p = poses.sample({pathPoints:track.points,track:{
+      ...track,length:track.centerlineLength,spacing:track.centerlineSpacing
+    }},timingT13CenterS);
+    const t13 = {ends:[-track.width/2,track.width/2].map(d=>({
+      x:p.x-Math.sin(p.angle)*d,y:p.y+Math.cos(p.angle)*d,z:p.z
+    }))};
     const fixtures = {
       apronEdges, apron: [...apronEdges.left, ...apronEdges.right.slice().reverse()],
       parkingApron: parkingBoundary.map(world), tracksideFence: fenceLine.map(world),
-      bridge, gantry, timingStartCenterS, timingFinishCenterS, exitCenterS: exit.s,
+      bridge, gantry, t13, timingT13CenterS, timingStartCenterS, timingFinishCenterS, exitCenterS: exit.s,
       timedLength: track.centerlineLength - timingStartCenterS + timingFinishCenterS
     };
     const gatePoses = names.map(name => lanes[name].sample(lanes[name].gateDistance));
@@ -225,19 +252,8 @@
       }
     }
 
-    // Reference all three clearance profiles to the same surveyed station.
-    // Shared segments then have identical elevations even though each route is a different length.
-    const correctionLine = middleRoad?.points || points;
-    const length = correctionLine.at(-1).s;
-    let segment = 0;
-    for (const p of points) {
-      while (segment + 2 < correctionLine.length && correctionLine[segment + 1].centerS < p.centerS) segment++;
-      const a = correctionLine[segment], b = correctionLine[segment + 1];
-      const ratio = (p.centerS - a.centerS) / (b.centerS - a.centerS);
-      const at = mix(a.s, b.s, ratio) / length * (deckAdjustmentCm.length - 1);
-      const i = Math.min(Math.floor(at), deckAdjustmentCm.length - 2);
-      p.z += mix(deckAdjustmentCm[i], deckAdjustmentCm[i + 1], at - i) * .01;
-    }
+    const roadbed = middleRoad?.roadbed || makeRoadbed(points, track, exit, merge);
+    for (const p of points) Object.assign(p, roadbed(p.x, p.y));
     for (let i = 0; i < points.length; i++) {
       const before = points[Math.max(0, i - 1)], after = points[Math.min(i + 1, points.length - 1)];
       points[i].angle = Math.atan2(after.y - before.y, after.x - before.x);
@@ -245,6 +261,10 @@
     }
     points[0].angle = Math.atan2(exit.direction.y, exit.direction.x);
     points.at(-1).angle = Math.atan2(merge.direction.y, merge.direction.x);
+    for (let i = 1; i < points.length; i++) {
+      const previous = points[i - 1].angle, delta = points[i].angle - previous;
+      points[i].angle = previous + Math.atan2(Math.sin(delta), Math.cos(delta));
+    }
     for (let i = 0; i < points.length; i++) {
       const before = points[Math.max(0, i - 1)], after = points[Math.min(i + 1, points.length - 1)];
       points[i].curvature = (after.angle - before.angle) / (after.s - before.s);
@@ -263,10 +283,38 @@
       if (p.s > split) queue.push({...p, s: p.s - split});
     }
     const route = makeRoute(queue, approachLength);
-    route.returnRoute = {...makeRoute(points, gateDistance), joinDistance: split};
+    route.returnRoute = {...makeRoute(points, gateDistance), roadbed, joinDistance: split};
     return route;
   }
 
+  // Heights in all three lanes and the baked ground use the same surveyed
+  // cross sections. The straight axis gives every XY a continuous station
+  // through the fork, even where the three paths have different headings.
+  function makeRoadbed(reference, track, exit, merge) {
+    const axis = unit(exit, merge);
+    const along = (x,y) => (x-exit.x)*axis.x + (y-exit.y)*axis.y;
+    const stations = reference.map(p => along(p.x,p.y));
+    const length = reference.at(-1).s;
+    return function roadbed(x,y) {
+      const forward = along(x,y);
+      let lo=0, hi=stations.length-1;
+      while (hi-lo>1) {
+        const mid=(hi+lo)>>1;
+        if(stations[mid]<=forward)lo=mid;else hi=mid;
+      }
+      const a=reference[lo], b=reference[hi];
+      const t=clamp((forward-stations[lo])/(stations[hi]-stations[lo]),0,1);
+      const station=mix(a.s,b.s,t)/length, dx=b.x-a.x, dy=b.y-a.y;
+      const lateral=(-(x-a.x)*dy+(y-a.y)*dx)/Math.hypot(dx,dy);
+      const crossfall=profileAt(roadCrossfalls,station);
+      const joinOffset=mix(exit.z-roadElevations[0],merge.z-roadElevations.at(-1),station);
+      const measured=profileAt(roadElevations,station)+joinOffset+lateral*crossfall;
+      const main=closest(track,{x,y},mix(a.centerS,b.centerS,t));
+      const outside=Math.hypot(main.x-x,main.y-y)-track.width/2-Math.min(1.1,track.width*.065);
+      const u=clamp(outside/4,0,1), weight=u*u*(3-2*u);
+      return {z:mix(main.z,measured,weight),crossfall:crossfall*weight};
+    };
+  }
   const api = Object.freeze({build});
   root.NordschleifeEntry = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

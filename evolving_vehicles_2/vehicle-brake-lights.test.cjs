@@ -39,7 +39,7 @@ test('rear reverse lamps, amber turn parts, bumper reflectors and shared front g
   carnival:p=>p.name==='RL signal'||p.materialName==='RL ref2'||p.materialName==='RL bumper',
   g80:p=>p.materialName==='LGT_R_BACKUP_REF',
   g70:p=>['Material__279','Material__291','Material__292','Material__293','Material__307'].includes(p.materialName),
-  supra:p=>['tailight.002','tailight.005','WebSim_reverse_lamp_lenses'].includes(p.materialName),
+  supra:p=>['tailight.002','tailight.003','tailight.005','WebSim_reverse_lamp_lenses'].includes(p.materialName),
   avante_n:p=>/_Reflectors$|_RedBadges$|_DRLs$/.test(p.materialName||''),
   gr86:p=>['Fari0051Mtl','Ln1Mtl','Ln3Mtl'].includes(p.materialName)
  };

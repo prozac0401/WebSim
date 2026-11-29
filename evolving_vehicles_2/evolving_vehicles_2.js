@@ -7,6 +7,7 @@ const HIDDEN_VEHICLES=new Set(['grandeur','avante','ray','musso_ev','porter2']);
 const $=id=>document.getElementById(id),E=window.TuningEvolution,vehicles=TrackRace.VEHICLES.filter(v=>!HIDDEN_VEHICLES.has(v.id)),circuits=[...RaceCircuits].sort((a,b)=>Number(b.id===DEFAULT_CIRCUIT)-Number(a.id===DEFAULT_CIRCUIT)),canvas=$('canvas');
 let population=[],race,session,generation=1,history=[],watch=0,camera='follow-classic',running=false,manual=false,fast=false,recorded=false,lastFrame=null,lastUI=-1,imageId='',inspectorKey='';
 let paidPopulationSize=Number($('population-size').value),autoEvolution=true,autoStockRepeat=true,stockRun=1;
+let indicatorClockMs=0;
 const palette=['#2e8eaa','#df8245','#8a70b5','#c94e63','#5d9d55','#d2ad38','#576eb7','#b57045','#48a89b','#b76192','#748b48','#697c8e'];
 const renderer=new CircuitRenderer(canvas,{onSelect:id=>selectCar(id),onChange:state=>{if(!race)return;camera=state.mode;['overview','follow','follow-classic','top','eau-rouge','pits'].forEach(id=>$(id).setAttribute('aria-pressed',String(id===camera)));$('orbit-mode').setAttribute('aria-pressed',String(state.interactionMode!=='pan'));$('pan-mode').setAttribute('aria-pressed',String(state.interactionMode==='pan'));draw();}});
 const currentCircuit=()=>circuits.find(c=>c.id===$('circuit').value)||circuits[0];
@@ -36,6 +37,8 @@ for(const [label,list] of [
 const query = new URLSearchParams(window.location.search);
 const requestedCircuit = query.get('circuit');
 const LANE_NAMES = Object.freeze({left:'왼쪽',middle:'가운데',right:'오른쪽'});
+if(query.get('timing')==='btg') $('tourist-repeat').value='gate';
+if(['1','3','5'].includes(query.get('laps'))) $('laps').value=query.get('laps');
 if(Object.hasOwn(LANE_NAMES,query.get('lane'))) $('tourist-lane').value=query.get('lane');
 $('circuit').value = circuits.some(c => c.id === requestedCircuit) ? requestedCircuit : DEFAULT_CIRCUIT;
 $('circuit-quick').replaceChildren(...[...$('circuit').children].map(g=>g.cloneNode(true)));
@@ -45,7 +48,7 @@ function loadNordschleifeTerrain(){
  if(window.NordschleifeTerrainMesh)return Promise.resolve();
  if(!terrainRequest)terrainRequest=new Promise(resolve=>{
   const script=document.createElement('script');
-  script.src='data/terrain/de-20832-mesh.js?v=20261128-nordschleife';
+  script.src='data/terrain/de-20832-mesh.js?v=20261129-graded-return-1';
   script.onload=resolve;
   script.onerror=()=>{script.remove();terrainRequest=null;resolve();};
   document.head.append(script);
@@ -81,9 +84,9 @@ function prepareRace(note,keepWatch=false,continuation=false){
  if(!continuation){
   running=false;fast=false;lastFrame=null;
   population=population.map((p,i)=>({...p,color:palette[i%palette.length]}));
-  session=new ContinuousRace({circuit:currentCircuit(),entrants:population,seed:seedValue(),generation,stockRun,laps:Number($('laps').value),surface:$('surface').value,touristLane:$('tourist-lane').value});
+  session=new ContinuousRace({circuit:currentCircuit(),entrants:population,seed:seedValue(),generation,stockRun,laps:Number($('laps').value),surface:$('surface').value,touristLane:$('tourist-lane').value,touristRepeat:$('tourist-repeat').value});
  }
- recorded=false;lastUI=-1;race=session.race;
+ recorded=false;lastUI=-1;race=session.race;indicatorClockMs=0;advanceIndicatorClock(0);
  if(!keepWatch||!race.cars.some(c=>c.id===watch))watch=race.cars[0].id;
  inspectorKey='';imageId='';renderer.setRace(race,{preserveCamera:continuation});if(!continuation)renderer.setView(camera);camera=renderer.mode;
  if(continuation)renderer.advanceCamera(0,{watch,snap:true});
@@ -95,7 +98,8 @@ function prepareRace(note,keepWatch=false,continuation=false){
  $('pits').hidden=!renderer.pits?.focus;
  $('pit-note').replaceChildren(document.createTextNode(renderer.pits?.stats.features?'피트·서비스 시설: 실제 사진과 배치도를 참고한 근사 재구성입니다. 건물 높이와 세부 형태는 추정이며, 드라이빙센터의 대기·정비 구역은 레이스 피트와 구분합니다. ':'피트·서비스 시설: 위치가 확인된 자료가 충분하지 않아 시설을 임의로 배치하지 않았습니다. '));
  const pitLink=document.createElement('a');pitLink.href='data/pits/README.md';pitLink.textContent='피트 사진·시설별 출처 ↗';$('pit-note').append(pitLink);
- $('circuit-subtitle').textContent=c.country+' / '+c.nameEn+' / '+(race.entryRoute?'BTG '+(race.entryRoute.timedLength/1000).toFixed(1)+' km · 전체 ':'지도 ')+(c.lengthM/1000).toFixed(3)+' km';
+ const distanceLabel=race.touristTiming?.format==='BTG'?'BTG '+(race.touristTiming.lengthM/1000).toFixed(1)+' km · 전체 ':race.touristTiming?'T13 풀랩 ':'지도 ';
+ $('circuit-subtitle').textContent=c.country+' / '+c.nameEn+' / '+distanceLabel+(c.lengthM/1000).toFixed(3)+' km';
  $('circuit-description').textContent=[c.description,c.sourceNote].filter(Boolean).join(' ');
  $('map-source').href=c.sourceUrl;$('map-source').textContent=c.attribution||c.source;
  $('map-license').href=c.licenseUrl||(c.countryCode==='KR'?'data/LICENSE.ODbL-1.0.txt':'data/LICENSE.f1-circuits.txt');
@@ -235,11 +239,15 @@ const ENTRY_PHASES = Object.freeze({
  outlap:'교량까지 이동', between:'BTG 구간 종료', returning:'차단기로 복귀', dnf:'주행 중단'
 });
 function entryLabel(car){
+ if(car.entry?.timing.format==='T13'&&car.entry.phase==='outlap')return 'T13까지 준비 주행';
  return car.entry && ENTRY_PHASES[car.entry.phase];
 }
 function updateTurnIndicator(car){
  const lamp=$('turn-indicator'),side=car.entry?.indicator;
- if(!side){if(!lamp.hidden)lamp.hidden=true;return;}
+ if(!side){
+  if(!lamp.hidden){lamp.hidden=true;lamp.classList.remove('lit');}
+  return;
+ }
  if(lamp.hidden||lamp.dataset.side!==side){
   lamp.hidden=false;lamp.dataset.side=side;
   lamp.textContent=side==='left'?'◀':'▶';
@@ -250,7 +258,7 @@ function updateTurnIndicator(car){
 function updateTiming(car,leader){
  const tourist=!!car.entry, phase=entryLabel(car);
  $('tourist-hud').hidden=!tourist;
- $('time-stat-label').textContent=tourist?'관찰 차량 BTG 누적':'레이스 시간';
+ $('time-stat-label').textContent=tourist?'관찰 차량 '+car.entry.timing.format+' 누적':'레이스 시간';
  const elapsed=tourist?race.elapsedForCar(car):race.time;
  $('time-stat').textContent=elapsed>0?fTime(elapsed):'00:00.000';
  $('lap-stat').textContent=leader.entry&&leader.timingStartedAt==null?'계측 대기':Math.min(race.laps,leader.lap+1)+' / '+race.laps;
@@ -258,9 +266,9 @@ function updateTiming(car,leader){
  const lapTime=race.lapElapsedForCar(car);
  const inLane=['approach','waiting','opening','released','returning'].includes(car.entry.phase);
  const laneName=LANE_NAMES[car.entry.lane];
- let status=phase||'BTG · '+Math.min(race.laps,car.lap+1)+' / '+race.laps;
+ let status=phase||car.entry.timing.format+' · '+Math.min(race.laps,car.lap+1)+' / '+race.laps;
  if(inLane&&laneName)status=laneName+' · '+phase;
- if(car.finished)status='BTG 완주';
+ if(car.finished)status=car.entry.timing.format+' 완주';
  $('tourist-phase').textContent=status;
  $('tourist-clock').textContent=lapTime>0?fTime(lapTime):'00:00.000';
  updateTurnIndicator(car);
@@ -356,10 +364,16 @@ function advancePlayback(delta) {
   if(performance.now()>=deadline)break;
  }
 }
+function advanceIndicatorClock(elapsedMs){
+ if(!race.entryRoute)return;
+ indicatorClockMs+=elapsedMs;
+ for(const car of race.cars)NordschleifeTouristRun.setIndicatorClock(car.entry,indicatorClockMs);
+}
 function frame(timestamp){
  const before=race.time;
- const delta=lastFrame===null?0:Math.min((timestamp-lastFrame)/1000,.1);lastFrame=timestamp;
- if(!manual && (fast||running))advancePlayback(delta);
+ const elapsedMs=lastFrame===null?0:Math.max(0,timestamp-lastFrame);lastFrame=timestamp;
+ const delta=Math.min(elapsedMs/1000,.1);
+ if(!manual && (fast||running)){advanceIndicatorClock(elapsedMs);advancePlayback(delta);}
  if(Math.abs(lastUI-race.time)>.12||race.finished&&lastUI!==race.time){updateUI();lastUI=race.time;}
  // Gear changes and an MT's neutral interval follow this render's physical
  // snapshot, independently of the slower roster/statistics refresh.
@@ -379,10 +393,9 @@ $('paint-color').addEventListener('change',()=>{renderer.setPaint(watching(),$('
 $('evaluate').addEventListener('click',()=>{if(race.finished)return;running=false;fast=true;lastFrame=null;updateUI();});
 $('next-generation').addEventListener('click',()=>nextGeneration(false));$('auto-evolve').addEventListener('change',()=>{const enabled=$('auto-evolve').checked;if(stockMode())autoStockRepeat=enabled;else autoEvolution=enabled;});
 $('population-size').addEventListener('change',()=>{if(!stockMode()){paidPopulationSize=Number($('population-size').value);experiment();}});
-for(const id of ['vehicle-model','budget','seed','circuit','laps','surface','tourist-lane'])$(id).addEventListener('change',()=>experiment());
+for(const id of ['vehicle-model','budget','seed','circuit','laps','surface','tourist-lane','tourist-repeat'])$(id).addEventListener('change',()=>experiment());
 $('circuit-quick').addEventListener('change',()=>{$('circuit').value=$('circuit-quick').value;experiment('서킷을 바꾸어 새 실험을 시작합니다.');});
 $('reroll').addEventListener('click',()=>{$('seed').value=(seedValue()+104729)%2147483646||1;experiment('새 시드로 출고 사양과 튜닝 조합을 추첨했습니다.');});
-$('speed').addEventListener('change',()=>{lastFrame=null;});
 ['overview','follow','follow-classic','top','eau-rouge','pits'].forEach(id=>$(id).addEventListener('click',()=>setCamera(id)));
 $('zoom-in').addEventListener('click',()=>{renderer.zoom(1.4);draw();});$('zoom-out').addEventListener('click',()=>{renderer.zoom(1/1.4);draw();});
 $('orbit-mode').addEventListener('click',()=>renderer.setInteractionMode('orbit'));
@@ -407,7 +420,12 @@ new ResizeObserver(entries=>{for(const entry of entries)$('stage').style.setProp
 window.advanceTime=milliseconds=>{
  if(!race)return;
  manual=true;let seconds=Math.max(0,Math.min(Number(milliseconds)||0,3600000))/1000;
- while(seconds>1e-7){const chunk=Math.min(seconds,.25);if(fast||running)simulate(chunk*(fast?256:Number($('speed').value)));else break;seconds-=chunk;}
+ while(seconds>1e-7 && (fast||running)){
+  const chunk=Math.min(seconds,.25);
+  advanceIndicatorClock(chunk*1000);
+  simulate(chunk*(fast?256:Number($('speed').value)));
+  seconds-=chunk;
+ }
  renderer.advanceCamera(0,{watch,snap:true});updateUI();draw();
 };
 window.render_game_to_text=()=>JSON.stringify(!race?{mode:'loading',circuit:currentCircuit().id}:{
@@ -422,8 +440,8 @@ window.render_game_to_text=()=>JSON.stringify(!race?{mode:'loading',circuit:curr
  watchIdentity:{uid:watching().uid,variantId:watching().entrant.variantId,variantLabel:watching().entrant.variantLabel,speedKmh:watching().speed*3.6},
  patrolLights:renderer.getPatrolInfo?.()||[],
  brakeLights:renderer.getBrakeInfo?.()||[],
- coordinateSystem:(race.entryRoute?'Tourist access and BTG flying timing. ':'')+'3D local metres: x east, y south, elevation AMSL. Performance-dependent per-car racing paths. Independent timed runs. Only the watched car is drawn.',
- tourist:watching().entry?{lane:watching().entry.lane,phase:watching().entry.phase,gateOpen:watching().entry.gateOpen,routeDistance:watching().entry.routeDistance,indicator:watching().entry.indicator,indicatorOn:watching().entry.indicatorOn,format:'BTG',startCenterS:race.entryRoute.timingStartCenterS,finishCenterS:race.entryRoute.timingFinishCenterS,lengthM:race.entryRoute.timedLength,lapSeconds:race.lapElapsedForCar(watching()),elapsedSeconds:race.elapsedForCar(watching())}:null,
+ coordinateSystem:(race.entryRoute?'Gate access and '+race.touristTiming.format+' flying timing. ':'')+'3D local metres: x east, y south, elevation AMSL. Performance-dependent per-car racing paths. Independent timed runs. Only the watched car is drawn.',
+ tourist:watching().entry?{lane:watching().entry.lane,phase:watching().entry.phase,gateOpen:watching().entry.gateOpen,routeDistance:watching().entry.routeDistance,indicator:watching().entry.indicator,indicatorOn:watching().entry.indicatorOn,...watching().entry.timing,repeatMode:watching().entry.repeatMode,lapSeconds:race.lapElapsedForCar(watching()),elapsedSeconds:race.elapsedForCar(watching())}:null,
  evaluation:{start:race.entryRoute?'tourist-access':'standing',complete:session.evaluationComplete,automaticBlocked:session.automaticBlocked},
  guidance:watching().entry&&watching().entry.phase!=='timed'?null:window.RacingGuidance?.preview(race,watching(),[watching().distance])[0],
  guidanceArrows:renderer.guidanceArrows||[],

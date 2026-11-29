@@ -6,6 +6,49 @@ const collection=features=>({coordinateSystem:'local-metres',sources:[{id:'photo
 const feature=(kind,type,coordinates,properties={})=>({type:'Feature',id:kind,geometry:{type,coordinates},properties:{kind,sourceId:'photo',evidence:'test observed geometry',...properties}});
 const area=(x,y,w,h)=>[[x,y],[x+w,y],[x+w,y+h],[x,y+h],[x,y]];
 
+test('all Nordschleife buildings meet the final hillside along every wall while bridges span open track',()=>{
+  const circuit=circuits.find(c=>c.id==='de-20832'),track=Race.buildTrack(circuit);
+  const terrain=require('./circuit-terrain').unpack(require('./data/terrain/de-20832-mesh'));
+  const data=require('./data/pits/de-20832.json'),model=Pits.build(track,data,terrain.sampleHeight);
+  for(const building of data.features.filter(f=>f.properties.kind==='pit-building')){
+    const segments=new Map();
+    for(const f of model.faces.filter(f=>f.featureId===building.id&&f.kind==='pit-building')){
+      const [a,b]=f.vertices,key=[a.x,a.y,b.x,b.y].join(',');
+      if(!segments.has(key)||segments.get(key)[0].z>a.z)segments.set(key,[a,b]);
+    }
+    assert(segments.size>=3,building.id+' has exterior walls');
+    for(const [a,b] of segments.values()){
+      const steps=Math.ceil(Math.hypot(a.x-b.x,a.y-b.y)*4);
+      for(let j=0;j<=steps;j++){
+        const t=j/steps,x=a.x+(b.x-a.x)*t,y=a.y+(b.y-a.y)*t,h=terrain.sampleHeight(x,y);
+        assert(Number.isFinite(h)&&a.z+(b.z-a.z)*t<=h+.005,building.id+' has an unsupported wall');
+      }
+    }
+  }
+  for(const f of data.features.filter(f=>f.properties.kind==='road-bridge')){
+    const underside=model.faces.filter(g=>g.featureId===f.id&&g.kind==='road-bridge-soffit');
+    assert.equal(underside.length,2,f.id+' has a deck');
+    const feet=model.faces.filter(g=>g.featureId===f.id&&g.kind==='road-bridge-abutment');
+    const verts=underside.flatMap(s=>s.vertices);
+    // The track passes off-centre under Antoniusbuche. Measure at the real
+    // crossing, rather than at the mean of the two hillside abutments.
+    const {origin,metresPerDegree:meters,latitudeRad,offset,scale}=track.projection;
+    const [a,b]=f.geometry.coordinates.map(([lon,lat])=>({x:((lon-origin[0])*meters*Math.cos(latitudeRad)-offset.x)*scale,
+      y:((origin[1]-lat)*meters-offset.y)*scale}));
+    const dx=b.x-a.x,dy=b.y-a.y;
+    let crossing;
+    for(const [i,p] of track.points.entries()){
+      const q=track.points[(i+1)%track.points.length],vx=q.x-p.x,vy=q.y-p.y,det=dx*vy-dy*vx;
+      if(Math.abs(det)<1e-9)continue;
+      const t=((p.x-a.x)*vy-(p.y-a.y)*vx)/det,u=((p.x-a.x)*dy-(p.y-a.y)*dx)/det;
+      if(t>=0&&t<=1&&u>=0&&u<=1){crossing={x:a.x+t*dx,y:a.y+t*dy,z:p.z+u*(q.z-p.z)};break;}
+    }
+    assert(crossing,f.id+' spans the centreline');
+    assert(Math.min(...verts.map(v=>v.z))-crossing.z>=4.5,f.id+' has road clearance');
+    assert(feet.every(g=>g.vertices.every(v=>Math.hypot(v.x-crossing.x,v.y-crossing.y)>track.width/2)),f.id+' has no central support');
+  }
+});
+
 test('road bridges span the track with two bank supports and an open driving envelope',()=>{
   const roadBridge=coords=>feature('road-bridge','LineString',coords,{deckWidth:6,deckClearance:5});
   const model=Pits.build(track,collection([roadBridge([[50,-16],[50,18]])]));

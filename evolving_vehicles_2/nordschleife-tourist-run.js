@@ -1,12 +1,12 @@
-/* One-car tourist access, fixed-gate re-entry and BTG timing geometry.
- * Map stations remain relative to T13. Each car's odometer crosses zero at
- * its first BTG start and grows continuously across any later access loops. */
+/* Tourist access followed by continuous T13 laps or fixed-gate BTG attempts.
+ * Each car's odometer crosses zero at its first timing line, after the outlap. */
 (function (root) {
   'use strict';
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const mod = (v, l) => ((v % l) + l) % l;
   const APPROACH = 12 / 3.6, ACCESS = 30 / 3.6;
   const CHECK_SECONDS = 1.0, LIFT_SECONDS = 1.6, CLOSE_SECONDS = 1.6;
+  const SIGNAL_PERIOD_MS = 720;
 
   // Each car has a different racing line and horizontal arc length. Invert
   // its canonical station map instead of treating source metres as odometer metres.
@@ -72,30 +72,37 @@
     } };
   }
 
-  function create(route, car, sample, circuitLength) {
+  function timingFor(route,repeatMode,circuitLength) {
+    return Object.freeze(repeatMode==='continuous'
+      ? {format:'T13',startCenterS:route.timingT13CenterS,finishCenterS:route.timingT13CenterS,lengthM:circuitLength}
+      : {format:'BTG',startCenterS:route.timingStartCenterS,finishCenterS:route.timingFinishCenterS,lengthM:route.timedLength});
+  }
+
+  function create(route, car, sample, circuitLength, timing=timingFor(route,'gate',circuitLength)) {
     const length=car.trackLength, station=s=>atStation(sample,length,s);
-    const start=atBeam(sample,station(route.timingStartCenterS),route.bridge);
-    const finish=atBeam(sample,station(route.timingFinishCenterS),route.gantry);
-    const timedLength=mod(finish-start,length);
+    const fullLap=timing.format==='T13';
+    const start=atBeam(sample,station(timing.startCenterS),fullLap?route.t13:route.bridge);
+    const finish=fullLap?start:atBeam(sample,station(timing.finishCenterS),route.gantry);
+    const timedLength=fullLap?length:mod(finish-start,length);
     const merge=station(route.mergeCenterS)+32, exit=station(route.exitCenterS)-32;
     const road=route.returnRoute;
     const joinAfter=r=>join({...r.sample(r.length),centerS:route.mergeCenterS},sample(merge),circuitLength);
     const firstTail=joinAfter(route), returnTail=joinAfter(road);
     const diverge=join(sample(exit),{...road.sample(0),centerS:route.exitCenterS},circuitLength);
-    const joinToBridge=mod(start-merge,length);
-    const firstDistance=-(route.length+firstTail.length+joinToBridge);
+    const joinToStart=mod(start-merge,length);
+    const firstDistance=-(route.length+firstTail.length+joinToStart);
     const exitStart=timedLength+mod(exit-finish,length), returnStart=exitStart+diverge.length;
-    const cycle=returnStart+road.length+returnTail.length+joinToBridge;
+    const cycle=fullLap?length:returnStart+road.length+returnTail.length+joinToStart;
     const layout=Object.freeze({start, timedLength, firstDistance, firstTail, route, road, exitStart,
       diverge, returnStart, returnTail, merge, cycle, halfCarLength:(car.spec.lengthMm||4500)/2000});
-    return {layout,lane:route.lane ?? 'middle',phase:'approach',gateOpen:0,routeDistance:0,visit:0,waitingSince:null,clearedAt:null,
-      indicator:null,indicatorOn:false,indicatorSince:0};
+    return {layout,timing,repeatMode:fullLap?'continuous':'gate',lane:route.lane ?? 'middle',phase:'approach',gateOpen:0,routeDistance:0,visit:0,waitingSince:null,clearedAt:null,
+      indicator:null,indicatorOn:false,indicatorSinceMs:0,indicatorClockMs:null};
   }
 
   function locate(entry,d) {
     const g=entry.layout, first=d<0, visit=first?0:Math.floor(d/g.cycle)+1;
     const local=first?d-g.firstDistance:d-(visit-1)*g.cycle;
-    if (!first && local < g.exitStart) return {flying:g.start+local, local,visit,
+    if (!first && (entry.repeatMode==='continuous' || local < g.exitStart)) return {flying:g.start+local, local,visit,
       section:local<g.timedLength?'timed':'between',progress:visit-1+Math.min(1,local/g.timedLength)};
     if (!first && local < g.returnStart) return {path:g.diverge,s:local-g.exitStart,section:'diverge',visit,progress:visit};
     const route=first?g.route:g.road, tail=first?g.firstTail:g.returnTail;
@@ -113,6 +120,21 @@
   }
 
   function gateStop(car,route) { return route.gateDistance-car.entry.layout.halfCarLength-.8; }
+
+  function updateIndicator(entry,side,clockMs) {
+    if (side!==entry.indicator) {
+      entry.indicator=side;
+      entry.indicatorSinceMs=clockMs;
+    }
+    entry.indicatorOn=side!==null && (clockMs-entry.indicatorSinceMs)%SIGNAL_PERIOD_MS<SIGNAL_PERIOD_MS/2;
+  }
+
+  // The display supplies unscaled elapsed time even on frames with no physics
+  // tick. Headless races without a playback clock run their signals at 1x.
+  function setIndicatorClock(entry,clockMs) {
+    entry.indicatorClockMs=clockMs;
+    updateIndicator(entry,entry.indicator,clockMs);
+  }
 
   function state(car,now) {
     const entry=car.entry, pos=locate(entry,car.distance), g=entry.layout;
@@ -135,14 +157,12 @@
       if (pos.section==='merge' || pos.section==='outlap') entry.routeDistance=(pos.visit?g.road:g.route).length;
       if (pos.section==='diverge') {phase='returning';side='right';}
       if (pos.section==='merge') {phase='released';side=g.route.mergeIndicator;}
-      if (pos.section==='between' && pos.local>=g.exitStart-45) side='right';
+      if (pos.section==='between' && entry.repeatMode!=='continuous' && pos.local>=g.exitStart-45) side='right';
     }
     if (entry.clearedAt!==null)
       entry.gateOpen=1-clamp((now-entry.clearedAt-.4)/CLOSE_SECONDS,0,1);
     if (car.finished || car.dnf) {phase=car.finished?'finished':'dnf';side=null;}
-    if (side!==entry.indicator) entry.indicatorSince=now;
-    entry.indicator=side;
-    entry.indicatorOn=side!==null && (now-entry.indicatorSince)%.72<.36;
+    updateIndicator(entry,side,entry.indicatorClockMs ?? now*1000);
     entry.phase=phase;
     return pos;
   }
@@ -159,11 +179,11 @@
     }
     if (pos.section==='diverge'||pos.section==='merge') return ACCESS;
     // Brake for the mapped access-road turn only after crossing the BTG finish.
-    if (pos.section==='between') return Math.sqrt(ACCESS**2+2*2.2*Math.max(0,g.exitStart-pos.local));
+    if (pos.section==='between' && entry.repeatMode!=='continuous') return Math.sqrt(ACCESS**2+2*2.2*Math.max(0,g.exitStart-pos.local));
     return Infinity;
   }
 
-  const api=Object.freeze({create,locate,accessPose,gateStop,state,speedLimit});
+  const api=Object.freeze({timingFor,create,locate,accessPose,gateStop,state,speedLimit,setIndicatorClock});
   root.NordschleifeTouristRun=api;
   if (typeof module!=='undefined' && module.exports) module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

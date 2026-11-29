@@ -8,6 +8,20 @@ const gate=entry.gates[1],ca=Math.cos(gate.angle),sa=Math.sin(gate.angle);
 const local=p=>({u:(p.x-gate.x)*ca+(p.y-gate.y)*sa,v:-(p.x-gate.x)*sa+(p.y-gate.y)*ca});
 const xy=(u,v)=>({x:gate.x+u*ca-v*sa,y:gate.y+u*sa+v*ca});
 const feature=name=>plaza.faces.filter(f=>f.plazaPart===name);
+test('the level gatehouse and parking kiosk foundations reach the sloping ground around their whole footprint',()=>{
+  for(const name of ['plinth','white-kiosk','red-cabinet']){
+    const walls=feature(name).slice(1);
+    assert.equal(walls.length,4);
+    for(const wall of walls){
+      const [a,b]=wall.vertices;
+      for(let i=0;i<=32;i++){
+        const t=i/32;
+        assert(a.z+(b.z-a.z)*t<=height(a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t),name);
+      }
+    }
+    assert(feature(name)[0].vertices.every(p=>p.z===feature(name)[0].vertices[0].z));
+  }
+});
 function inside(p,ring){
   let yes=false;
   for(let i=0,j=ring.length-1;i<ring.length;j=i++){

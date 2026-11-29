@@ -214,3 +214,25 @@ test('BTG timing stations pass under the single existing road bridge and the mea
   assert(parts('btg-gantry-panel').some(f=>inFace(finish,f.vertices)&&f.vertices.every(p=>p.z-finish.z>5)));
   assert(parts('btg-gantry-letter').length);
 });
+
+// Sample the same front/rear axle and lateral supports that drive the chase camera.
+test('the surveyed return surface keeps all three bodies on a continuous uphill grade',()=>{
+  const display=require('./circuit-renderer').prototype._displayPose;
+  const renderer={entryScene:scene,elevationScale:1,_displayHeight:z=>z};
+  const car={wheelbaseM:2.47,trackWidthM:1.59};
+  for(const entry of Object.values(route.lanes)){
+    const lane=entry.returnRoute;
+    let last;
+    for(let s=0;s<=lane.length;s+=.25){
+      const p=lane.sample(s),q=display.call(renderer,{...p,pathKind:'entry'},car);
+      assert(q.grade>.015&&q.grade<.07,'smooth climb at '+s);
+      assert(Math.abs(q.roll)<.061,'crossfall at '+s);
+      if(last){
+        assert(Math.abs(q.grade-last.grade)<.003,'axle support change at '+s);
+        assert(Math.abs(q.roll-last.roll)<.004,'lateral support change at '+s);
+        assert(Math.abs(q.angle-last.angle)<.04,'unwrapped fork heading at '+s);
+      }
+      last=q;
+    }
+  }
+});

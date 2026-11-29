@@ -151,3 +151,15 @@ test('the mapped track-side fence runs outside the three toll lanes at the board
   near(fenceSide, -8.42, .03);
   assert(fenceSide < local(leftGate).side - route.width / 2 - 2);
 });
+
+test('the T13 timing beam spans the mapped full-lap stripe',()=>{
+  const design=require('./data/environment/overseas/de-20832-features.json');
+  const stripe=design.metadata.roadMarkings.find(mark=>mark.id==='t13-timing-line');
+  near(route.timingT13CenterS,stripe.atM);
+  const road=require('./circuit-road').build(track),p=road.sample(stripe.atM);
+  for(const [i,tip] of route.t13.ends.entries()){
+    const d=(i-.5)*track.width;
+    near(tip.x,p.x-Math.sin(p.angle)*d);
+    near(tip.y,p.y+Math.cos(p.angle)*d);
+  }
+});
