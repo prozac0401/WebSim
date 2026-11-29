@@ -184,6 +184,71 @@ test('classic rear view restores the released lens, target, pitch, responsive di
   }
 });
 
+test('both rear lenses widen the visible road at speed and retain the car at phone and desktop sizes', () => {
+  for (const [mode, slowFov, fastFov] of [['follow', 32, 42], ['follow-classic', 58, 72]]) {
+    for (const [width, height] of [[346, 346], [390, 844], [1200, 700]]) {
+      const {renderer: r} = fixture(), car = r.race.cars[0];
+      r.canvas.getBoundingClientRect = () => ({width, height});
+      r.resize();
+      r.race.sample = x => ({x, y: 0, elevation: 30, angle: 0});
+      r.setView(mode);
+      r.zoom(1.1);
+      const slow = r._interactionCamera();
+      const ground = r._groundPoint(width, height * .8, slow);
+      near(r.getState().followCamera.verticalFovDegrees, slowFov);
+      car.speed = 95 / 3.6;
+      r.advanceCamera(0, {snap: true});
+      near(r.getState().followCamera.verticalFovDegrees, (slowFov + fastFov) / 2);
+      car.speed = 220 / 3.6;
+      r.advanceCamera(0, {snap: true});
+      const fast = r._interactionCamera();
+      near(r.getState().followCamera.verticalFovDegrees, fastFov);
+      near(slow.distance, fast.distance);
+      near(r.zoomLevel, 1.1);
+      assert(r._project(ground, fast).x < width * .91, 'space opens beyond the former road edge');
+      const corners = [];
+      for (const x of [-2.5, 2.5]) for (const y of [-.925, .925]) for (const z of [0, 1.6]) {
+        const p = r._project({x, y, z: 30 + z}, fast);
+        assert(p && p.x > 8 && p.x < width - 8 && p.y > 8 && p.y < height - 8);
+        corners.push(p.x);
+      }
+      assert(Math.max(...corners) - Math.min(...corners) > 40, 'car remains easy to see');
+    }
+  }
+});
+
+test('rear lens responds smoothly to acceleration and braking at different frame rates', () => {
+  for (const [mode, base, max] of [['follow', 32, 42], ['follow-classic', 58, 72]]) {
+    const views = [fixture().renderer, fixture().renderer];
+    const fov = r => r.getState().followCamera.verticalFovDegrees;
+    for (const r of views) { r.setView(mode); near(fov(r), base); r.race.cars[0].speed=60; }
+    for (const [i, r] of views.entries()) for (let frame=0; frame<3*(i+1); frame++) r.advanceCamera(.2/(3*(i+1)));
+    const accelerating = fov(views[0]);
+    assert(accelerating > base && accelerating < max);
+    near(accelerating, fov(views[1]));
+    for (const r of views) {
+      r.race.cars[0].speed=0;
+      r.canvas.getBoundingClientRect=()=>({width:390,height:844});r.resize();
+      near(fov(r), accelerating);
+      r.pan(5, 3);r.zoom(1.05);r.orbit(5, 1);near(fov(r), accelerating);
+    }
+    views[0].advanceCamera(.2);
+    for (let i=0;i<12;i++) views[1].advanceCamera(1/60);
+    const braking = fov(views[0]);
+    assert(braking > base && braking < accelerating);
+    near(braking, fov(views[1]));
+    const r = views[0];
+    r.race.cars.push({...r.race.cars[0],id:1,speed:60});
+    r.watch=1;near(fov(r),max);
+    r.motionPreference={matches:true};
+    r.advanceCamera(1/60);near(fov(r),base);
+    r.setView('overview');
+    const overviewFocal=r._interactionCamera().f;
+    r.race.cars[1].speed=0;r.advanceCamera(.2);near(r._interactionCamera().f,overviewFocal);
+    assert.equal(r.getState().followCamera,null);
+  }
+});
+
 test('lower telephoto keeps the long lens and frames Supra below the old elevated eye', () => {
   const {renderer:r}=fixture();r.width=346;r.height=346;r.race.cars[0].spec={lengthMm:4379,widthMm:1854};
   r.race.sample=s=>({x:s,y:0,elevation:40,angle:0});r.setView('follow');

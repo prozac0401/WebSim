@@ -46,7 +46,8 @@
   }
   function fineDetail(f) {
     return f.kind==='tree-trunk' || f.kind==='tree-shadow' || f.detail===1 || f.kind==='tall-grass' ||
-      f.barrierPart==='post' || f.fencePart==='wire' || f.fencePart==='mesh' || f.kind==='road-skidmark';
+      f.barrierPart==='post' || f.barrierPart==='corrugation' || f.fencePart==='wire' ||
+      f.fencePart==='mesh' || f.kind==='road-skidmark';
   }
   function build(scene) {
     const grid=scene.terrainGrid, cell=grid?.cell||48, size=cell*PATCH, ox=grid?.minX||0, oy=grid?.minY||0;
@@ -98,7 +99,9 @@
       const planes=Visibility.frustumPlanes(camera,width,height);
       let visible=0,coarse=0;
       for(const g of chunks.values()){
-        g.visible=!planes || Visibility.inFrustum(g,camera.target,planes);
+        const coverage=Visibility.classifyFrustum(g,camera.target,planes);
+        g.visible=coverage>=0;
+        g.contained=coverage===1;
         if(!g.visible)continue;
         visible++;
         const depth=camera.distance+(g.x-camera.target.x)*camera.sinYaw*camera.cosPitch-(g.y-camera.target.y)*camera.cosYaw*camera.cosPitch-(g.z-camera.target.z)*camera.sinPitch;

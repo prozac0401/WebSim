@@ -15,16 +15,21 @@
       plane(R, f, cx + MARGIN), plane(R, -f, width + MARGIN - cx),
       plane(V, f, screenY + MARGIN), plane(V, -f, height + MARGIN - screenY)];
   }
-  function inFrustum(g, target, planes) {
+  // -1 outside, 0 crossing a clipping plane, 1 fully enclosed.
+  function classifyFrustum(g, target, planes) {
+    if (g.unbounded || !planes) return 0;
     const x = g.x - target.x, y = g.y - target.y, z = g.z - target.z;
-
-    if (!g.unbounded) for (const [nx, ny, nz, constant] of planes) {
+    let contained = 1;
+    for (const [nx, ny, nz, constant] of planes) {
       const center = nx * x + ny * y + nz * z + constant, radius = Math.abs(nx) * g.ex + Math.abs(ny) * g.ey + Math.abs(nz) * g.ez;
       // Roundoff near a tangent plane only retains extra faces.
-      if (center + radius < -1e-9 * (1 + Math.abs(center) + radius)) return false;
+      const tolerance = 1e-9 * (1 + Math.abs(center) + radius);
+      if (center + radius < -tolerance) return -1;
+      if (center - radius <= tolerance) contained = 0;
     }
-    return true;
+    return contained;
   }
+  function inFrustum(g, target, planes) { return classifyFrustum(g,target,planes) >= 0; }
   function build(faces) {
     if (!Array.isArray(faces)) throw new TypeError('World face batches require an array.');
     const cells = new Map(), groups = [], membership = new Uint32Array(faces.length);
@@ -71,7 +76,7 @@
     }
     return { query, stats };
   }
-  const api = { build, frustumPlanes, inFrustum };
+  const api = { build, frustumPlanes, inFrustum, classifyFrustum };
   root.WorldFaceBatches = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

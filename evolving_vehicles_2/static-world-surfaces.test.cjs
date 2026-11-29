@@ -190,3 +190,81 @@ test('context loss and static allocation/upload failures return the complete sof
   surface.dispose();
  });
 });
+
+test('sorted alpha inside the frustum batches disjoint ranges while preserving dynamic blend order',()=>harness((surface,gl)=>{
+ const faces=[6,0,4,5].map(y=>worldFace(y,'rgba(190,60,40,.4)'));
+ const scene={spatialLOD:true,faces},c=camera(),guide=dynamicFace(7);
+ const multi=[];
+ surface.multiDraw={multiDrawArraysWEBGL(mode,starts,first,counts,offset,n){
+   multi.push(n);
+   for(let i=0;i<n;i++)gl.drawArrays(mode,starts[first+i],counts[offset+i]);
+ }};
+ surface.renderScene(scene,c,[guide],32,32);
+ assert.equal(surface.available,true);
+ assert.equal(surface.sceneStats.cpuProjectedFaces,0,'all four world faces are fully inside the expanded clip volume');
+ assert.deepEqual(multi,[2]);
+ const sequence=()=>gl.log.draws.flatMap(d=>d.program!==surface._worldProgram.program?['guide']:
+   Array.from({length:d.count/3},(_,i)=>(d.start/3)+i));
+ assert.deepEqual(sequence(),[1,'guide',2,3,0]);
+ assert.equal(surface.sceneStats.staticDrawCalls,2);
+ surface.multiDraw=null;gl.log.draws.length=0;
+ surface.renderScene(scene,c,[guide],32,32);
+ assert.deepEqual(sequence(),[1,'guide',2,3,0]);
+ assert.equal(surface.sceneStats.staticDrawCalls,3);
+ assert.equal(surface.sceneStats.staticUploads,1);
+}));
+
+test('the spatial software fallback culls hidden chunks and releases stale circuit faces',()=>harness(surface=>{
+ const near=worldFace(1),far=worldFace(2000,'#cc1144'),scene={spatialLOD:true,faces:[near,far]},c=camera();
+ surface.available=false;
+ const image=surface.renderScene(scene,c,[],32,32).image;
+ assert.equal(surface.sceneStats.cpuProjectedFaces,1);
+ assert.deepEqual(image.data,Surface.rasterize([Surface.projectFace(near,c,32,32)],32,32).pixels);
+ const batches=surface._softwareBatches;
+ surface.renderScene(scene,c,[],32,32);
+ assert.equal(surface._softwareBatches,batches);
+ surface.render([],32,32);
+ assert.equal(surface._softwareScene,null);
+ surface.renderScene(scene,c,[],32,32);
+ surface.dispose();
+ assert.equal(surface._softwareLod,null);
+ assert.equal(surface._softwareBatches,null);
+}));
+
+test('culled opaque and decal ranges preserve their separate depth and blend phases in two GPU submissions',()=>harness((surface,gl)=>{
+ const scene={spatialLOD:true,terrainGrid:{cell:1},faces:[]};
+ for(const y of [1,900,-8]){
+   scene.faces.push(worldFace(y),worldFace(y,'rgba(0,0,0,.3)',{kind:'road-skidmark',road:true}));
+ }
+ const c=camera();c.f=40;
+ const calls=[];
+ surface.multiDraw={multiDrawArraysWEBGL(mode,starts,first,counts,offset,n){
+   calls.push(n);
+   for(let i=0;i<n;i++)gl.drawArrays(mode,starts[first+i],counts[offset+i]);
+ }};
+ surface.renderScene(scene,c,[],32,32);
+ assert.deepEqual(calls,[2,2]);
+ assert.deepEqual(gl.log.draws.map(d=>[d.start,d.depthMask]),[[0,true],[6,true],[9,false],[15,false]]);
+ assert.equal(surface.sceneStats.submittedTriangles,4);
+ assert.equal(surface.sceneStats.fullTriangles,6);
+ assert.equal(surface.sceneStats.staticDrawCalls,2);
+}));
+
+test('Spa submits a culled subset of its immutable road, relief and facilities in the rear view',()=>harness((surface,gl)=>{
+ require('./track-environment-data.js');require('./track-environment.js');
+ require('./circuit-terrain.js');require('./pit-facility-data.js');require('./pit-facilities.js');
+ const Race=require('./race-engine.js'),circuit=require('./circuits.js').find(c=>c.id==='spa');
+ const race=new Race({circuit,vehicleIds:['supra'],racingLine:true});
+ const renderer=new Renderer({style:{},getContext:()=>({}),addEventListener(){},
+   getBoundingClientRect:()=>({width:860,height:539})});
+ renderer.setRace(race);renderer.setView('follow-classic');
+ const car=race.cars[0];car.distance=250;
+ const c=renderer._camera(car),scene=renderer._staticWorldScene;
+ assert.ok(scene.spatialLOD);
+ surface.renderScene(scene,c,[],860,539);
+ const stats=surface.sceneStats;
+ assert.ok(stats.visibleChunks<stats.chunks);
+ assert.ok(stats.submittedTriangles<stats.fullTriangles*.8);
+ assert.equal(gl.log.draws.reduce((sum,d)=>sum+d.count/3,0),stats.submittedTriangles);
+ assert.equal(stats.staticUploads,1);
+}));
