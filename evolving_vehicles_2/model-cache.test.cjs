@@ -68,14 +68,14 @@ test('registering a new source for the same identity replaces the body without a
 test('factory paint choices stay per observed car and never change race or shared asset state', () => {
   const {renderer,api}=fixture('gr86'),car=renderer.race.cars[0];api.register(source('gr86'));
   const saved=JSON.stringify(car),asset=api.get('gr86'),original=renderer._mesh(car);
-  assert.equal(renderer.getPaintInfo(car).code,'DCK');assert.equal(original.paint,'#ce171f');
-  assert.equal(renderer.setPaint(car,'crystal-white-pearl'),true);
-  const pearl=renderer._mesh(car);assert.notEqual(pearl,original);assert.equal(pearl.paintFinish.finish,'pearl');
-  assert.equal(pearl.paintFinish.code,'K1X');assert.equal(pearl.manufacturer,asset);
-  assert.equal(renderer._mesh(car),pearl);assert.equal(JSON.stringify(car),saved);
-  assert.equal(renderer.setPaint(car,'not-a-factory-color'),false);assert.equal(renderer._mesh(car),pearl);
+  assert.equal(renderer.getPaintInfo(car).code,'K1X');assert.equal(original.paint,'#e8e9e5');
+  assert.equal(renderer.setPaint(car,'spark-red'),true);
+  const red=renderer._mesh(car);assert.notEqual(red,original);assert.equal(red.paintFinish.finish,'solid');
+  assert.equal(red.paintFinish.code,'DCK');assert.equal(red.manufacturer,asset);
+  assert.equal(renderer._mesh(car),red);assert.equal(JSON.stringify(car),saved);
+  assert.equal(renderer.setPaint(car,'not-a-factory-color'),false);assert.equal(renderer._mesh(car),red);
   const other={...car,id:2,index:2};assert.equal(renderer.getPaintInfo(other).code,'D4S');
-  assert.equal(renderer.getPaintInfo(car).code,'K1X');
+  assert.equal(renderer.getPaintInfo(car).code,'DCK');
 });
 
 test('a sourced default paint retains its surface finish without inventing selectable colors', () => {

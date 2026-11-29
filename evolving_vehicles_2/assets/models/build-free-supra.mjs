@@ -33,6 +33,7 @@ async function appearance(primitive,nodeName){
  let color=base.slice(0,3).map(x=>Math.pow(x,1/2.2)),alpha=base[3],type=paint?0:darkGlass?1:metal?3:2;
  if(darkGlass){color=[.06,.08,.10];alpha=1;}
  if(nodeName.endsWith('_lampCover')){color=[.32,.36,.40];alpha=.06;}
+ if(nodeName.endsWith('_headlampCover')){color=[.47,.52,.57];alpha=.17;}
  if(metal){alpha=1;}
  // The rear diffuser is glossy black plastic, not light-absorbing rubber.
  // Keep a fixed charcoal base while using the environment reflection shader.
@@ -41,7 +42,11 @@ async function appearance(primitive,nodeName){
  // unsuffixed tailight. Keep the housing dark, with only the guide glowing.
  if(name==='tailight.001'){type=2;color=[.10,.009,.014];alpha=1;}
  if(name==='tailight'||/^tailight\.(002|003|004)$/.test(name)){type=4;color=[.92,.025,.032];alpha=1;}
- if(name==='headlight'){type=4;color=[.88,.93,.98];alpha=1;}
+ // Object_60 is the switchback LED conductor, Object_59 contains the six
+ // separate high/low-beam projectors, and Object_70 its moulded guide channel.
+ if(name==='headlight'&&nodeName==='Object_60'){type=4;color=[.88,.93,.98];alpha=1;}
+ if(name==='headlight'&&nodeName==='Object_59'){type=3;color=[.42,.46,.50];alpha=1;}
+ if(nodeName==='Object_70'){type=3.25;color=[.22,.24,.26];alpha=1;}
  if(/^glass/i.test(name)&&!darkGlass){type=1;alpha=Math.min(alpha,.20);}
  // True black values obscure the tire sidewalls in the software renderer.
  if(/^Front_Tire/.test(name))color=[.045,.047,.05];
@@ -73,7 +78,43 @@ function geometry(p,matrix){
  const raw=p.getIndices()?.getArray()||Uint32Array.from({length:positions.length/3},(_,i)=>i);
  for(const x of raw)assert(x<positions.length/3);return {vertices,indices:Uint32Array.from(raw),bounds};
 }
-function pack(groups){return [...groups.values()].map(g=>{
+// Keep the switchback conductor seated in the channel supplied with this mesh.
+// Both LODs are simplified separately; a guide can otherwise hang 12 mm
+// clear of its backing at the nose. Preserve each original face and normal.
+function seatFrontGuide(groups){
+ const guide=groups.find(g=>g.names.includes('Object_60')),channel=groups.find(g=>g.names.includes('Object_70'));
+ const vertex=index=>channel.vertices.slice(index*8,index*8+3);
+ const triangles=[];
+ for(let i=0;i<channel.indices.length;i+=3){
+  const [a,b,c]=channel.indices.slice(i,i+3).map(vertex),edges=[[a,b],[b,c],[c,a]].map(([v,w])=>({v,d:vec3.sub([],w,v)}));
+  const normal=vec3.normalize([],vec3.cross([],edges[0].d,edges[1].d));
+  if(vec3.squaredLength(normal)>0)triangles.push({a,edges,normal});
+ }
+ const delta=[],projected=[],cross=[],candidate=[];
+ for(let i=0;i<guide.vertices.length;i+=8){
+  const p=guide.vertices.slice(i,i+3);let nearest,dist=Infinity;
+  for(const {a,edges,normal} of triangles){
+   if(a[1]*p[1]<0||Math.abs(a[0]-p[0])>.24)continue;
+   const signed=vec3.dot(vec3.sub(delta,p,a),normal);
+   if(signed*signed>=dist)continue;
+   vec3.scaleAndAdd(projected,p,normal,-signed);
+   const inside=edges.every(({v,d})=>vec3.dot(vec3.cross(cross,d,vec3.sub(delta,projected,v)),normal)>=0);
+   if(inside){nearest=projected.slice();dist=signed*signed;continue;}
+   for(const {v,d} of edges){
+    const t=Math.max(0,Math.min(1,vec3.dot(vec3.sub(delta,p,v),d)/vec3.squaredLength(d)));
+    vec3.scaleAndAdd(candidate,v,d,t);const sq=vec3.squaredDistance(candidate,p);
+    if(sq<dist){dist=sq;nearest=candidate.slice();}
+   }
+  }
+  if(nearest&&dist>.003**2)vec3.lerp(p,nearest,p,.003/Math.sqrt(dist));
+  for(let axis=0;axis<3;axis++)guide.vertices[i+axis]=p[axis];
+ }
+ guide.bounds={min:[Infinity,Infinity,Infinity],max:[-Infinity,-Infinity,-Infinity]};
+ for(let i=0;i<guide.vertices.length;i+=8)for(let j=0;j<3;j++){
+  guide.bounds.min[j]=Math.min(guide.bounds.min[j],guide.vertices[i+j]);guide.bounds.max[j]=Math.max(guide.bounds.max[j],guide.vertices[i+j]);
+ }
+}
+function pack(groups){seatFrontGuide([...groups.values()]);return [...groups.values()].map(g=>{
  const vertices=new Float32Array(g.vertices.flat()),raw=g.indices.flat(),indices=vertices.length/8<65536?new Uint16Array(raw):new Uint32Array(raw);
  return {...g.appearance,name:g.names.join(' | '),vertices:b64(vertices),indices:b64(indices),indexType:indices.BYTES_PER_ELEMENT,bounds:g.bounds,triangles:indices.length/3};
 });}
@@ -116,18 +157,28 @@ async function convert(document,ratio,error,fallback=false){
  for(const node of document.getRoot().listNodes())if(node.getMesh()&&!hiddenCabinNodes.has(node.getName()))for(const original of node.getMesh().listPrimitives()){
   const variants=[];
   if(original.getMaterial()?.getName()==='Glass.013'){
-   const surface=[],covers=[],array=original.getAttribute('POSITION').getArray(),indices=original.getIndices().getArray(),v=vec3.create(),matrix=node.getWorldMatrix();
+   const surface=[],covers=[],headlamps=[],array=original.getAttribute('POSITION').getArray(),indices=original.getIndices().getArray(),v=vec3.create(),matrix=node.getWorldMatrix();
    for(let i=0;i<indices.length;i+=3){
     const centerPoint=vec3.create();for(let j=0;j<3;j++){vec3.transformMat4(v,array.subarray(indices[i+j]*3,indices[i+j]*3+3),matrix);vec3.add(centerPoint,centerPoint,v);}vec3.scale(centerPoint,centerPoint,1/3);
-    const target=centerPoint[1]<.57&&Math.abs(centerPoint[2])>1.05?covers:surface;target.push(indices[i],indices[i+1],indices[i+2]);
+    const isLamp=centerPoint[1]<.57&&Math.abs(centerPoint[2])>1.05;
+    const target=isLamp?(centerPoint[2]<0?headlamps:covers):surface;target.push(indices[i],indices[i+1],indices[i+2]);
    }
-   for(const [part,suffix] of [[surface,''],[covers,'_lampCover']])if(part.length){const p=original.clone();p.setIndices(document.createAccessor().setType('SCALAR').setArray(new Uint32Array(part)));variants.push([p,node.getName()+suffix]);}
+   for(const [part,suffix] of [[surface,''],[covers,'_lampCover'],[headlamps,'_headlampCover']])if(part.length){const p=original.clone();p.setIndices(document.createAccessor().setType('SCALAR').setArray(new Uint32Array(part)));variants.push([p,node.getName()+suffix]);}
   }else variants.push([original,node.getName()]);
   for(const [p,partName] of variants){
   if(p.getMode()!==4)continue; // Two source primitives are lines, not surfaces.
   const mat=p.getMaterial()?.getName()||'';
   if(fallback&&/^mat_mt\.001$/i.test(mat))continue; // hidden cabin details
-  if(fallback){
+  const frontOptic=partName.endsWith('_headlampCover')||partName==='Object_60'||partName==='Object_70';
+  if(frontOptic){
+   // Sloppy decimation collapses the lower rim and leaves six disconnected
+   // cover triangles per lamp in Canvas. Retain the narrow source contours.
+   const indices=p.getIndices(),positions=p.getAttribute('POSITION').getArray();
+   const keep=fallback?.005:.025;
+   const target=Math.max(36,Math.floor(indices.getCount()*keep/3)*3);
+   const [result]=MeshoptSimplifier.simplify(indices.getArray(),positions,3,target,fallback?.003:.001);
+   p.setIndices(document.createAccessor().setType('SCALAR').setArray(result));
+  }else if(fallback){
    const indices=p.getIndices(),positions=p.getAttribute('POSITION').getArray();
    const target=Math.max(36,Math.floor(indices.getCount()*ratio/3)*3);
    if(indices.getCount()>target){

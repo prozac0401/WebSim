@@ -4,15 +4,15 @@
 
 ## 현재 선택 가능한 외형 · 2026-10-20
 
-현재 13차종의 차체 색상은 [출고 색상·도장 마감 자료](FACTORY-PAINTS.md)에 세대별 브로슈어, 색상 코드와 무광 구분을 기록한다. CN7 N 차체 소재를 색상 선택에 연결했으며, 토레스는 기존 외형에 맞는 공식 원톤 사진 5색을 더 연결한다. 형상 교체는 아니며 유리·램프·몰딩의 원본 사진을 보존한다.
+현재 12차종의 차체 색상은 [출고 색상·도장 마감 자료](FACTORY-PAINTS.md)에 세대별 브로슈어, 색상 코드와 무광 구분을 기록한다. CN7 N 차체 소재를 색상 선택에 연결했으며, 보관된 토레스 외형 자료에는 공식 원톤 사진 5색도 있다. 형상 교체는 아니며 유리·램프·몰딩의 원본 사진을 보존한다.
 
-선택 목록은 13차종이다. 그랜저·일반 아반떼·레이·무쏘 EV는 적합한 무료 원본을 확보하지 못했고, 포터 II도 제작 외형과 실차의 차이가 커 다섯 차종을 잠시 숨겼다. 원본 데이터·출처·출고 사양은 보존한다. CN7 아반떼 N은 일반 아반떼와 별개로 계속 제공한다. 아래 18종은 보존된 전체 자료의 기록이며 전부 선택 가능하다는 뜻은 아니다.
+선택 목록은 12차종이다. 그랜저·일반 아반떼·레이·무쏘 EV는 적합한 무료 원본을 확보하지 못했고, 포터 II도 제작 외형과 실차의 차이가 커 다섯 차종을 잠시 숨겼다. 원본 데이터·출처·출고 사양은 보존한다. CN7 아반떼 N은 일반 아반떼와 별개로 계속 제공한다. 아래 18종은 보존된 전체 자료의 기록이며 전부 선택 가능하다는 뜻은 아니다.
 
 ## 주간주행등 표시
 
 `vehicle-drl.js`는 선택 가능한 실제 메시 12차종의 기존 전면 라이트 가이드 부품만 흰색의 약한 조명 재질로 표시한다. 공유 재질에 후미등·미러 방향지시등이 함께 있으면 전면 삼각형만 분리하며, 위치·법선·UV·전체 삼각형 수는 보존한다. 실제 조도 측정이나 광학 시뮬레이션은 아니다. 빛 번짐과 주변을 비추는 광원은 추가하지 않는다.
 
-M2·CN7 아반떼 N은 DRL 앞에 있는 원본의 불투명 외부 램프 커버만 반투명으로 바꾼다. 차창·미러와 프로젝터 내부 부품은 보존한다. 토레스는 공식 회전 사진에 이미 켜져 있는 DRL을 그대로 표시한다. 사진 재구성 외형에 흰 삼각형을 덧칠하는 실험은 가장자리가 거칠어져 제외했으며, 토레스의 메시와 사진 투영은 바꾸지 않았다. 저해상도 메시가 있는 차량에도 같은 처리를 적용하고, WebGL을 사용할 수 없을 때의 기존 절차적 외형은 흰색 램프 표시를 유지한다.
+M2·CN7 아반떼 N은 DRL 앞에 있는 원본의 불투명 외부 램프 커버만 반투명으로 바꾼다. 차창·미러와 프로젝터 내부 부품은 보존한다. 보관된 토레스는 공식 회전 사진에 이미 켜져 있는 DRL을 그대로 표시한다. 사진 재구성 외형에 흰 삼각형을 덧칠하는 실험은 가장자리가 거칠어져 제외했으며, 토레스의 메시와 사진 투영은 바꾸지 않았다. 저해상도 메시가 있는 차량에도 같은 처리를 적용하고, WebGL을 사용할 수 없을 때의 기존 절차적 외형은 흰색 램프 표시를 유지한다.
 
 ## 무료 커뮤니티 메시 추가
 
@@ -164,3 +164,9 @@ G80 제품 페이지 경로는 `my26`, 연결된 구성기 제목은 `G80_2.5T A
 | [Genesis G80 2021](https://sketchfab.com/3d-models/genesis-g80-2021-8f74d7fbc7f64504a9a36f064ca78ada) | SQUIR3D, 유료 Royalty Free 상품, 약 760.2k triangles | 미구매/미다운로드. 현행 페이스리프트와 전면부 및 휠 차이 있음. |
 
 이 후보들의 로그인 제한 우회, 유료 파일 추출, 출처 불명의 게임 리핑 파일은 사용하지 않았다. 현재 총 18종 중 제조사 메시는 5종, 딜러 공개 메시는 1종, CC BY 커뮤니티 메시는 6종, 사진 재구성은 5종, 도면·사진 참조 제작은 1종이다. 각 종류의 출처·라이선스를 구분하며 모든 차량의 원본 제조사 메시나 재배포 라이선스를 확보했다고 주장하지 않는다.
+
+### F87 범퍼 마감
+
+앞쪽 냉각 코어, 뒤 디퓨저와 네 배기구는 F87 원본 메시에서 재질을 나눴다. 좌우 세로 반사판은 각 LOD의 범퍼 홈에 맞췄다. 원본 디퓨저 아랫단에는 좌우 두 팁을 한 쌍씩 감싸는 안쪽 벽을 연결해, 측면에서 긴 배기관이 가려지도록 했다. 외장 광택과 반사판 치수는 화면상 근사값이다. [BMW F87 출시 자료](https://www.press.bmwgroup.com/usa/article/detail/T0238507EN_US/the-all-new-2016-bmw-m2) · [EV2 전후면 비교](qa/bmw-m2-body-and-lighting.webp) · [디퓨저 수정 전후](qa/bmw-m2-rear-diffuser.webp)
+
+The A90 body uses the Toyota production side view to fit the taper of both fixed quarter panes and the divider between each fixed pane and the door glass. The circular fuel-flap shut line is fitted to the right rear fender of each source LOD, just forward of the rear axle. The centre of the flap uses the selected body paint. [Toyota 2020 GR Supra production side profile, p. 11](https://www.toyota.com/content/dam/toyota/brochures/pdf/2020/gr-supra_ebrochure.pdf#page=11) · [Right fuel flap and quarter window, p. 20](https://www.toyota.com/content/dam/toyota/brochures/pdf/2020/gr-supra_ebrochure.pdf#page=20) · [Renderer comparison](qa/supra-fuel-flap-and-quarter-glass.webp)

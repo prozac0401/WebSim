@@ -19,7 +19,6 @@ const VARIANT_IDLE = {
   'bmw-m2-3.0t-dct': [750, 'observed'], 'bmw-m2-3.0t-mt': [750, 'reference-estimate'],
   'g80-3.5t-rwd': [750, 'reference-estimate'], 'g80-3.5t-awd': [750, 'reference-estimate'],
   'avante-n-2.0t-dct': [1000, 'reference-estimate'], 'avante-n-2.0t-mt': [1000, 'reference-estimate'],
-  'torres-1.5t-fwd': [700, 'reference-estimate'], 'torres-1.5t-awd': [700, 'reference-estimate']
 };
 const FAMILY_IDLE = { gasoline: [750, 'estimated'], lpg: [600, 'user-configured'],
   diesel: [800, 'estimated'], hybrid: [1300, 'user-configured'], electric: [0, 'not-applicable'] };
@@ -84,7 +83,6 @@ test('family and missing-identity fallbacks retain the user-selected LPG and HEV
   assert.equal(Profiles.resolve('carnival').idleRPM, 1300);
   assert.equal(Profiles.resolve('morning').idleRPM, 800);
   assert.equal(Profiles.resolve('staria').idleRPM, 600);
-  assert.equal(Profiles.resolve('torres').idleRPM, 700);
   for (const id of ['staria-lpg', 'porter-lpg-mt', 'porter-lpg-at']) assert.equal(Profiles.PROFILES[id].idleRPM, 600);
   assert.equal(Profiles.PROFILES['avante-n-2.0t-dct'].idleModel.condition, 'N-performance-engine-on-reference');
   assert.equal(Profiles.PROFILES['avante-n-2.0t-mt'].idleModel.condition, 'N-performance-engine-on-reference');
@@ -137,7 +135,7 @@ test('all stepped powertrains initialize at their own physical idle with zero sh
 
 test('real acceleration and braking return to calibrated idle, and restarting creates fresh stationary state', () => {
   const ids = ['g70-3.3t-rwd', 'k5-2.0lpg', 'santafe-1.6hev-fwd', 'staria-2.2d-fwd', 'carnival-2.2d', 'porter-diesel-mt',
-    'morning-1.0-16', 'santafe-2.5t-awd', 'gr86-2.4-rz-mt', 'gr86-2.4-rz-at', 'supra-3.0t-rz', 'avante-n-2.0t-dct', 'torres-1.5t-fwd'];
+    'morning-1.0-16', 'santafe-2.5t-awd', 'gr86-2.4-rz-mt', 'gr86-2.4-rz-at', 'supra-3.0t-rz', 'avante-n-2.0t-dct'];
   for (const id of ids) {
     const e = entries.find(e => e.variantId === id), options = { circuit: straight, entrants: [e], racingLine: false, laps: 1 };
     const race = new Race(options), car = race.cars[0], profile = Profiles.resolve(car);

@@ -59,6 +59,7 @@
       "Scaled the source uniformly to 4.38 metres length and placed tires on ground zero.",
       "Adapted paint, glass, chrome and light materials to the race renderer.",
       "Separated lamp-cover triangles from the shared window material so tail lamps remain visible.",
+      "Preserved the front headlamp cover, shared turn/DRL conductor and its molded channel at both LODs. The conductor vertices are seated within 3 mm of the channel in this community mesh. The six separate high/low-beam projectors retain a reflective daytime appearance.",
       "Corrected rear-lamp materials against Toyota's rear photograph: dark red housing and red LED light guides instead of a solid red housing with white guides.",
       "Assigned only the rear diffuser a fixed dark-charcoal reflective finish so its moulded curves remain visible; tires retain the nonreflective rubber material.",
       "Preserved additional rear bumper, ducktail, diffuser, emblem and chrome exhaust geometry for the close rear camera.",
@@ -66,11 +67,11 @@
       "Added an authored display plate and bevelled frame inside the existing plate recess, plus a dark central reverse-lamp housing with 20 unlit dot lenses; these are photo-informed additions, not manufacturer CAD. The display plate is not a real registration.",
       "Created a separate low-detail software-renderer mesh; hidden cabin details and original line primitives are omitted."
     ],
-    "triangles": 201832,
-    "drawGroups": 33,
-    "fallbackTriangles": 8577,
-    "fallbackDrawGroups": 31,
-    "runtimeBytes": 6234271
+    "triangles": 202268,
+    "drawGroups": 36,
+    "fallbackTriangles": 8982,
+    "fallbackDrawGroups": 34,
+    "runtimeBytes": 6262839
   },
   "excludedCandidate": {
     "sourceUrl": "https://sketchfab.com/3d-models/toyota-gr-supra-9231f2d5e71a43dd87603dc0b339d99d",

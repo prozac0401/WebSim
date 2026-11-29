@@ -3,6 +3,20 @@ const Surface=require('./terrain-surfaces.js');
 const Renderer=require('./circuit-renderer.js');
 const face=(fill,depths)=>({fill,depth:depths.reduce((a,b)=>a+b)/3,points:[{x:0,y:0,depth:depths[0]},{x:12,y:0,depth:depths[1]},{x:0,y:12,depth:depths[2]}]});
 const pixel=(image,x,y)=>Array.from(image.pixels.slice((y*image.width+x)*4,(y*image.width+x)*4+4));
+test('a separately composited car passes behind and in front of the same gate',()=>{
+  const quad=(x0,x1,left,right,fill)=>({fill,points:[{x:x0,y:0,depth:left},{x:x1,y:0,depth:right},{x:x1,y:16,depth:right},{x:x0,y:16,depth:left}],depth:(left+right)/2});
+  const car=quad(0,32,6,6,'#ffffff');
+  for(const [left,right] of [[4,10],[10,4]]){
+    const gate=quad(0,32,left,right,'#ff0000'),world=Surface.rasterize([gate],32,16);
+    const body=Surface.rasterize([car],32,16,1,{},world.depths);
+    assert.equal(pixel(body,2,8)[3],left<6?0:255);
+    assert.equal(pixel(body,29,8)[3],right<6?0:255);
+  }
+  const openGate=quad(0,5,4,4,'#ff0000'),world=Surface.rasterize([openGate],32,16);
+  const body=Surface.rasterize([car],32,16,1,{},world.depths);
+  assert.equal(pixel(body,2,8)[3],0);
+  assert.equal(pixel(body,16,8)[3],255);
+});
 test('a nearer bank occludes asphalt independently of scene submission order',()=>{
   const road=face('#465250',[12,12,12]),bank=face('#829569',[4,4,4]);
   for(const queue of [[road,bank],[bank,road]])assert.deepEqual(pixel(Surface.rasterize(queue,12,12),3,3),[130,149,105,255]);

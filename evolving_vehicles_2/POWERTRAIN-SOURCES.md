@@ -28,7 +28,6 @@
 | 싼타페 `santafe-1.6hev-fwd`, `santafe-1.6hev-awd` | 1.6 터보 하이브리드, 6단 자동 | 같은 [2026 가격표 PDF](https://www.hyundai.com/contents/repn-car/catalog/santafe-2026-price.pdf) 3쪽의 HEV 2WD/AWD 연비·중량 표. 2.5T의 8DCT를 공유하지 않는다. |
 | 스타리아 `staria-lpg` | 8단 자동 | [현대 더 뉴 스타리아 라운지 가격](https://www.hyundai.com/kr/ko/e/vehicles/the-new-staria-lounge/price)의 LPG 3.5 파워트레인 |
 | 스타리아 `staria-2.2d-fwd`, `staria-2.2d-awd` | R 2.2 VGT 디젤, 8단 자동 | [현대 2021 라운지 출시형](https://www.hyundai.com/kr/ko/brand/brandstory/model/staria-history/2021-staria-lounge), [국내 카탈로그 보관본](https://autocatalogarchive.com/wp-content/uploads/2021/05/Hyundai-Staria-Lounge-2021-KR.pdf)의 7인승. 현행 LPG와 별도 연식·엔진이다. |
-| 토레스 `torres-1.5t-fwd`, `torres-1.5t-awd` | 아이신 8단 자동 | [KGM 2026년 5월 뉴 토레스 출시 설명](https://allways.kg-mobility.com/kgm-%EB%89%B4-%ED%86%A0%EB%A0%88%EC%8A%A4-%EC%B6%9C%EC%8B%9C-%ED%8C%8C%EC%9B%8C%ED%8A%B8%EB%A0%88%EC%9D%B8-%EC%97%85%EA%B7%B8%EB%A0%88%EC%9D%B4%EB%93%9C-%EC%A0%95%ED%86%B5-suv-%EA%B0%90%EC%84%B1/). 이전 6AT 토레스와 구분한다. |
 | 포터 II `porter-lpg-mt` | 6단 수동 | [현대 포터 II 카탈로그](https://www.hyundai.com/contents/repn-car/catalog/porter2-catalog.pdf) PDF 5·11쪽의 LPG 초장축 슈퍼캡 |
 | 포터 II `porter-lpg-at` | 5단 자동 | 같은 [포터 II 카탈로그](https://www.hyundai.com/contents/repn-car/catalog/porter2-catalog.pdf) PDF 5·11쪽. 이 5AT는 2WD 사양이며 4WD 수동 사양을 혼합하지 않는다. |
 | 포터 II `porter-diesel-mt`, `porter-diesel-at` | A-2 2.5 CRDi 디젤, 각각 6단 수동·5단 자동 | [현대 2020년 3월 디젤 카탈로그](https://www.hyundai.com/content/dam/hyundai/kr/ko/data/vehicles/catalog/porter2-catalog.pdf) 5·11쪽, [디젤 가격표](https://www.hyundai.com/content/dam/hyundai/kr/ko/data/vehicles/price/porter2-price.pdf). 초장축 슈퍼캡 RWD이며 현행 LPG와 구분한다. |
@@ -40,7 +39,7 @@
 
 ## 변속 시간과 전달 토크의 모형 가정
 
-사용자가 제시한 MT 업시프트 **0.35–0.55초·전달 토크 0%**, DCT **0.08–0.15초·전달 토크 70–95%** 범위에서 대표값을 선택했다. 이는 운전자·변속기·운전 모드별 실측치나 제조사 보증값이 아니다. 현재 53개 사양을 MT 5개, DCT 5개, AT 35개(그중 HEV 4개), IVT 2개, EV 6개로 빠짐없이 구분한다. 연료·구동원 분류는 가솔린 32개, LPG 4개, 디젤 7개, HEV 4개, EV 6개다.
+사용자가 제시한 MT 업시프트 **0.35–0.55초·전달 토크 0%**, DCT **0.08–0.15초·전달 토크 70–95%** 범위에서 대표값을 선택했다. 이는 운전자·변속기·운전 모드별 실측치나 제조사 보증값이 아니다. 현재 51개 사양을 MT 5개, DCT 5개, AT 33개(그중 HEV 4개), IVT 2개, EV 6개로 빠짐없이 구분한다. 연료·구동원 분류는 가솔린 30개, LPG 4개, 디젤 7개, HEV 4개, EV 6개다.
 
 | 모형 분류 | 적용 사양 | 업시프트 시간 | 변속 중 전달 계수 |
 | --- | --- | ---: | ---: |
@@ -75,7 +74,6 @@
 | 모닝 1.0 14/16인치 | 800 | `reference-estimate` | [기아 공식 홍보 사진](https://www.kia.com/content/dam/kwp/kr/ko/vehicles/morning/my/content/morning_interior_fun_driving_pc.jpg)의 P·0.8×1000 참고. 홍보 이미지이며 실측 정비 기준 아님 |
 | K5 2.0 NA·1.6T·미국 2.5T GT | 750 | `estimated` | 각 엔진의 공회전 조건 미확인, 기존 가솔린 추정 유지 |
 | K5 2.0 LPG | 600 | `observed` | [2023 소유자 주행 후기 사진](https://m.kbchachacha.com/public/web/community/commtalk/detail.kbc?postNo=93566)의 주행 후 P·0.6×1000. 공조 상태 미확인 |
-| 뉴 토레스 2026 1.5T 8AT FWD/AWD | 700 | `reference-estimate` | [2023 구형 설명서](https://www.kgm-auto.lt/wp-content/uploads/sites/3/2023/10/TORRES_OM_eng_2023_web_smaller.pdf) 인쇄 1-11/PDF 45쪽의 6AT 700±50을 사용자 요청으로 참고 채택. 현행 8AT 공식값 아님 |
 | G70 2.0T RWD/AWD | 750 | `estimated` | 기존 가솔린 추정 유지 |
 | G70 3.3T RWD/AWD | 600 | `user-configured` | [2019 차량 소유자의 약 600 rpm 보고](https://genesisowners.com/genesis-forum/threads/car-vibration-at-idle.50387/)를 사용자 요청으로 대표 적용. 예열·공조·변속 위치 미확인 |
 | G70 R2.2 RWD/AWD | 800 | `estimated` | 기존 디젤 추정 유지. 8AT 제조사 공회전 규정값은 미확인 |
@@ -86,7 +84,7 @@
 | GR86 6MT | 650 | `reference-estimate` | [GReddy 열간 시험](https://www.trust-power.com/products/exhausts/zn8-zd8_gts-ver-3)의 650 및 아래 관련 연식 자료. 일본 2022 RZ 공식 목표값 미확인 |
 | GR86 6AT | 700 | `reference-estimate` | 2024년 10월 정비문서 보관본의 AT 700 참고. 일본 2022 RZ로의 확대는 추정 |
 | K5·싼타페 FWD/AWD·카니발 HEV | 1,300 | `user-configured` | [카니발 HEV P·READY 1.3×1000 사진](https://avadge.com/media/catalog/car_photos/kia/carnival-4th-generation-hev-9-seater-x-line/2025-1.6-hybrid/imgi_37_41673438_008.webp)을 참고해 사용자가 모든 HEV의 엔진 가동 대표값으로 지정. 다른 HEV의 실측 동일성 아님 |
-| 숨김 차종의 나머지 가솔린 / LPG / 포터 A-2 디젤 | 750 / 600 / 800 | `estimated` / `user-configured` / `estimated` | 가솔린·디젤 기본 추정, LPG 사용자 대표값. 등록된 53개 조합과 알 수 없는 사양의 계열별 fallback에도 같은 규칙 적용 |
+| 숨김 차종의 나머지 가솔린 / LPG / 포터 A-2 디젤 | 750 / 600 / 800 | `estimated` / `user-configured` / `estimated` | 가솔린·디젤 기본 추정, LPG 사용자 대표값. 등록된 51개 조합과 알 수 없는 사양의 계열별 fallback에도 같은 규칙 적용 |
 | 아이오닉 5 등 EV | 0 | `not-applicable` | 내연기관 없음, 엔진·변속 HUD 숨김 |
 
 GR86 관련 연식의 상세 보조 자료는 [2024 정비문서 Data List 보관본](https://lemon-manuals.la/Toyota/2024/GR86%20Trueno%20Edition%2C%20Automatic%20Trans/Repair%20and%20Diagnosis%20%28Single%20Page%29/Engine%20Performance/Testing%20%26%20Diagnosis/Engine%20Control%20System%20-%20Diagnostics%20-%20Introduction%20%283%20Of%203%29/SFI%20System/Data%20List%20%2F%20Active%20Test%20%5B10%2F2024%20-%20%5D/Data%20List%20%2F%20Active%20Test%20%5B10%2F2024%20-%20%5D/)이며, 제조사가 직접 제공하는 일본 2022 수치표로 취급하지 않는다.
@@ -117,7 +115,7 @@ GR86 관련 연식의 상세 보조 자료는 [2024 정비문서 Data List 보�
 
 ## 기어비를 적용한 레이스 변속
 
-`RPM = 속도(m/s) ÷ (2π × 유효 회전반경(m)) × 60 × 해당 단 기어비 × 해당 단의 종감속비`로 계산한다. 아래 차량은 등비 간격 대신 공개된 **단별 기어비**를 사용한다. 현재 출고 조합 53개 중 공식 단별 기어비 배열을 적용한 다단변속기는 **26개**다. 전체 비율의 동일 시장 확인 5개, 다른 시장 참고 20개, 단별 비율·두 종감속비는 공식값이지만 종감속 배정이 추정인 K5 GT 1개로 나뉜다. 해외 참고 20개에는 종감속비를 RWD 자료에서 추정 적용한 G70 디젤 AWD도 포함된다. 나머지는 기어비 미확인 다단변속기 19개, IVT 2개, EV 6개다. EV 중 2개는 별도로 해외 단일 감속비 자료를 물리에 적용하며, 나머지 4개의 감속비는 미확인이다. EV 6개 모두 이 엔진·변속 HUD는 표시하지 않는다. 이 집계는 `TuningEvolution.VARIANTS`의 모든 ID를 `PowertrainProfiles.resolve`로 대조한 결과다.
+`RPM = 속도(m/s) ÷ (2π × 유효 회전반경(m)) × 60 × 해당 단 기어비 × 해당 단의 종감속비`로 계산한다. 아래 차량은 등비 간격 대신 공개된 **단별 기어비**를 사용한다. 현재 출고 조합 51개 중 공식 단별 기어비 배열을 적용한 다단변속기는 **26개**다. 전체 비율의 동일 시장 확인 5개, 다른 시장 참고 20개, 단별 비율·두 종감속비는 공식값이지만 종감속 배정이 추정인 K5 GT 1개로 나뉜다. 해외 참고 20개에는 종감속비를 RWD 자료에서 추정 적용한 G70 디젤 AWD도 포함된다. 나머지는 기어비 미확인 다단변속기 17개, IVT 2개, EV 6개다. EV 중 2개는 별도로 해외 단일 감속비 자료를 물리에 적용하며, 나머지 4개의 감속비는 미확인이다. EV 6개 모두 이 엔진·변속 HUD는 표시하지 않는다. 이 집계는 `TuningEvolution.VARIANTS`의 모든 ID를 `PowertrainProfiles.resolve`로 대조한 결과다.
 
 | 적용 차량 | 1단 → 최고단 | 종감속비 | 출처와 적용 범위 |
 | --- | --- | --- | --- |
@@ -181,7 +179,6 @@ G80의 [2024 영국 공식 제원표](https://www.genesis.com/content/dam/genesi
 | 그랜저 2.5·3.5 FWD/AWD | 해당 국내 엔진·연식의 공식 기어비 표를 확보하지 못했다. 다른 세대·배기량의 해외 Azera 값을 혼합하지 않았다. |
 | 스타리아 LPG 3.5 | 해당 LPG 조합의 공식 기어비 표를 확보하지 못했다. 해외 가솔린·디젤 8AT 값을 LPG에 적용하지 않았다. |
 | 스타리아 R 2.2 디젤 FWD/AWD | 국내 2021 라운지 7인승 조합의 비율을 확정하지 못해 두 사양 모두 추정으로 남겼다. |
-| 토레스 1.5T FWD/AWD | [2026.09 KGM 해외용 설명서](https://www.kg-mobility.com/attached/contents/display/file/100006100030004/20260911171922662_pL2xyR.pdf) PDF 65쪽(인쇄 1-30)에서 F8G30의 단별 비율 5.070 / 2.972 / 1.950 / 1.470 / 1.231 / 1.000 / 0.808 / 0.672를 확인했다. 종감속비는 미확보여서 아직 물리에 적용하지 않았다. 163 PS 수출 사양을 국내 170 PS와 구분하며, 구형 6AT·e-DHT 또는 다른 차의 종감속비를 복사하지 않는다. |
 | 포터 II LPG 6MT·5AT | 해당 LPG 조합의 공식 기어비 표를 확보하지 못했다. 디젤·수출 H-100 자료를 LPG 출고 사양에 적용하지 않았다. |
 | 포터 II A-2 디젤 6MT·5AT | 2020 국내 초장축 슈퍼캡 RWD 조합의 단별·종감속비를 확보하지 못했다. 현행 LPG나 다른 연식 수출형의 비율을 복사하지 않았다. |
 

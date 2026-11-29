@@ -5,6 +5,7 @@
 'use strict';
 const bmwLaunch='https://www.press.bmwgroup.com/usa/article/detail/T0238507EN_US/the-all-new-2016-bmw-m2';
 const bmwCodes='https://www.bmw.ie/content/dam/bmw/marketIE/bmw_ie/pdf/BMWM2Coup%C3%A9_F87_201707.pdf.asset.1550226992546.pdf';
+const bmwClearcoat=Object.freeze({roughness:.10,coatReflection:1.6});
 const toyotaColors='https://toyota.jp/pages/contents/gr86/001_p_001/4.0/pdf/spec/gr86_color_202205.pdf';
 const paint=(id,name,code,hex,finish,sourceUrl,extra={})=>Object.freeze({id,name,code,hex,finish,
  roughness:finish==='matte'?.66:finish==='metallic'?.18:.16,clearcoat:finish==='matte'?0:1,
@@ -116,14 +117,14 @@ const lists=Object.freeze({
   paint("matte-storm-gray-metallic","매트 스톰 그레이 메탈릭","D08","#737778","matte","https://global.toyota/en/album/images/28110994/",{"officialName":"Matte Storm Gray Metallic","finishStatus":"manufacturer-description","codeSourceUrl":"https://toyotagazooracing.com/pages/contents/jp/gr/assets/data/supra/35thanniversary/Supra_35th_Anniversaryedition.pdf","availability":"limited-production-option","availabilityNote":"2019 일본 RZ 24대 한정 선택 색상. 일반 상시 판매색과 구분.","availabilitySourceUrl":"https://global.toyota/jp/newsroom/toyota/28086838.html"})
  ]),
  bmw_m2:Object.freeze([
-  paint('long-beach-blue','롱 비치 블루 메탈릭','C16','#167fa7','metallic',bmwCodes),
-  paint('alpine-white','알파인 화이트','300','#e7e8e4','solid',bmwCodes),
-  paint('black-sapphire','블랙 사파이어 메탈릭','475','#20232a','metallic',bmwCodes),
-  paint('mineral-grey','미네랄 그레이 메탈릭','B39','#62676a','metallic',bmwCodes)
+  paint('long-beach-blue','롱 비치 블루 메탈릭','C16','#167fa7','metallic',bmwCodes,bmwClearcoat),
+  paint('alpine-white','알파인 화이트','300','#e7e8e4','solid',bmwCodes,bmwClearcoat),
+  paint('black-sapphire','블랙 사파이어 메탈릭','475','#20232a','metallic',bmwCodes,bmwClearcoat),
+  paint('mineral-grey','미네랄 그레이 메탈릭','B39','#62676a','metallic',bmwCodes,bmwClearcoat)
  ]),
  gr86:Object.freeze([
-  paint('spark-red','스파크 레드','DCK','#ce171f','solid',toyotaColors,{finishStatus:'render-classification'}),
   paint('crystal-white-pearl','크리스털 화이트 펄','K1X','#e8e9e5','pearl',toyotaColors),
+  paint('spark-red','스파크 레드','DCK','#ce171f','solid',toyotaColors,{finishStatus:'render-classification'}),
   paint('crystal-black-silica','크리스털 블랙 실리카','D4S','#202329','metallic',toyotaColors,{finishStatus:'render-classification'}),
   paint('bright-blue','브라이트 블루','DAR','#46a4c4','solid',toyotaColors,{finishStatus:'render-classification'}),
   paint('ice-silver','아이스 실버 메탈릭','G1U','#b5bdc1','metallic',toyotaColors),

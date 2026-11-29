@@ -33,7 +33,6 @@
     'hyundai-transys-hev-at':{title:'현대트랜시스 하이브리드 자동변속기 구조',url:'https://blog.hyundai-transys.com/544?category=385696',observation:'엔진과 변속기 사이 토크컨버터를 모터로 대체한 하이브리드 자동변속기 구조. HEV 6AT를 일반 토크컨버터 AT와 구분하는 구조 근거이며 변속 시간·유지 토크율을 검증한 자료는 아니다.'},
     'hyundai-staria':{title:'현대 더 뉴 스타리아 라운지 가격',url:'https://www.hyundai.com/kr/ko/e/vehicles/the-new-staria-lounge/price',observation:'스마트스트림 LPG 3.5: 8단 자동변속기.'},
     'kgm-musso-ev':{title:'KGM 무쏘 EV 2026년 3월 가격·제원',url:'https://www.kg-mobility.com/attached/contents/display/file/200000200010012/20260228234258004_JNYcqu.pdf',observation:'2WD/AWD 전기 구동 모델. 내연기관 HUD를 표시하지 않는다.'},
-    'kgm-torres':{title:'KGM 뉴 토레스 공식 출시 설명',url:'https://allways.kg-mobility.com/kgm-%EB%89%B4-%ED%86%A0%EB%A0%88%EC%8A%A4-%EC%B6%9C%EC%8B%9C-%ED%8C%8C%EC%9B%8C%ED%8A%B8%EB%A0%88%EC%9D%B8-%EC%97%85%EA%B7%B8%EB%A0%88%EC%9D%B4%EB%93%9C-%EC%A0%95%ED%86%B5-suv-%EA%B0%90%EC%84%B1/',observation:'2026년 5월 출시 가솔린 1.5 T-GDI: 아이신 8단 자동변속기. 이전 6AT 및 HEV e-DHT와 구분한다.'},
     'hyundai-porter':{title:'현대 포터 II 공식 카탈로그',url:'https://www.hyundai.com/contents/repn-car/catalog/porter2-catalog.pdf',observation:'PDF 5/11쪽: LPG 초장축 슈퍼캡 6단 수동 또는 5단 자동. 최고출력 회전수 3800rpm은 레드라인이 아니다.'},
     'hyundai-porter-diesel-2020':{title:'현대 2020.03 포터 II 디젤 공식 카탈로그',url:'https://www.hyundai.com/content/dam/hyundai/kr/ko/data/vehicles/catalog/porter2-catalog.pdf',observation:'PDF 5/11쪽: D4CB 2497 cc 133 PS/3600 rpm·26.5 kgf·m, 초장축 슈퍼캡 6MT 1820 kg/5AT 1845 kg. 두 변속기의 엔진 성능은 공통이다. 단별·종감속비는 미확인; 3600 rpm은 최고출력 회전수이며 레드라인이 아니다.'},
     'hyundai-porter-diesel-2020-price':{title:'현대 2020.03 포터 II 가격표',url:'https://www.hyundai.com/content/dam/hyundai/kr/ko/data/vehicles/price/porter2-price.pdf',observation:'2WD 초장축 슈퍼캡 2.5 CRDi·6MT/5AT, 앞 195/70R15·뒤 145R13. 뒤 타이어의 미표기 단면비와 실제 구름 반지름은 확인하지 못했다.'},
@@ -75,7 +74,6 @@
     'idle-m2-2016-dct-photo':{title:'Motor1 2016 BMW M2 N55 7DCT 시승 사진',url:'https://www.motor1.com/reviews/62063/first-drive-2016-bmw-m2/',observation:'초기형 F87 N55·7DCT 시승사진 P·0 mph·약700–800 rpm 직접 판독. 대표750을 사용하며 예열·공조 상태는 미확인. 6MT 적용은 별도의 시뮬레이션 추정이다.'},
     'idle-g80-35-us-2023-brochure':{title:'Genesis USA 2023 G80 공식 브로슈어',url:'https://www.genesis.com/content/dam/genesis/us/pdf/2023/2023_Genesis_G80_Brochure-vfin.pdf',observation:'PDF7쪽 미국3.5T AWD Sport Prestige에서 Sport+ 공회전750→1000 rpm 명시. 국내 RWD/AWD 일반사양은 참고 적용이며 2.5T·정비 시험 조건으로 확대하지 않는다. 이 모형에는 별도 Sport+ 선택이 없다.'},
     'idle-cn7-n-owner-mode':{title:'Elantra N 소유자의 Normal/N 모드 공회전 비교',url:'https://www.reddit.com/r/ElantraN/comments/14tvydx/whats_your_rpm_during_idle_in_normal_vs_n_mode/',observation:'예열 후 Normal 약600–700/N 약900–1000 rpm 소유자 보고와 공조 부하 정정. 국내2021 MT/DCT 공식 기준은 미확인. 레이싱 모형이 N 모드 관측범위900–1000의 대표1000을 선택했다.'},
-    'idle-torres-2023-reference':{title:'2023 해외 토레스 G15DTF 공식 취급설명서',url:'https://www.kgm-auto.lt/wp-content/uploads/sites/3/2023/10/TORRES_OM_eng_2023_web_smaller.pdf',observation:'1-11쪽 구형6AT 세대 G15DTF 공회전700±50 rpm. 국내2026 뉴 토레스8AT 일치는 미확인으로, 사용자 채택 참고 추정700만 적용한다.'}
   });
   const ESTIMATED=freeze(['idleRPM','shiftRPM','maxRPM','total1stReduction','ratioStep']);
   // Running-engine simulation floors, not cold-start/accessory-load maps or
@@ -141,7 +139,6 @@
   add('santafe',['santafe-1.6hev-fwd','santafe-1.6hev-awd'],'hybrid','AT',6,'hyundai-santafe-hev',{reviewedAt:'2026-10-19',sourceIds:['hyundai-santafe-hev','hyundai-transys-hev-at']});
   add('staria',['staria-lpg'],'lpg','AT',8,'hyundai-staria');
   add('musso_ev',['musso-ev-fwd','musso-ev-awd'],'electric','EV',null,'kgm-musso-ev');
-  add('torres',['torres-1.5t-fwd','torres-1.5t-awd'],'gasoline','AT',8,'kgm-torres');
   add('porter2',['porter-lpg-mt'],'lpg','MT',6,'hyundai-porter',{shiftRPM:4000,maxRPM:5000});
   add('porter2',['porter-lpg-at'],'lpg','AT',5,'hyundai-porter',{shiftRPM:4000,maxRPM:5000});
   add('g70',['g70-2.0t-rwd','g70-2.0t-awd','g70-3.3t-rwd','g70-3.3t-awd'],'gasoline','AT',8,'genesis-g70-2019');
@@ -282,12 +279,11 @@
   applyIdle(['bmw-m2-3.0t-mt'],750,'reference-estimate','related-transmission-reference',['idle-m2-2016-dct-photo'],'같은 N55의7DCT 관측을 참고하여 기존750을 유지. 6MT의 실제 공회전 검증값이 아니다.');
   applyIdle(['g80-3.5t-rwd','g80-3.5t-awd'],750,'reference-estimate','US-3.5T-AWD-base-reference',['idle-g80-35-us-2023-brochure'],'미국3.5T AWD Sport Prestige의 기본750을 국내 두 구동방식에 참고 적용. Sport+1000은 자료 설명이며 이 모형에 모드 전환은 없다.');
   applyIdle(['avante-n-2.0t-dct','avante-n-2.0t-mt'],1000,'reference-estimate','N-performance-engine-on-reference',['idle-cn7-n-owner-mode'],'레이싱 모형이 N 모드 관측범위900–1000의 대표1000을 선택. Normal 모드와 국내 공식 정비값은 별개다.');
-  applyIdle(['torres-1.5t-fwd','torres-1.5t-awd'],700,'reference-estimate','user-adopted-earlier-powertrain-reference',['idle-torres-2023-reference'],'구형700±50 참고값을 사용자가 채택. 2026 국내8AT 기준을 검증한 값은 아니다.');
   const PROFILES=freeze(profiles);
   // These are the exact baseline configurations in vehicle-specs.js, not the
   // first randomized variant. In particular its Carnival baseline is hybrid.
   const FALLBACKS=freeze({ray:'ray-1.0-15',morning:'morning-1.0-16',avante:'avante-2.0-18',k5:'k5-2.0',carnival:'carnival-1.6heV',
-    g80:'g80-2.5t-rwd',ioniq5:'ioniq5-long-rwd',grandeur:'grandeur-2.5',santafe:'santafe-2.5t-fwd',staria:'staria-lpg',musso_ev:'musso-ev-fwd',torres:'torres-1.5t-fwd',porter2:'porter-lpg-at',g70:'g70-2.0t-rwd',supra:'supra-3.0t-rz',bmw_m2:'bmw-m2-3.0t-dct',avante_n:'avante-n-2.0t-dct',gr86:'gr86-2.4-rz-mt'});
+    g80:'g80-2.5t-rwd',ioniq5:'ioniq5-long-rwd',grandeur:'grandeur-2.5',santafe:'santafe-2.5t-fwd',staria:'staria-lpg',musso_ev:'musso-ev-fwd',porter2:'porter-lpg-at',g70:'g70-2.0t-rwd',supra:'supra-3.0t-rz',bmw_m2:'bmw-m2-3.0t-dct',avante_n:'avante-n-2.0t-dct',gr86:'gr86-2.4-rz-mt'});
   function unknown(vehicleId,variantId,spec){
     const electric=spec.electric===true||spec.powertrainType==='electric',type=electric?'electric':['hybrid','lpg','gasoline','diesel'].includes(spec.powertrainType)?spec.powertrainType:'gasoline';
     return freeze({vehicleId,variantId:variantId||null,powertrainType:type,visible:!electric,transmissionType:electric?'EV':'unknown',gearCount:null,transmissionLabel:electric?'전기 구동':'미확인',

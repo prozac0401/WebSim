@@ -49,6 +49,29 @@ function readGLBJSON(relative) {
 }
 
 let registry;
+test('MX5 outer door skin retains every triangle and its true shut line on both sides',()=>{
+  let raw;
+  vm.runInNewContext(fs.readFileSync(path.join(ASSETS,'santafe-runtime.js'),'utf8'),{ManufacturerModels:{
+    registerCompressed:s=>{raw=JSON.parse(require('node:zlib').gunzipSync(Buffer.from(s,'base64')));}
+  }});
+  const parts=registry.api.get('santafe').primitives;
+  for(const name of ['71122P6000_001','71122P6000_002']){
+    const p=parts.find(a=>a.name===name),original=raw.primitives.find(a=>a.name===name);
+    const packed=Buffer.from(original.vertices,'base64'),v=new Float32Array(packed.buffer,packed.byteOffset,packed.length/4);
+    const order=Buffer.from(original.indices,'base64'),ix=new Uint16Array(order.buffer,order.byteOffset,order.length/2);
+    assert.equal(p.indices.length,ix.length);assert.deepEqual(p.vertices.subarray(0,v.length),v);
+    let corrected=0;
+    for(let i=0;i<ix.length;i++){
+      if(ix[i]===p.indices[i])continue;
+      const a=ix[i]*8,b=p.indices[i]*8;corrected++;
+      for(const k of [0,1,2,6,7])assert.equal(p.vertices[b+k],v[a+k]);
+      assert.ok(v[a]>-.118&&v[a]<-.059&&Math.abs(v[a+1])>.85&&v[a+2]>.54&&v[a+2]<1.179);
+      assert.ok(Math.abs(v[a+3])>.045&&Math.abs(p.vertices[b+3])<.015,'outer panel follows its measured longitudinal tangent');
+      assert.ok(Math.abs(Math.hypot(...p.vertices.subarray(b+3,b+6))-1)<1e-5);
+    }
+    assert.ok(corrected>80&&corrected<130,'only the long skin triangles beside the folded edges');
+  }
+});
 before(async () => {
   registry = makeRegistry();
   assert.equal(registry.api.create('g80', {}, '#fff'), null, 'unregistered model stays available for fallback');

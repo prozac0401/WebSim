@@ -80,10 +80,38 @@ for (const [label, primitives, expected] of [
     assert.equal(triangles, expected);
   });
 
+  test(`Supra ${label} seats every front conductor vertex within 3 mm of its molded housing channel`, () => {
+    const rail=primitives.find(p=>p.name==='Object_70'),guide=primitives.find(p=>p.name==='Object_60');
+    const railVertices=decode(rail.vertices,Float32Array),indices=decode(rail.indices,rail.indexType===2?Uint16Array:Uint32Array);
+    const vertices=decode(guide.vertices,Float32Array);
+    const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]], dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+    const within=(p,q)=>dot(sub(p,q),sub(p,q))<=.00301**2;
+    const triangles=[];
+    for(let i=0;i<indices.length;i+=3){
+      const [a,b,c]=Array.from(indices.subarray(i,i+3),j=>railVertices.subarray(j*8,j*8+3));
+      const ab=sub(b,a),ac=sub(c,a),edges=[[a,ab],[b,sub(c,b)],[c,sub(a,c)]];
+      triangles.push({a,ab,ac,edges});
+    }
+    for(let i=0;i<vertices.length;i+=8){
+      const p=vertices.subarray(i,i+3);
+      const mounted=triangles.some(({a,ab,ac,edges})=>{
+        if(a[1]*p[1]<0||Math.abs(a[0]-p[0])>.24)return false;
+        const ap=sub(p,a),bb=dot(ab,ab),cc=dot(ac,ac),bc=dot(ab,ac),pb=dot(ap,ab),pc=dot(ap,ac),den=bb*cc-bc*bc;
+        const u=(cc*pb-bc*pc)/den,v=(bb*pc-bc*pb)/den;
+        if(u>=0&&v>=0&&u+v<=1&&within(p,a.map((x,j)=>x+u*ab[j]+v*ac[j])))return true;
+        return edges.some(([base,edge])=>{
+          const t=Math.max(0,Math.min(1,dot(sub(p,base),edge)/dot(edge,edge)));
+          return within(p,base.map((x,j)=>x+t*edge[j]));
+        });
+      });
+      assert(mounted,'unseated conductor at '+Array.from(p).join(', '));
+    }
+  });
+
   test(`Supra ${label} rear lamps keep dark housings, red guides and visible lens covers`, () => {
     const housing = primitives.find(p => p.materialName === 'tailight.001');
     const guide = primitives.find(p => p.materialName === 'tailight');
-    const front = primitives.find(p => p.materialName === 'headlight');
+    const front = primitives.find(p => p.name === 'Object_60');
     assert.equal(housing.material, 2);
     assert(Math.max(...housing.color) < .15);
     assert.equal(guide.material, 4);

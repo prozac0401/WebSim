@@ -38,7 +38,6 @@
     grandeur: ['현대 그랜저', .70, .92, .95, .60, .53, 1880, 1.63, 225],
     carnival: ['기아 카니발', 1.04, .79, .86, .61, .72, 1995, 1.74, 205],
     g80: ['제네시스 G80', .72, .98, 1.00, .52, .53, 1925, 1.63, 240],
-    torres: ['KGM 토레스', .97, .83, .89, .60, .69, 1890, 1.61, 190],
     porter2: ['현대 포터 II', 1.14, .68, .76, .65, .79, 1740, 1.40, 150],
     g70: ['제네시스 G70 (전기형)', .66, 1.00, 1.05, .52, .49, 1850, 1.61, 240],
     supra: ['토요타 GR 수프라 A90', .62, 1.04, 1.12, .50, .45, 1865, 1.60, 250],
@@ -58,7 +57,6 @@
     staria: 'https://www.hyundai.com/kr/ko/e/vehicles/the-new-staria-lounge/intro',
     santafe: 'https://www.hyundai.com/kr/ko/e/vehicles/santafe/intro',
     musso_ev: 'https://www.kg-mobility.com/pr/model/show-room/200000100030003',
-    torres: 'https://www.kg-mobility.com/pr/model/show-room/200000100010001',
     porter2: 'https://www.hyundai.com/contents/repn-car/catalog/porter2-catalog.pdf',
     g70: SHARED.g70.sourceUrl,
     supra: SHARED.supra.sourceUrl,
@@ -186,10 +184,6 @@
         verifiedFields: ['topSpeedMps'],
         modeledFields: ['frontWeightFraction', 'weightFront', 'cgHeightM', 'trackWidthM', 'gripG', 'brakeG', 'dragArea', 'downforceArea', 'reduction']
       })
-    ],
-    torres: [
-      preset('torres', 'torres-1.5t-fwd', '1.5 터보 FWD · 8AT', 1497, '직렬 4기통 가솔린 터보', 'fwd', 170, nm(30.6), 1520),
-      preset('torres', 'torres-1.5t-awd', '1.5 터보 AWD · 8AT', 1497, '직렬 4기통 가솔린 터보', 'awd', 170, nm(30.6), 1610)
     ],
     porter2: [
       preset('porter2', 'porter-lpg-mt', '2.5 LPG 터보 RWD · 슈퍼캡 6MT', 2469, '직렬 4기통 LPG 터보', 'rwd', 138, nm(26), 1675),
