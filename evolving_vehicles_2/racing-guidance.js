@@ -6,7 +6,7 @@
   const G = 9.81, PS_WATTS = 735.49875;
   const DYNAMICS = root.PowertrainDynamics || (typeof require === 'function' ? require('./powertrain-dynamics.js') : null);
   const CONDITION = root.VehicleCondition || (typeof require === 'function' ? require('./vehicle-condition.js') : null);
-  const cache = new WeakMap();
+  const cache = new WeakMap(), previewCache = new WeakMap();
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
   const mod = (v, n) => ((v % n) + n) % n;
   const smooth = (lo, hi, v) => { const t = clamp((v - lo) / (hi - lo), 0, 1); return t * t * (3 - 2 * t); };
@@ -55,9 +55,13 @@
       ...conditionKey].join('|');
   }
 
-  function build(race, car, condition) {
-    const points = car.pathPoints || race.pathPoints, count = car.speedProfile.length, length = car.trackLength || race.track.length, spacing = length / count;
-    const original = Array.from(car.speedProfile), speeds = original.slice(), release = new Array(count).fill(false);
+  function build(race, car, condition, section) {
+    const path = car.pathPoints || race.pathPoints, lapCount = car.speedProfile.length;
+    const length = car.trackLength || race.track.length, spacing = length / lapCount;
+    const count = section ? section.count : lapCount, first = section ? section.first : 0;
+    const points = section ? Array.from({ length: count }, (_, i) => path[mod(first + i, lapCount)]) : path;
+    const original = section ? Array.from({ length: count }, (_, i) => car.speedProfile[mod(first + i, lapCount)]) : Array.from(car.speedProfile);
+    const speeds = original.slice(), release = new Array(count).fill(false);
     const grades = points.map(p => p.grade || 0), curvature = points.map(p => Math.abs(p.curvature || 0));
     // Find physical corner apexes: a local curvature maximum only qualifies
     // when the source speed profile actually reaches the vehicle's lateral cap.
@@ -65,21 +69,24 @@
     const peakWindow = Math.max(1, Math.ceil(24 / spacing));
     const apexes = [];
     for (let i = 0; i < count; i++) {
+      if (curvature[i] < .0015) continue;
       const lateral = original[i] * original[i] * curvature[i] / Math.max(.01, race._lateralCapacity(car, original[i], grades[i], false, condition));
-      if (curvature[i] < .0015 || lateral < .88) continue;
+      if (lateral < .88) continue;
       let peak = true;
       for (let k = -peakWindow; k <= peakWindow; k++) {
         if (!k) continue;
-        const j = mod(i + k, count);
-        if (curvature[j] > curvature[i] + 1e-9 || (Math.abs(curvature[j] - curvature[i]) <= 1e-9 && j < i)) { peak = false; break; }
+        const j = mod(first + i + k, lapCount), neighbour = Math.abs(path[j].curvature || 0);
+        if (neighbour > curvature[i] + 1e-9 || (Math.abs(neighbour - curvature[i]) <= 1e-9 && j < mod(first + i, lapCount))) { peak = false; break; }
       }
       if (peak) apexes.push(i);
     }
+    if (section && mod(first, lapCount) + count > lapCount) apexes.sort((a, b) => mod(first + a, lapCount) - mod(first + b, lapCount));
     for (const apex of apexes) {
       const range = Math.min(count - 1, Math.ceil(clamp(original[apex] * 3.2, 35, 115) / spacing));
       let next = speeds[apex];
       release[apex] = true;
       for (let k = 1; k <= range; k++) {
+        if (section && apex < k) break;
         const i = mod(apex - k, count);
         if (points[i].curvature * points[apex].curvature <= 0 || curvature[i] < curvature[apex] * .24) break;
         // v(next)^2 = v(entry)^2 - 2 * road/air resistance * ds.
@@ -97,17 +104,18 @@
     // at the slowest point also gives low-powered vehicles a realistic build-up
     // of speed instead of demanding fictional full-lap terminal speed.
     let start = 0;
-    for (let i = 1; i < count; i++) if (speeds[i] < speeds[start]) start = i;
+    if (!section) for (let i = 1; i < count; i++) if (speeds[i] < speeds[start]) start = i;
+    const edges = section ? count - 1 : count;
     for (let pass = 0; pass < 6; pass++) {
       let change = 0;
-      for (let k = count - 1; k >= 0; k--) {
+      for (let k = edges - 1; k >= 0; k--) {
         const i = mod(start + k, count), j = (i + 1) % count;
         const resistance = roadResistance(car, speeds[i], grades[i]);
         const brake = race._brakingCapacity(car, speeds[i], grades[i], points[i].curvature, undefined, condition);
         const cap = Math.sqrt(Math.max(0, speeds[j] * speeds[j] + 2 * (brake + resistance) * spacing));
         const next = Math.min(speeds[i], cap); change = Math.max(change, speeds[i] - next); speeds[i] = next;
       }
-      for (let k = 0; k < count; k++) {
+      for (let k = 0; k < edges; k++) {
         const i = mod(start + k, count), j = (i + 1) % count;
         const resistance = roadResistance(car, speeds[i], grades[i]);
         const drive = driveCapacity(race, car, speeds[i], grades[i], points[i].curvature, 0, resistance, condition);
@@ -116,7 +124,32 @@
       }
       if (change < .001) break;
     }
-    const samples = speeds.map((speed, i) => {
+    // The previous and next bends may lie outside the initial preview. Start a
+    // second vehicle at rest at each open end to bound the influence of unseen
+    // constraints. Extend the section if that slower envelope can still reach
+    // the samples we need, including their brake-warning lookahead.
+    if (section) {
+      let slow = 0, i = 0;
+      for (; i < section.checkFrom && slow < speeds[i] - 1e-7; i++) {
+        const resistance = roadResistance(car, slow, grades[i]);
+        const drive = driveCapacity(race, car, slow, grades[i], points[i].curvature, 0, resistance, condition);
+        slow = Math.min(speeds[i + 1], Math.sqrt(Math.max(0, slow * slow + 2 * (drive - resistance) * spacing)));
+      }
+      if (slow < speeds[i] - 1e-7) return null;
+      // An apex beyond the open end could lower the last 115 m of coast limits.
+      slow = 0; i = count - 1 - Math.ceil(115 / spacing);
+      for (; i > section.checkTo && slow < speeds[i] - 1e-7; i--) {
+        const j = i - 1, resistance = roadResistance(car, speeds[j], grades[j]);
+        const brake = race._brakingCapacity(car, speeds[j], grades[j], points[j].curvature, undefined, condition);
+        slow = Math.min(speeds[j], Math.sqrt(Math.max(0, slow * slow + 2 * (brake + resistance) * spacing)));
+      }
+      if (slow < speeds[i] - 1e-7) return null;
+    }
+    const radius = Math.max(1, Math.ceil(4 / spacing)), scan = Math.min(count - 1, Math.ceil(100 / spacing));
+    const sampleStart = section ? section.sampleFrom - radius : 0;
+    const sampleCount = section ? section.sampleTo + radius + scan + 1 - sampleStart : count;
+    const samples = Array.from({ length: sampleCount }, (_, index) => {
+      const i = sampleStart + index, speed = speeds[i];
       const f = forces(race, car, speed, grades[i], points[i].curvature, 0, condition);
       const acceleration = (speeds[(i + 1) % count] ** 2 - speed ** 2) / (2 * spacing);
       const wheel = acceleration + f.resistance;
@@ -124,17 +157,16 @@
       const throttle = clamp(wheel / Math.max(.01, f.drive), 0, 1);
       const lateralLoad = speed * speed * curvature[i] / Math.max(.01, race._lateralCapacity(car, speed, grades[i], false, condition));
       const coastDemand = release[i] && throttle < .4 && brake < .4 ? 1 : 0;
-      return { s: i * spacing, targetSpeed: speed, sourceTargetSpeed: original[i], acceleration, wheelAcceleration: wheel,
+      return { s: mod(first + i, lapCount) * spacing, targetSpeed: speed, sourceTargetSpeed: original[i], acceleration, wheelAcceleration: wheel,
         throttle, brake, coastDemand, coast: 0, lateralLoad, grade: grades[i], lookaheadM: clamp(speed * 2, 40, 100), anticipationDemand: 0, anticipation: 0, nextBrakeM: null };
     });
     // The warning begins 40–100 m before a substantial braking demand. It
     // blends in over the first 15 m, then remains yellow up to brake onset.
     // Distance is measured around the closed lap, including the timing seam.
-    const scan = Math.min(count - 1, Math.ceil(100 / spacing));
-    for (let i = 0; i < count; i++) {
+    for (let i = 0; i < sampleCount; i++) {
       const p = samples[i];
       for (let k = 0; k <= scan; k++) {
-        if (samples[(i + k) % count].brake < .65) continue;
+        if (samples[(i + k) % sampleCount].brake < .65) continue;
         p.nextBrakeM = k * spacing;
         if (p.brake < .65) p.anticipationDemand = smooth(0, 15, p.lookaheadM - p.nextBrakeM);
         break;
@@ -146,12 +178,12 @@
     }
     // Spatial smoothing is periodic. Interpolation below remains continuous at
     // every knot and at s=0, without switching palette at a lap boundary.
-    const weights = samples.map(p => p.colorWeights), radius = Math.max(1, Math.ceil(4 / spacing));
-    for (let i = 0; i < count; i++) {
+    const weights = samples.map(p => p.colorWeights);
+    for (let i = 0; i < sampleCount; i++) {
       const result = [0, 0, 0]; let total = 0;
       for (let k = -radius; k <= radius; k++) {
         const weight = Math.exp(-.5 * (k * spacing / 2) ** 2); total += weight;
-        for (let c = 0; c < 3; c++) result[c] += weights[mod(i + k, count)][c] * weight;
+        for (let c = 0; c < 3; c++) result[c] += weights[mod(i + k, sampleCount)][c] * weight;
       }
       samples[i].colorWeights = Object.freeze(result.map(v => v / total));
       samples[i].color = Object.freeze(colorFor(samples[i].colorWeights, samples[i].acceleration));
@@ -160,7 +192,7 @@
       samples[i].anticipation = samples[i].anticipationDemand * yellowGate(samples[i].acceleration);
       Object.freeze(samples[i]);
     }
-    return Object.freeze({ model: MODEL, length, spacing, samples: Object.freeze(samples), apexCount: apexes.length });
+    return Object.freeze({ ...(section ? { first: first + sampleStart, lapCount } : {}), model: MODEL, length, spacing, samples: Object.freeze(samples), apexCount: apexes.length });
   }
 
   function profile(race, car, condition = limitsOf(car)) {
@@ -175,7 +207,7 @@
   function sampleProfile(data, distance) {
     if (!data) return null;
     const s = mod(Number.isFinite(distance) ? distance : 0, data.length), u = s / data.spacing;
-    const i = Math.floor(u) % data.samples.length, t = smooth(0, 1, u - Math.floor(u));
+    const i = mod(Math.floor(u) - (data.first || 0), data.lapCount || data.samples.length), t = smooth(0, 1, u - Math.floor(u));
     const a = data.samples[i], b = data.samples[(i + 1) % data.samples.length], mix = key => a[key] + (b[key] - a[key]) * t;
     // Reapply eligibility after interpolation: neighbouring yellow samples
     // must never tint a point whose own predicted speed is increasing.
@@ -193,6 +225,39 @@
   const flyingDistance = (race, car, distance) => race.pathStateForCar?.(car, distance).flyingDistance ?? distance;
   function sample(race, car, distance) { return sampleProfile(profile(race, car), flyingDistance(race, car, distance)); }
 
+  // Only a short stretch of a long lap is visible. Reuse a road-fixed window
+  // while the watched car moves through it. Full-lap queries above stay cyclic.
+  function previewProfile(race, car, condition, distances) {
+    if (!race) return null;
+    const points = car.pathPoints || race.pathPoints, total = car.speedProfile?.length;
+    if (!points?.length || !total) return null;
+    const length = car.trackLength || race.track.length, spacing = length / total;
+    if (length < 6000) return profile(race, car, condition);
+    const origin = mod(flyingDistance(race, car, car.distance), length);
+    const block = Math.max(1, Math.ceil(256 / spacing));
+    const anchor = Math.floor(origin / spacing / block) * block;
+    const reach = Math.max(...distances.map(s => mod(flyingDistance(race, car, s) - anchor * spacing, length)));
+    if (reach > block * spacing + 500 + spacing) return profile(race, car, condition);
+    const span = Math.max(block, Math.ceil(reach / (block * spacing)) * block) + 2;
+    const key = signature(race, car, condition), previous = previewCache.get(car);
+    if (previous?.race === race && previous.source === car.speedProfile && previous.points === points && previous.anchor === anchor && previous.span === span && previous.key === key)
+      return previous.result;
+    // 115 m is the longest apex release and 100 m the longest braking warning.
+    // Keep all samples used by color smoothing and warning scans inside the ends.
+    const guard = Math.ceil(120 / spacing) + Math.ceil(4 / spacing) + 2;
+    let margin = Math.ceil(300 / spacing), result;
+    while (span + 2 * (margin + guard) < total) {
+      const from = margin + guard;
+      result = build(race, car, condition, { first: anchor - from, count: span + 2 * from,
+        sampleFrom: from, sampleTo: from + span, checkFrom: from - guard, checkTo: from + span + guard });
+      if (result) break;
+      margin *= 2;
+    }
+    result ||= profile(race, car, condition);
+    previewCache.set(car, { race, points, source: car.speedProfile, anchor, span, key, result });
+    return result;
+  }
+
   // Short live forecast from the watched car's actual state, using the engine's
   // own target rather than the advisory coast envelope. Nothing is written back
   // to the race. Absolute requested distances may be unsorted or duplicated.
@@ -203,7 +268,7 @@
     const origin = car.distance;
     if (distances.some(s => !Number.isFinite(s) || s < origin - 1e-8 || s - origin > 500)) throw new RangeError('preview distances must be within 0–500 metres ahead of the car.');
     // A forecast samples many future positions, all from this same read-only vehicle state.
-    const condition = limitsOf(car), data = profile(race, car, condition); if (!data) return distances.map(() => null);
+    const condition = limitsOf(car), data = previewProfile(race, car, condition, distances); if (!data) return distances.map(() => null);
     const points = car.pathPoints || race.pathPoints, length = car.trackLength || race.track.length, spacing = length / car.speedProfile.length;
     const physical = distance => {
       if (race.sampleForCar) return race.sampleForCar(car, distance);

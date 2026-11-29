@@ -239,3 +239,29 @@ test('cyclic braking continues both at the timing seam and at an unconverged ups
     'the second pass can tighten a third-iteration result even with an unchanged successor');
   assert.deepEqual(race._conditionProfile(car,points,spacing),reference);
 });
+
+test('cached contact bounds give the same flying and launch targets as solving every station',()=>{
+  const race=make({vehicleId:'ioniq5',circuit:circuits.find(c=>c.id==='inje'),
+    surface:'wet',spec:{downforceArea:2}}), brute=race.fork();
+  // Force exact station-by-station solves on the fork, including braking.
+  brute._profileCalibration=function(...args){
+    const result=Race.prototype._profileCalibration.apply(this,args);
+    return {...result,terminalGrip:result.terminalGrip.map(()=>Infinity)};
+  };
+  brute._brakingCapacity=(...args)=>Race.prototype._brakingCapacity.apply(brute,args);
+  for(const [frontTire,rearTire,frontWear,brakeTemp,soc] of [
+    [45,45,0,30,.8],[110,30,.35,850,.98],[15,135,.04,530,.3]
+  ]){
+    for(const r of [race,brute]){
+      const car=r.cars[0], state=car.condition;
+      Object.assign(state.tires.front,{temperatureC:frontTire,wear:frontWear});
+      state.tires.rear.temperatureC=rearTire;
+      state.brakes.front.temperatureC=brakeTemp;
+      state.soc=soc;
+      car.conditionProfileAt=0;
+      r._refreshConditionProfiles(car,0);
+    }
+    assert.deepEqual(race.cars[0].speedProfile,brute.cars[0].speedProfile);
+    assert.deepEqual(race.cars[0].launchSpeedProfile,brute.cars[0].launchSpeedProfile);
+  }
+});

@@ -1149,7 +1149,7 @@
         // Reference meshes include physical trim ribbons. Skip their duplicate
         // stroke-only representation, and seal antialiased polygon seams below.
         if(root.VehicleMeshes&&!fill)continue;
-        if(lighting&&(face.material==='paint'||face.material==='glass')&&!face.brakeLight)fill=lighting.shadeVehicle(fill,face.material,vertices,eye);
+        if(lighting&&(face.material==='paint'||face.material==='glass')&&!face.brakeLight)fill=lighting.shadeVehicle(fill,face.material,vertices,eye,mesh.paintFinish);
         if(face.brakeLight?.restScale!==undefined&&face.brakeLight.restScale!==1&&/^#[0-9a-f]{6}$/i.test(fill||'')){
           const n=parseInt(fill.slice(1),16),scale=face.brakeLight.restScale;
           fill='#'+[n>>16&255,n>>8&255,n&255].map(c=>Math.round(c*scale).toString(16).padStart(2,'0')).join('');

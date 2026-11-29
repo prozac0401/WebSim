@@ -125,7 +125,16 @@ class VehicleSurfaces {
        if(uPaint.z<0.0)coatEnvironment=vec3(dot(coatEnvironment,vec3(.2126,.7152,.0722)));
        c=pigment*diffuse*(1.0-.14*coat*fres);
        c+=coatEnvironment*(.12+.62*fres)*coat;
-       if(uPaint.w>1.0){
+       if(sunset && coat>0.0 && material==0.0){
+        // Under the clear layer, reflected asphalt attenuates the pigment
+        // while the bright horizon runs across panels as their normals turn.
+        // All terms use the same world reflection as the sky and sun above.
+        float polish=coat*(1.0+.25*max(0.0,uPaint.w-1.0));
+        float skyline=smoothstep(-.065,.045,R.z);
+        float horizonBand=skyline*(1.0-smoothstep(.045,.32,R.z));
+        c*=1.0-polish*mix(.30,.10,skyline);
+        c+=polish*(coatEnvironment*(.29+.23*fres)+vec3(.19,.18,.17)*horizonBand);
+       }else if(uPaint.w>1.0){
         float gloss=uPaint.w-1.0;
         float skyline=smoothstep(-.055,.065,R.z);
         vec3 skyCoat=sunset?coatEnvironment:vec3(.66,.74,.83);

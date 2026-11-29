@@ -192,6 +192,43 @@ test('guidance uses a watched-car path and lap length independently of the share
   assert.deepEqual(Guidance.sample(race,car,0),Guidance.sample(race,car,car.trackLength));
 });
 
+test('Nordschleife previews match the whole-lap advisory across the seam and on Döttinger Höhe', t => {
+  const tune = require('./tuning-evolution.js');
+  const circuit = circuits.find(c => c.id === 'de-20832');
+  for (const vehicleId of ['supra', 'ray']) {
+    const entrant = tune.createEntrant({ vehicleId, budget: 0 });
+    const race = new Race({ circuit, entrants: [entrant], initialSpeed: 15 });
+    const car = race.cars[0];
+    // Exercise a cold preview before the reference lap has been cached. A
+    // fallback that recomputes every knot can also return exactly the right advice.
+    car.distance = 4200;
+    const capacity = t.mock.method(race, '_lateralCapacity');
+    const window = Guidance.preview(race, car, [4200, 4290]);
+    const calls = capacity.mock.callCount();
+    capacity.mock.restore();
+    assert.ok(calls > 0 && calls < car.speedProfile.length / 4, vehicleId + ' builds only the visible section');
+    const full = Guidance.profile(race, car);
+    close(window[1].advisoryTargetSpeed, Guidance.sample(race, car, 4290).targetSpeed, 1e-8);
+    // Straddle two road-fixed preview windows partway down the long straight.
+    const block = Math.ceil(256 / full.spacing) * full.spacing;
+    const boundary = Math.round(18700 / block) * block;
+    for (const origin of [full.length - 52, full.length + .1, 18300, boundary - .1, boundary + .1]) {
+      car.distance = origin;
+      car.speed = Guidance.sample(race, car, origin).targetSpeed;
+      const distances = [0, 7.5, 75, 112.5, 499.5].map(offset => origin + offset);
+      const preview = Guidance.preview(race, car, distances);
+      for (const [i, distance] of distances.entries()) {
+        const flying = race.pathStateForCar(car, distance).flyingDistance;
+        const expected = Guidance.sampleProfile(full, flying), actual = preview[i];
+        close(actual.advisoryTargetSpeed, expected.targetSpeed, 1e-8);
+        assert.equal(actual.nextBrakeM, expected.nextBrakeM);
+        close(actual.anticipationDemand, actual.brake < .65 ? expected.anticipationDemand : 0);
+        close(actual.coastDemand, actual.throttle < .4 && actual.brake < .4 ? expected.coastDemand : 0);
+      }
+    }
+  }
+});
+
 function displayFixture(target, distance = 0, speed = 34.6) {
   const {race,car} = fixture();
   race.pathPoints = race.pathPoints.map(p=>({...p,curvature:0}));

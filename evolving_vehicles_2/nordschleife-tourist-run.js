@@ -5,6 +5,14 @@
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const mod = (v, l) => ((v % l) + l) % l;
   const APPROACH = 12 / 3.6, ACCESS = 30 / 3.6;
+  // The three ticket posts display 30 km/h for the next 300 m (Lärmschutz).
+  // The subsequent roll-on to 60 is the simulated driver's acceleration policy.
+  const NOISE_ZONE_M = 300, ROLL_ON_ACCEL = 1.3, ROLL_ON_SPEED = 60 / 3.6;
+  const ROLL_ON_M = (ROLL_ON_SPEED ** 2 - ACCESS ** 2) / (2 * ROLL_ON_ACCEL);
+  // Begin choosing the full-throttle gear while the driver is still rolling on.
+  // 3.25 s allows several rev-matched downshifts at the modeled 0.65 s interval.
+  const PRESELECT_SPEED = ROLL_ON_SPEED - ROLL_ON_ACCEL * 3.25;
+  const PRESELECT_M = (PRESELECT_SPEED ** 2 - ACCESS ** 2) / (2 * ROLL_ON_ACCEL);
   const CHECK_SECONDS = 1.0, LIFT_SECONDS = 1.6, CLOSE_SECONDS = 1.6;
   const SIGNAL_PERIOD_MS = 720;
 
@@ -98,17 +106,26 @@
     const start=atBeam(sample,station(timing.startCenterS),fullLap?route.t13:route.bridge);
     const finish=fullLap?start:atBeam(sample,station(timing.finishCenterS),route.gantry);
     const timedLength=fullLap?length:mod(finish-start,length);
-    // Allow the car to settle onto its racing line gradually along Döttinger Höhe.
-    const merge=station(route.mergeCenterS+72), exit=station(route.exitCenterS)-32;
-    const road=route.returnRoute;
-    // Both approach paths share the same final stretch and merge.
-    const firstTail=join(route.sample(route.length),sample(merge),circuitLength), returnTail=firstTail;
+    // Once the two strips of asphalt overlap, unwind the approach angle on the
+    // right half of the straight. Following the access-road survey node all the
+    // way to the middle forced the driver to straighten in the last few metres.
+    const road=route.returnRoute, merge=station(route.mergeCenterS+72), exit=station(route.exitCenterS)-32;
+    const drivingLane=route.drivingPath || route, drivingRoad=drivingLane.returnRoute;
+    const laneEnd=atStation(drivingLane.sample,drivingLane.length,route.mergeCenterS-31);
+    const returnLaneEnd=drivingRoad.joinDistance+laneEnd;
+    const middle=route.sample(route.length), rightOffset=1.6;
+    const right={...middle, x:middle.x-Math.sin(middle.angle)*rightOffset,
+      y:middle.y+Math.cos(middle.angle)*rightOffset, angle:middle.angle-1.8*Math.PI/180, curvature:0};
+    const unwind=join(drivingLane.sample(laneEnd),right,circuitLength), settle=join(right,sample(merge),circuitLength);
+    const firstTail={length:unwind.length+settle.length, sample(s) {
+      return s<unwind.length?unwind.sample(s):settle.sample(s-unwind.length);
+    }}, returnTail=firstTail;
     const diverge=join(sample(exit),{...road.sample(0),centerS:route.exitCenterS},circuitLength);
     const joinToStart=mod(start-merge,length);
-    const firstDistance=-(route.length+firstTail.length+joinToStart);
+    const firstDistance=-(laneEnd+firstTail.length+joinToStart);
     const exitStart=timedLength+mod(exit-finish,length), returnStart=exitStart+diverge.length;
-    const cycle=fullLap?length:returnStart+road.length+returnTail.length+joinToStart;
-    const layout=Object.freeze({start, timedLength, firstDistance, firstTail, route, road, exitStart,
+    const cycle=fullLap?length:returnStart+returnLaneEnd+returnTail.length+joinToStart;
+    const layout=Object.freeze({start, timedLength, firstDistance, firstTail, route, road, drivingLane, drivingRoad, laneEnd, returnLaneEnd, exitStart,
       diverge, returnStart, returnTail, merge, cycle, halfCarLength:(car.spec.lengthMm||4500)/2000});
     return {layout,timing,repeatMode:fullLap?'continuous':'gate',lane:route.lane ?? 'middle',phase:'approach',gateOpen:0,routeDistance:0,visit:0,waitingSince:null,clearedAt:null,
       indicator:null,indicatorOn:false,indicatorSinceMs:0,indicatorClockMs:null};
@@ -120,11 +137,13 @@
     if (!first && (entry.repeatMode==='continuous' || local < g.exitStart)) return {flying:g.start+local, local,visit,
       section:local<g.timedLength?'timed':'between',progress:visit-1+Math.min(1,local/g.timedLength)};
     if (!first && local < g.returnStart) return {path:g.diverge,s:local-g.exitStart,section:'diverge',visit,progress:visit};
-    const route=first?g.route:g.road, tail=first?g.firstTail:g.returnTail;
+    const route=first?g.drivingLane:g.drivingRoad, tail=first?g.firstTail:g.returnTail;
     const s=first?local:local-g.returnStart;
-    if (s < route.length) return {path:route,route,s,visit,section:'lane',progress:visit};
-    if (s < route.length+tail.length) return {path:tail,s:s-route.length,visit,section:'merge',progress:visit};
-    return {flying:g.merge+s-route.length-tail.length,visit,section:'outlap',progress:visit};
+    const laneEnd=first?g.laneEnd:g.returnLaneEnd;
+    const fromGate=s-route.gateDistance;
+    if (s < laneEnd) return {path:route,route,s,fromGate,visit,section:'lane',progress:visit};
+    if (s < laneEnd+tail.length) return {path:tail,s:s-laneEnd,fromGate,visit,section:'merge',progress:visit};
+    return {flying:g.merge+s-laneEnd-tail.length,fromGate,visit,section:'outlap',progress:visit};
   }
 
   function accessPose(pos,d) {
@@ -170,7 +189,7 @@
       else if (pos.visit && s<12) side='right';
     } else {
       if (pos.section==='diverge') entry.routeDistance=0;
-      if (pos.section==='merge' || pos.section==='outlap') entry.routeDistance=(pos.visit?g.road:g.route).length;
+      if (pos.section==='merge' || pos.section==='outlap') entry.routeDistance=pos.visit?g.returnLaneEnd:g.laneEnd;
       if (pos.section==='diverge') {phase='returning';side='right';}
       if (pos.section==='merge') {phase='released';side=g.route.mergeIndicator;}
       if (pos.section==='between' && entry.repeatMode!=='continuous' && pos.local>=g.exitStart-45) side='right';
@@ -180,6 +199,9 @@
     if (car.finished || car.dnf) {phase=car.finished?'finished':'dnf';side=null;}
     updateIndicator(entry,side,entry.indicatorClockMs ?? now*1000);
     entry.phase=phase;
+    entry.noiseZoneRemainingM=Number.isFinite(pos.fromGate) && pos.fromGate>=0 && pos.fromGate<NOISE_ZONE_M
+      ? NOISE_ZONE_M-pos.fromGate : null;
+    entry.rollingOn=pos.fromGate>=NOISE_ZONE_M && pos.fromGate<NOISE_ZONE_M+ROLL_ON_M;
     return pos;
   }
 
@@ -194,14 +216,23 @@
       return pos.s<pos.route.gateDistance+9?APPROACH:ACCESS;
     }
     if (pos.section==='diverge') return ACCESS;
-    // Once on the straight, build speed while easing onto the flying line.
-    if (pos.section==='merge') return Math.sqrt(ACCESS**2 + 2*1.3*pos.s);
+    // Odometer distance follows this vehicle's chosen lane, including a BTG
+    // return. Cones end before the noise restriction on the straight does.
+    if (pos.fromGate < NOISE_ZONE_M) return ACCESS;
+    if (pos.fromGate < NOISE_ZONE_M + ROLL_ON_M)
+      return Math.sqrt(ACCESS**2 + 2*ROLL_ON_ACCEL*(pos.fromGate-NOISE_ZONE_M));
     // Brake for the mapped access-road turn only after crossing the BTG finish.
     if (pos.section==='between' && entry.repeatMode!=='continuous') return Math.sqrt(ACCESS**2+2*2.2*Math.max(0,g.exitStart-pos.local));
     return Infinity;
   }
 
-  const api=Object.freeze({timingFor,create,locate,accessPose,gateStop,state,speedLimit,setIndicatorClock});
+  function automaticPlan(pos) {
+    if (!(pos?.fromGate>=0 && pos.fromGate<NOISE_ZONE_M+ROLL_ON_M)) return undefined;
+    return pos.fromGate<NOISE_ZONE_M+PRESELECT_M?'cruise':'prepareAcceleration';
+  }
+
+  const api=Object.freeze({timingFor,create,locate,accessPose,gateStop,state,speedLimit,setIndicatorClock,
+    automaticPlan, rollOnSpeedMps:ROLL_ON_SPEED});
   root.NordschleifeTouristRun=api;
   if (typeof module!=='undefined' && module.exports) module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

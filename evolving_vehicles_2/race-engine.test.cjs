@@ -330,7 +330,7 @@ test('the model racing line is periodic, smoother, and stays inside the same roa
     return Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy);
   };
   for (const circuit of circuits) {
-    const race = new TrackRace({ circuit, entrants: [entrant('a'), entrant('b')], laps: 1 });
+    const race = new TrackRace({ circuit, entrants: [entrant('a'), entrant('b')], touristLane: 'middle', laps: 1 });
     const track = race.track, line = track.racingLine, n = track.points.length;
     assert.equal(line.measuredRecord, false);
     assert.equal(line.method, 'bounded-curvature-minimization');

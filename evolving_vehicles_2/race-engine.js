@@ -57,6 +57,7 @@
   const BY_ID = Object.fromEntries(VEHICLES.map(v => [v.id, v]));
   const TRACK_CACHE = new WeakMap();
   const PROFILE_GEOMETRY = new WeakMap();
+  const PROFILE_CALIBRATION = new WeakMap();
 
   function profileGeometry(points) {
     let geometry = PROFILE_GEOMETRY.get(points);
@@ -81,6 +82,10 @@
   function frontAxleLoad(car, totalLoad, slopeAcceleration, drag, acceleration) {
     const transfer = (car.massKg * (acceleration + slopeAcceleration) + drag) * car.cgHeightM / car.wheelbaseM;
     return clamp(totalLoad * car.frontWeightFraction - transfer, 0, totalLoad);
+  }
+  function longitudinalReserve(load, lateralForce, lateralMu, longitudinalMu, factor) {
+    const lateralCap = Math.max(1e-9, load * lateralMu * factor);
+    return load * longitudinalMu * factor * Math.sqrt(Math.max(0, 1 - (lateralForce / lateralCap) ** 2));
   }
   const mod = (x, n) => ((x % n) + n) % n;
   const clamp = (x, low, high) => Math.max(low, Math.min(high, x));
@@ -625,26 +630,63 @@
     // longitudinal force. Static lateral demand + dynamic normal loads retain
     // acceleration/braking weight-transfer effects (not a yaw/slip solver).
     _axleEnvelope(car, speed, grade = 0, curvature = 0, acceleration = car.acceleration || 0,
-      limits = CONDITION.limits(car, car.condition), normal = 1 / Math.hypot(1, grade)) {
+      limits = CONDITION.limits(car, car.condition), normal = 1 / Math.hypot(1, grade), result = {}) {
       const sine = grade * normal;
       const total = car.massKg * (G * normal + this._aeroLoadAcceleration(car, speed));
       const drag = .5 * 1.225 * car.dragArea * speed * speed;
       const frontLoad = frontAxleLoad(car, total, G * sine, drag, acceleration), rearLoad = total - frontLoad;
       const lateral = car.massKg * speed * speed * Math.abs(curvature);
       const lateralMu = car.grip / G, longitudinalMu = car.longitudinalGrip / G;
-      const axle = (load, share, factor) => {
-        const capY = load * lateralMu * factor, fy = lateral * share;
-        return { force: load * longitudinalMu * factor * Math.sqrt(Math.max(0, 1 - (fy / Math.max(1e-9, capY)) ** 2)), fy, capY };
-      };
-      const front = axle(frontLoad, car.frontWeightFraction, limits.gripFrontFactor);
-      const rear = axle(rearLoad, 1 - car.frontWeightFraction, limits.gripRearFactor);
-      return { front: front.force, rear: rear.force, frontLoad, rearLoad, frontLateral: front.fy, rearLateral: rear.fy };
+      result.frontLoad = frontLoad;
+      result.rearLoad = rearLoad;
+      result.frontLateral = lateral * car.frontWeightFraction;
+      result.rearLateral = lateral * (1 - car.frontWeightFraction);
+      result.front = longitudinalReserve(frontLoad, result.frontLateral, lateralMu, longitudinalMu, limits.gripFrontFactor);
+      result.rear = longitudinalReserve(rearLoad, result.rearLateral, lateralMu, longitudinalMu, limits.gripRearFactor);
+      return result;
     }
 
     _regenForce(car, speed, envelope, limits = CONDITION.limits(car, car.condition)) {
       const axle = car.spec.factoryDrive === 'fwd' ? envelope.front : car.spec.factoryDrive === 'rwd' ? envelope.rear : envelope.front + envelope.rear;
       // Blend out below walking speed; never generate finite energy at rest.
       return Math.min(axle, limits.regenPowerW / Math.max(3, speed)) * clamp(speed / 3, 0, 1);
+    }
+
+    _profileCalibration(car, points, base, geometry) {
+      let calibration = PROFILE_CALIBRATION.get(base);
+      if (calibration) return calibration;
+      const count = points.length;
+      const lateralCapacity = new Float64Array(count), terminalGrip = new Float64Array(count);
+      const brakingGrip = new Float64Array(count), lateralPenalty = new Float64Array(count);
+      const drivePower = car.powerPs * PS_WATTS * car.efficiency;
+      const frontMass = car.massKg * car.frontWeightFraction, rearMass = car.massKg * (1 - car.frontWeightFraction);
+      for (let i = 0; i < count; i++) {
+        const v = base[i], k = geometry.curvature[i], slope = geometry.slope[i], normal = geometry.normal[i];
+        lateralCapacity[i] = this._lateralCapacity(car, v, points[i].grade, true, null, normal);
+        const total = car.massKg * (G * normal + this._aeroLoadAcceleration(car, v));
+        const drag = .5 * 1.225 * car.dragArea * v * v;
+        const accelerating = Math.min(drivePower / Math.max(4, v) / car.massKg, .55 * G) - slope;
+        const hardBraking = -Math.min(car.longitudinalGrip, G) - slope;
+        const front = frontAxleLoad(car, total, slope, drag, Math.max(0, accelerating));
+        const rear = total - frontAxleLoad(car, total, slope, drag, Math.min(0, hardBraking));
+        // At this grip even full braking/drive cannot lower the healthy target.
+        // Round the threshold upwards so a borderline point uses the full solver.
+        const minimum = Math.min(.90 * lateralCapacity[i], .85 * front * car.grip / G / frontMass,
+          .85 * rear * car.grip / G / rearMass);
+        terminalGrip[i] = minimum > 0 ? v * v * k / minimum + 1e-9 : Infinity;
+        // Brake-approach speeds never exceed v. Axle loads before clamping
+        // are affine in speed squared, so each axle's lower bound occurs
+        // at zero or v (both the lower and upper clamps obey these bounds).
+        const atRest = car.massKg * (G * normal), braking = -car.braking * .75;
+        const frontAtRest = frontAxleLoad(car, atRest, slope, 0, braking);
+        const frontAtSpeed = frontAxleLoad(car, total, slope, drag, braking);
+        const loadFloor = Math.min(frontAtRest, frontAtSpeed) + Math.min(atRest - frontAtRest, total - frontAtSpeed);
+        brakingGrip[i] = loadFloor / car.massKg * car.longitudinalGrip / G;
+        lateralPenalty[i] = Math.abs(points[i].curvature) * car.longitudinalGrip / car.grip;
+      }
+      calibration = { lateralCapacity, terminalGrip, brakingGrip, lateralPenalty };
+      PROFILE_CALIBRATION.set(base, calibration);
+      return calibration;
     }
 
     _conditionProfile(car, points, spacing, launch = null) {
@@ -654,37 +696,44 @@
       // Reserve lateral grip for braking/drive instead of running continuously
       // on the exact zero-longitudinal-force corner limit.
       const geometry = profileGeometry(points);
-      const limits = base.map((v,i) => {
-        const p = points[i], k = geometry.curvature[i];
-        if(k<1e-7)return v;
+      const { lateralCapacity, terminalGrip, brakingGrip, lateralPenalty } = this._profileCalibration(car, points, base, geometry);
+      const drivePower = car.powerPs * PS_WATTS * car.efficiency, hardware = car.brakingHardware * f.brakeFactor;
+      const frontMass = car.massKg * car.frontWeightFraction, rearMass = car.massKg * (1 - car.frontWeightFraction);
+      const limits = base.slice();
+      for (let i = 0; i < base.length; i++) {
+        const v = base[i], k = geometry.curvature[i];
+        if (k < 1e-7 || grip >= terminalGrip[i]) continue;
         // Reserve capacity on the axle unloaded by expected corner braking or
         // acceleration, rather than only applying one whole-car grip scalar.
         // Only lateral grip needs this reserve. The healthy target may instead
         // be the power or speed limiter, even on a very gently curved straight.
-        const lateralBudget=.90*grip*this._lateralCapacity(car,v,p.grade,true,null,geometry.normal[i]);
+        const lateralBudget = .90 * grip * lateralCapacity[i];
         let candidate=Math.min(v,Math.sqrt(lateralBudget/k));
         const normal = geometry.normal[i], slope = geometry.slope[i];
         for (let solve = 0; solve < 3; solve++) {
-          const powerAcceleration = car.powerPs * PS_WATTS * car.efficiency / Math.max(4, candidate) / car.massKg;
-          const braking = -Math.min(car.brakingHardware * f.brakeFactor + f.regenPowerW / Math.max(3, candidate) / car.massKg, car.longitudinalGrip, G) - slope;
+          const powerAcceleration = drivePower / Math.max(4, candidate) / car.massKg;
+          const braking = -Math.min(hardware + f.regenPowerW / Math.max(3, candidate) / car.massKg, car.longitudinalGrip, G) - slope;
           const accelerating = Math.min(powerAcceleration, .55 * G) - slope;
           const total = car.massKg * (G * normal + this._aeroLoadAcceleration(car, candidate));
           const drag = .5 * 1.225 * car.dragArea * candidate * candidate;
           // Of the coast, brake and drive cases, the largest acceleration
           // unloads the front axle and the smallest unloads the rear.
-          const front = frontAxleLoad(car, total, slope, drag, Math.max(0, braking, accelerating));
-          const rear = total - frontAxleLoad(car, total, slope, drag, Math.min(0, braking, accelerating));
-          const lateral = Math.min(front * car.grip / G * f.gripFrontFactor / (car.massKg * car.frontWeightFraction),
-            rear * car.grip / G * f.gripRearFactor / (car.massKg * (1 - car.frontWeightFraction)));
+          const front = frontAxleLoad(car, total, slope, drag, Math.max(0, accelerating));
+          const rear = total - frontAxleLoad(car, total, slope, drag, Math.min(0, braking));
+          const lateral = Math.min(front * car.grip / G * f.gripFrontFactor / frontMass,
+            rear * car.grip / G * f.gripRearFactor / rearMass);
           const limit = Math.sqrt(Math.max(.25, lateral * .85 / k));
           if (limit >= candidate) break;
           candidate = limit;
         }
-        return candidate;
-      });
+        limits[i] = candidate;
+      }
       if (launch) limits[limits.length - 1] = Math.min(limits.at(-1), this._targetProfile(car.speedProfile, car.pathSpacing, launch.joinDistance));
       const passes = launch ? 1 : 2, end = launch ? limits.length - 2 : limits.length - 1;
       const converged = launch ? null : new Uint8Array(limits.length);
+      const envelope = {};
+      const stockBraking = this._brakingCapacity === TrackRace.prototype._brakingCapacity &&
+        this._axleEnvelope === TrackRace.prototype._axleEnvelope;
       for (let pass = 0; pass < passes; pass++) {
         let nextChanged = true;
         for (let i = end; i >= 0; i--) {
@@ -698,9 +747,20 @@
             if (converged) converged[i] = 1;
             continue;
           }
+          // For each tyre ellipse sqrt(1-x²) >= 1-x inside the contact
+          // envelope. This gives a cheap conservative longitudinal reserve,
+          // including slope and brake fade and ignoring any regenerative help.
+          const meanSpeed = (candidate + next) * .5;
+          const reserve = brakingGrip[i] * grip - lateralPenalty[i] * meanSpeed * meanSpeed;
+          const lowerDecel = .85 * Math.min(hardware, reserve) + geometry.brakingSlope[i];
+          if (stockBraking && candidate * candidate + 1e-6 < next * next + 2 * Math.max(.05, lowerDecel) * spacing) {
+            if (converged) converged[i] = 1;
+            continue;
+          }
           for (let solve = 0; solve < 3; solve++) {
             const v = (candidate + next) * .5;
-            const decel = this._brakingCapacity(car, v, p.grade, p.curvature, -car.braking * .75, f, null, geometry.normal[i]) * .85 + geometry.brakingSlope[i];
+            const axle = this._axleEnvelope(car, v, p.grade, p.curvature, -car.braking * .75, f, geometry.normal[i], envelope);
+            const decel = this._brakingCapacity(car, v, p.grade, p.curvature, -car.braking * .75, f, axle, geometry.normal[i]) * .85 + geometry.brakingSlope[i];
             const limit = Math.sqrt(Math.max(.25, next * next + 2 * Math.max(.05, decel) * spacing));
             if (limit >= candidate) {
               if (converged) converged[i] = 1;
@@ -771,6 +831,9 @@
       car.activePowerPs = availablePowerPs;
       const transmission = TRANSMISSION && car.transmission ? TRANSMISSION.advance(car, car.transmission, dt, {
         braking: requestedForce < -100,
+        automaticPlan: access ? TOURIST.automaticPlan(access) : undefined,
+        accelerationSpeedMps: access ? TOURIST.rollOnSpeedMps : undefined,
+        requestedForceN: requestedForce, powerFactor,
         accelerating: target > oldSpeed + .18 * dt && requestedForce * oldSpeed > car.powerPs * PS_WATTS * .35
       }) : null;
       const wheelRadius = transmission?.effectiveRadiusM || (car.spec.factoryDrive === 'rwd' ? car.spec.rearTireRadiusMm : car.spec.frontTireRadiusMm) / 1000;

@@ -35,13 +35,22 @@ test('every selectable exterior has a sourced palette and hidden exteriors stay 
  for(const id of ['grandeur','avante','ray','musso_ev','porter2'])assert.deepEqual(paints.get(id),[]);
 });
 test('only factory matte paints disable the gloss coat; GR86 and F87 remain glossy',()=>{
- for(const colors of Object.values(paints.lists))for(const p of colors){
-  if(p.finish==='matte'){assert.equal(p.clearcoat,0);assert.ok(p.roughness>=.6);}
-  else{assert.ok(p.clearcoat>=.95);assert.ok(p.roughness<=.2);}
+ const factoryMatte={
+  k5:['moonscape-matte-grey','steel-matte-grey'],
+  g80:['mpe'],
+  ioniq5:['w3t','wam','y2t'],
+  santafe:['ybm','wwm'],
+  supra:['matte-storm-gray-metallic']
+ };
+ for(const [vehicle,colors] of Object.entries(paints.lists)){
+  const matteIds=new Set(factoryMatte[vehicle]||[]);
+  assert.deepEqual(new Set(colors.filter(p=>p.finish==='matte').map(p=>p.id)),matteIds,vehicle);
+  for(const p of colors){
+   if(matteIds.has(p.id)){assert.equal(p.clearcoat,0);assert.ok(p.roughness>=.6);}
+   else{assert.ok(p.clearcoat>=.95);assert.ok(p.roughness<=.2);}
+  }
  }
- assert.ok([...paints.get('gr86'),...paints.get('bmw_m2')].every(p=>p.finish!=='matte'));
  assert.equal(paints.get('santafe').find(p=>p.code==='WW2').finish,'pearl');
- assert.equal(paints.get('santafe').find(p=>p.code==='WWM').finish,'matte');
 });
 test('K5 availability follows the watched powertrain, including US GT color names',()=>{
  for(const id of ['k5-2.0','k5-2.0lpg','k5-2.0hev']){
