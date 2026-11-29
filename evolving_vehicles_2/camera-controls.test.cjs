@@ -321,28 +321,38 @@ test('the car stays near the centre without a fast sideways sweep through linked
         r.race = race; r.width = width; r.height = height;
         const origin = start - 60, duration = (end - origin) / distancePerSecond;
         car.distance = origin; car.speed = speed; r.setView(mode);
-        const projectedCarX = () => {
-          const camera = r._interactionCamera(), body = r._followSample(car, car.distance);
-          return r._project(body, camera).x / width;
-        };
-        let last = projectedCarX(), min = 1, max = 0, peakRate = 0, time = 0, frame = 0;
+        const projectedCarX = camera => r._project(r._followSample(car, car.distance), camera).x / width;
+        let previousCamera = r._interactionCamera(), last = projectedCarX(previousCamera);
+        let min = 1, max = 0, peakRate = 0, time = 0, frame = 0;
+        let previousFlow = null, previousDt = 0, peakHorizonAcceleration = 0;
         const positions = [];
         while (time < duration - 1e-9) {
           const checkpoint = Math.min(duration, Math.floor(time + 1e-8) + 1);
           const dt = Math.min(checkpoint - time, cadence[frame++ % cadence.length]);
           time += dt; car.distance = origin + time * distancePerSecond; r.advanceCamera(dt);
-          const x = projectedCarX();
+          const camera = r._interactionCamera(), x = projectedCarX(camera);
           if (car.distance >= start) {
             min = Math.min(min, x); max = Math.max(max, x);
             peakRate = Math.max(peakRate, Math.abs(x - last) / dt);
+            // A distant point fixed in the world measures the scenery sweeping
+            // through the image, including both rig rotation and lens shift.
+            const horizon = {x:previousCamera.target.x + previousCamera.sinYaw * 10000,
+              y:previousCamera.target.y - previousCamera.cosYaw * 10000, z:previousCamera.target.z};
+            const flow = (r._project(horizon, camera).x - r._project(horizon, previousCamera).x) / (height * dt);
+            if (previousFlow !== null) {
+              const acceleration = Math.abs(flow - previousFlow) / ((dt + previousDt) / 2);
+              peakHorizonAcceleration = Math.max(peakHorizonAcceleration, acceleration);
+            }
+            previousFlow = flow; previousDt = dt;
           }
           if (Math.abs(time - checkpoint) < 1e-8) positions.push(x);
-          last = x;
+          last = x; previousCamera = camera;
         }
         const context = id + ' ' + mode + ' ' + width + '×' + height + ' ' + playback + 'x';
         assert(min < .495 && max > .505, context + ' shows both sides of the turn');
         assert(min > .425 && max < .575, context + ' projected car range ' + min + '..' + max);
         assert(peakRate < .25, context + ' lateral speed in frame widths per second ' + peakRate);
+        assert(peakHorizonAcceleration / playback ** 2 < 2.5, context + ' abrupt sweep of the horizon');
         if (checkpoints.length) positions.forEach((x,i) => near(x,checkpoints[i],.005));
         else checkpoints.push(...positions);
       }
