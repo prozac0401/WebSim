@@ -8,6 +8,7 @@ const $=id=>document.getElementById(id),E=window.TuningEvolution,vehicles=TrackR
 let population=[],race,session,generation=1,history=[],watch=0,camera='follow-classic',running=false,manual=false,fast=false,recorded=false,lastFrame=null,lastUI=-1,imageId='',inspectorKey='';
 let paidPopulationSize=Number($('population-size').value),autoEvolution=true,autoStockRepeat=true,stockRun=1;
 let indicatorClockMs=0;
+let cleanFrameMs=1000/60, recentFrameMs=cleanFrameMs, lastFrameBlurred=false, retryBlurAt=0;
 const palette=['#2e8eaa','#df8245','#8a70b5','#c94e63','#5d9d55','#d2ad38','#576eb7','#b57045','#48a89b','#b76192','#748b48','#697c8e'];
 const renderer=new CircuitRenderer(canvas,{onSelect:id=>selectCar(id),onChange:state=>{if(!race)return;camera=state.mode;['overview','follow','follow-classic','top','eau-rouge','pits'].forEach(id=>$(id).setAttribute('aria-pressed',String(id===camera)));$('orbit-mode').setAttribute('aria-pressed',String(state.interactionMode!=='pan'));$('pan-mode').setAttribute('aria-pressed',String(state.interactionMode==='pan'));draw();}});
 const currentCircuit=()=>circuits.find(c=>c.id===$('circuit').value)||circuits[0];
@@ -137,7 +138,20 @@ function updateModelStatus(){
 // changes during loading must still repaint the newly created race.
 ManufacturerModels.subscribe(state=>{if(race&&state.id===$('vehicle-model').value){updateUI();draw();}});
 function selectCar(id){watch=id;inspectorKey='';updateElevation();updateUI();draw();}
-function draw(){if(race){renderer.render({watch,mode:camera,showLine:$('show-line').checked});const source=renderer.getModelInfo(),note=watching().spec.visualVariantNote||'',key=source.kind+'|'+source.label+'|'+note;if($('exterior-source').dataset.source!==key){const node=$('exterior-source');node.dataset.source=key;node.replaceChildren(document.createTextNode(source.label+(note?' · '+note:'')));if(source.kind==='community-mesh'){const link=document.createElement('a');link.href='MODEL-SOURCES.md';link.target='_blank';link.rel='noopener';link.textContent=' · 제작자·CC BY 4.0·변경 내역 ↗';node.append(link);}}}}
+function draw(motionBlur=false){
+ if(!race)return false;
+ const blurred=renderer.render({watch,mode:camera,showLine:$('show-line').checked,motionBlur});
+ const source=renderer.getModelInfo(),note=watching().spec.visualVariantNote||'',key=source.kind+'|'+source.label+'|'+note;
+ const node=$('exterior-source');
+ if(node.dataset.source!==key){
+  node.dataset.source=key;node.replaceChildren(document.createTextNode(source.label+(note?' · '+note:'')));
+  if(source.kind==='community-mesh'){
+   const link=document.createElement('a');link.href='MODEL-SOURCES.md';link.target='_blank';link.rel='noopener';
+   link.textContent=' · 제작자·CC BY 4.0·변경 내역 ↗';node.append(link);
+  }
+ }
+ return blurred;
+}
 function setCamera(mode){renderer.setView(mode);camera=renderer.mode;['overview','follow','follow-classic','top','eau-rouge','pits'].forEach(id=>$(id).setAttribute('aria-pressed',String(id===camera)));draw();}
 function updateElevation(){
  const t=race.track,car=watching(),points=t.points;$('elevation-plot').hidden=!t.hasElevation;
@@ -349,7 +363,7 @@ function simulate(seconds){
  }
  if(race.finished)finishGeneration();
 }
-function toggle(){if(!race||!modelReady())return;fast=false;if(race.finished)prepareRace(stockMode()?'같은 출고 사양으로 다시 달립니다.':'같은 세대와 같은 튜닝으로 다시 달립니다.',true);running=!running;lastFrame=null;updateUI();}
+function toggle(){if(!race||!modelReady())return;fast=false;if(race.finished)prepareRace(stockMode()?'같은 출고 사양으로 다시 달립니다.':'같은 세대와 같은 튜닝으로 다시 달립니다.',true);running=!running;lastFrame=null;updateUI();if(!running&&lastFrameBlurred)draw();}
 // High-speed playback can request several simulated seconds from one animation frame.
 // Run that work in small batches and yield for input and painting on slower devices.
 function advancePlayback(delta) {
@@ -369,6 +383,19 @@ function advanceIndicatorClock(elapsedMs){
  indicatorClockMs+=elapsedMs;
  for(const car of race.cars)NordschleifeTouristRun.setIndicatorClock(car.entry,indicatorClockMs);
 }
+function allowRoadBlur(timestamp, interval) {
+ // RAF intervals include compositor delays. Learn the clean cadence while the
+ // effect is off and give it a cooldown if enabling it makes frames slower.
+ if (interval <= 0 || interval > 50) {
+  recentFrameMs = cleanFrameMs;
+  retryBlurAt = timestamp + 750;
+  return false;
+ }
+ recentFrameMs += (interval - recentFrameMs) * .15;
+ if (!lastFrameBlurred) cleanFrameMs += (interval - cleanFrameMs) * .15;
+ else if (recentFrameMs > cleanFrameMs + Math.max(1, cleanFrameMs * .08)) retryBlurAt = timestamp + 1000;
+ return timestamp >= retryBlurAt && recentFrameMs < 34 && interval < 36;
+}
 function frame(timestamp){
  const before=race.time;
  const elapsedMs=lastFrame===null?0:Math.max(0,timestamp-lastFrame);lastFrame=timestamp;
@@ -380,7 +407,11 @@ function frame(timestamp){
  updatePowertrainHUD(watching());
  if(watching().entry)updateTurnIndicator(watching());
  const cameraMoved=renderer.advanceCamera(delta,{watch,snap:fast||manual});
- if(running||fast||before!==race.time||cameraMoved)draw();requestAnimationFrame(frame);
+ if(running||fast||before!==race.time||cameraMoved){
+  const follow=camera==='follow-classic'||camera==='follow';
+  lastFrameBlurred=draw(running&&!manual&&!fast&&follow&&allowRoadBlur(timestamp,elapsedMs));
+ }
+ requestAnimationFrame(frame);
 }
 async function fullscreen(){
  try{if(document.fullscreenElement)await document.exitFullscreen();else if($('stage').classList.contains('fullscreen-fallback'))$('stage').classList.remove('fullscreen-fallback');else if($('stage').requestFullscreen)await $('stage').requestFullscreen();else $('stage').classList.add('fullscreen-fallback');}catch(_){$('stage').classList.toggle('fullscreen-fallback');}renderer.resize();draw();
@@ -401,7 +432,7 @@ $('zoom-in').addEventListener('click',()=>{renderer.zoom(1.4);draw();});$('zoom-
 $('orbit-mode').addEventListener('click',()=>renderer.setInteractionMode('orbit'));
 $('pan-mode').addEventListener('click',()=>renderer.setInteractionMode('pan'));
 $('recenter').addEventListener('click',()=>renderer.recenter());
-$('show-line').addEventListener('change',draw);$('fullscreen').addEventListener('click',fullscreen);
+$('show-line').addEventListener('change',()=>draw());$('fullscreen').addEventListener('click',fullscreen);
 function setViewMenu(open,restoreFocus=false){$('map-controls').classList.toggle('is-open',open);$('view-menu-toggle').setAttribute('aria-expanded',String(open));if(restoreFocus)$('view-menu-toggle').focus();}
 $('view-menu-toggle').addEventListener('click',()=>setViewMenu($('view-menu-toggle').getAttribute('aria-expanded')!=='true'));
 $('map-controls').addEventListener('click',event=>{const button=event.target.closest('button');if(button&&!['zoom-in','zoom-out'].includes(button.id))setViewMenu(false,true);});
