@@ -124,95 +124,1237 @@
   function ellipse(x, y, rx, ry, color, rotation = 0) { context.fillStyle = color; context.beginPath(); context.ellipse(x, y, rx, ry, rotation, 0, Math.PI * 2); context.fill(); }
   function line(points, color, width = 2) { context.strokeStyle = color; context.lineWidth = width; context.lineCap = 'round'; context.lineJoin = 'round'; context.beginPath(); points.forEach((p, i) => i ? context.lineTo(...p) : context.moveTo(...p)); context.stroke(); }
   function text(value, x, y, size = 14, color = colors.ink, font = 'sans-serif') { context.fillStyle = color; context.font = `${size}px ${font}`; context.fillText(value, x, y); }
-  function plant(x, y, size = 1) { const c = context; c.save(); c.translate(x, y); c.scale(size, size); line([[0, 0], [-3, -88]], '#71805a', 3); for (let i = 0; i < 5; i++) { const py = -23 - i * 15; ellipse(-16, py, 20, 8, i % 2 ? '#8d9e6c' : '#6c845b', .55); ellipse(10, py - 6, 18, 8, '#829763', -.65); } shape(-21, -5, 42, 40, '#b87551', 5); shape(-24, -8, 48, 9, '#ca9169', 2); c.restore(); }
-  function books(x, y, count = 5) { const palette = ['#be7961', '#68877a', '#dbbf81', '#8e9b86', '#c8ab90']; for (let i = 0; i < count; i++) { const h = 22 + i % 3 * 8; shape(x + i * 12, y - h, 9, h, palette[i % palette.length], 1); line([[x + 2 + i * 12, y - 7], [x + 7 + i * 12, y - 7]], '#eee4ca', 1); } }
-  function pottery(x, y, size = 1) { const c = context; c.save(); c.translate(x, y); c.scale(size, size); shape(-12, -15, 24, 24, '#ac7355', 9); ellipse(0, -13, 11, 4, '#d6a680'); ellipse(0, -14, 7, 2, '#8e5d48'); c.restore(); }
-  function picture(x, y, w, h, i = 0) { shape(x, y, w, h, '#fff9e8', 2); shape(x + 5, y + 5, w - 10, h - 14, i % 2 ? '#c7d7ce' : '#d2dcc0'); ellipse(x + w - 16, y + 15, 5, 5, '#e5be6c'); context.fillStyle = '#7f9573'; context.beginPath(); context.moveTo(x + 5, y + h - 9); context.lineTo(x + w * .4, y + 16); context.lineTo(x + w * .75, y + h - 9); context.fill(); }
-  function drawWindow(month,room) { const summer = month >= 6 && month <= 8, autumn = month >= 9 && month <= 11, winter = month <= 2 || month === 12; const c = context;
-    shape(78, 65, 222, 213, '#cfbc98', 5); shape(87, 74, 204, 194, winter ? '#cbdad7' : summer ? '#c8ded1' : '#dde6cc');
-    ellipse(245, 113, 23, 23, winter ? '#f5efd5' : '#f5d88e'); ellipse(135, 124, 39, 11, '#f3f1e4'); ellipse(171, 113, 29, 13, '#f4f3e9');
-    c.save(); c.beginPath(); c.rect(87,74,204,194); c.clip();
-    const view=room.legacy?(state?.config?.region==='rural'?'hills':state?.config?.region==='town'?'garden':'skyline'):room.windowView;
-    if(view==='river'){ellipse(180,270,100,65,'#b9cba6');ellipse(265,260,80,48,'#9db994');shape(87,231,204,37,'#9ec4c1');line([[107,247],[149,247]],'#d2e1d4',3);line([[199,256],[258,256]],'#d2e1d4',3);}
-    else if (view === 'hills') { ellipse(155, 260, 90, 65, '#acbe97'); ellipse(249, 269, 80, 87, '#94ad88'); shape(130, 235, 29, 31, '#e7dec2'); context.fillStyle='#a88660';context.beginPath();context.moveTo(125,235);context.lineTo(145,217);context.lineTo(165,235);context.fill(); }
-    else if (view === 'garden') { shape(99, 226, 54, 42, '#b5bfa7'); shape(164, 214, 41, 54, '#c6ceb7'); ellipse(227, 258, 35, 38, '#9faf8b'); }
-    else { shape(94, 210, 55, 58, '#abbdb0'); shape(156, 188, 41, 80, '#bec9b8'); shape(202, 223, 72, 45, '#9eafa0'); for (let i = 0; i < 3; i++) line([[106 + i * 14, 226], [106 + i * 14, 236]], '#e1e5d4', 5); }
-    line([[260, 268], [248, 158], [223, 138]], '#8a8866', 5); line([[250, 196], [278, 164]], '#8a8866', 3);
-    if (!winter) { ['#b6c298', autumn ? '#d5a165' : '#8fa97f', autumn ? '#c5875b' : '#9fb58b'].forEach((color, i) => ellipse(235 + i * 18, 151 + i * 6, 28, 33, color)); }
-    if (winter) for (let i = 0; i < 11; i++) ellipse(102 + i * 17, 95 + ((i * 41 + (reduced.matches ? 0 : elapsed * .008)) % 135), 2, 2, '#fcfbef');
+  // Curved silhouettes and a few dry-brush marks stay readable at phone size.
+  // All decoration is deterministic: no simulation state or random stream is used.
+  function roomLeaf(x, y, angle, length, width, color) {
+    const c = context;
+    c.save();
+    c.translate(x, y);
+    c.rotate(angle);
+    c.fillStyle = color;
+    c.beginPath();
+    c.moveTo(0, 0);
+    c.bezierCurveTo(-width, -length * 0.4, -width * 0.65, -length * 0.8, 0, -length);
+    c.bezierCurveTo(width * 0.8, -length * 0.7, width, -length * 0.25, 0, 0);
+    c.fill();
+    line(
+      [
+        [0, -3],
+        [0, -length * 0.78]
+      ],
+      '#e9e8bf60',
+      0.8
+    );
     c.restore();
-    shape(185, 73, 8, 195, '#ede4cf'); shape(87, 164, 204, 8, '#ede4cf'); shape(71, 276, 236, 12, '#bba57c', 2);
-    shape(60, 52, 260, 8, '#9d8b69', 3); shape(65,61,32,202,room.colors.curtain,3);shape(283,61,32,202,room.colors.curtain,3);
-    [70, 80, 292, 303].forEach(x => line([[x, 64], [x + 2, 257]], room.colors.curtainLine,2));
   }
-  function windowView(month,room){
-    if(!room.legacy&&room.layout==='wide-window'){context.save();context.translate(-15,10);context.scale(1.65,.9);drawWindow(month,room);context.restore();}
-    else drawWindow(month,room);
+  function plant(x, y, size = 1) {
+    const c = context;
+    c.save();
+    c.translate(x, y);
+    c.scale(size, size);
+    ellipse(0, 35, 24, 4, '#76664b24');
+    line(
+      [
+        [0, 2],
+        [-2, -41],
+        [2, -91]
+      ],
+      '#667856',
+      2.5
+    );
+    const leaves = [
+      [-2, -66, -0.78, 32, 10, '#738e68'],
+      [1, -76, 0.57, 27, 9, '#8b9f72'],
+      [-2, -45, -1, 33, 11, '#8ca479'],
+      [0, -53, 0.95, 31, 11, '#5f8165'],
+      [-1, -26, -0.98, 29, 10, '#68885f'],
+      [-1, -35, 0.98, 33, 12, '#91a879'],
+      [2, -88, 0.1, 16, 7, '#a6b484']
+    ];
+    leaves.forEach((values) => roomLeaf(...values));
+    c.fillStyle = '#b97b5e';
+    c.beginPath();
+    c.moveTo(-21, -3);
+    c.lineTo(21, -3);
+    c.lineTo(16, 29);
+    c.quadraticCurveTo(0, 37, -16, 29);
+    c.closePath();
+    c.fill();
+    c.fillStyle = '#cb9271';
+    c.beginPath();
+    c.moveTo(-18, 0);
+    c.lineTo(-4, 1);
+    c.lineTo(-4, 31);
+    c.quadraticCurveTo(-12, 32, -16, 27);
+    c.closePath();
+    c.fill();
+    ellipse(0, -3, 23, 6, '#d4a17e');
+    ellipse(0, -4, 18, 3.4, '#6f6551');
+    line(
+      [
+        [-16, 7],
+        [-13, 24]
+      ],
+      '#dfb493',
+      1.2
+    );
+    line(
+      [
+        [-10, 31],
+        [10, 31]
+      ],
+      '#9b684f',
+      1.2
+    );
+    c.restore();
   }
-  function decor(room){
-    if(room.legacy)return;
-    if(room.decor==='plants'){
-      line([[430,20],[430,95]],'#9b8f67',2);plant(430,100,.45);plant(530,280,.4);
-    }else if(room.decor==='books'){
-      shape(529,67,164,240,'#bda17e',3);shape(536,73,150,226,'#dfcfad',2);
-      for(let y=109;y<=294;y+=92){books(548,y,8);shape(534,y,154,7,'#a98a64',2);}books(600,294,6);
-    }else if(room.decor==='art'){
-      if(room.layout==='wide-window'){picture(541,122,57,67,0);picture(613,220,55,66,1);}
-      else {picture(339,170,65,78,0);picture(419,127,62,73,1);}
-      shape(584,275,37,17,'#d7b67f',3);ellipse(593,282,3,3,'#a56d62');ellipse(606,281,3,3,'#77916c');
-    }else if(room.decor==='music'){
-      ellipse(699,376,28,35,'#c19b61',-.18);ellipse(697,352,23,26,'#d1ad73',-.18);shape(700,265,10,97,'#9b7850',3);shape(697,250,16,25,'#a8875d',4);ellipse(699,356,10,10,'#706343');line([[703,267],[701,397]],'#eee1b5',1);
-      shape(548,170,66,25,'#69857d',4);ellipse(562,182,6,6,'#d0d4ba');ellipse(600,182,6,6,'#d0d4ba');
+  function books(x, y, count = 5) {
+    const palette = ['#ac715d', '#6c8a83', '#d5b67e', '#8d9775', '#b59a91', '#778597'];
+    for (let i = 0; i < count; i++) {
+      const h = 25 + ((i * 7) % 18),
+        bx = x + i * 12,
+        shade = palette[i % palette.length];
+      shape(bx + 1, y - h + 1, 10, h, '#695d4b25', 1);
+      shape(bx, y - h, 9, h, shade, 1);
+      line(
+        [
+          [bx + 2, y - h + 3],
+          [bx + 2, y - 3]
+        ],
+        '#fff4d333',
+        1
+      );
+      line(
+        [
+          [bx + 2, y - 5],
+          [bx + 7, y - 5]
+        ],
+        '#eadbbd',
+        1.2
+      );
+      if (i % 3 !== 1) {
+        shape(bx + 2, y - h + 7, 5, 8, '#eee1c6', 0.7);
+        line(
+          [
+            [bx + 3, y - h + 10],
+            [bx + 6, y - h + 10]
+          ],
+          shade,
+          0.8
+        );
+      } else
+        line(
+          [
+            [bx + 4.5, y - h + 8],
+            [bx + 4.5, y - 13]
+          ],
+          '#e4d4b4',
+          1.2
+        );
     }
+  }
+  function pottery(x, y, size = 1) {
+    const c = context;
+    c.save();
+    c.translate(x, y);
+    c.scale(size, size);
+    ellipse(1, 11, 13, 3, '#786b5325');
+    c.fillStyle = '#a8b5a3';
+    c.beginPath();
+    c.moveTo(-8, -15);
+    c.bezierCurveTo(-7, -8, -16, -5, -15, 2);
+    c.bezierCurveTo(-14, 15, 14, 15, 15, 2);
+    c.bezierCurveTo(16, -5, 7, -8, 8, -15);
+    c.closePath();
+    c.fill();
+    c.fillStyle = '#c7d0bc';
+    c.beginPath();
+    c.moveTo(-7, -12);
+    c.bezierCurveTo(-5, -5, -12, -4, -10, 3);
+    c.quadraticCurveTo(-9, 8, -4, 9);
+    c.bezierCurveTo(-8, 1, -1, -4, -3, -12);
+    c.fill();
+    ellipse(0, -14, 8.5, 3, '#dce0ca');
+    ellipse(0, -14, 5.8, 1.7, '#738676');
+    line(
+      [
+        [-8, 10],
+        [8, 10]
+      ],
+      '#7b927e',
+      1
+    );
+    line(
+      [
+        [-10, 3],
+        [-7, 4]
+      ],
+      '#e5e5ce',
+      1
+    );
+    c.restore();
+  }
+  function picture(x, y, w, h, i = 0) {
+    const c = context;
+    shape(x + 2, y + 3, w, h, '#85715425', 2);
+    shape(x, y, w, h, '#b39570', 2);
+    shape(x + 2, y + 2, w - 4, h - 4, '#fff8e6', 1);
+    c.save();
+    c.translate(x + 6, y + 6);
+    const iw = w - 12,
+      ih = h - 15;
+    c.beginPath();
+    c.rect(0, 0, iw, ih);
+    c.clip();
+    shape(0, 0, iw, ih, i % 2 ? '#ead8c4' : '#d6e0d4');
+    if (i % 2) {
+      ellipse(iw * 0.64, ih * 0.25, iw * 0.2, iw * 0.2, '#f2e6c8');
+      line(
+        [
+          [iw * 0.5, ih * 0.74],
+          [iw * 0.45, ih * 0.29]
+        ],
+        '#728a6b',
+        1.5
+      );
+      roomLeaf(iw * 0.48, ih * 0.54, -0.8, ih * 0.3, iw * 0.18, '#8e9d76');
+      roomLeaf(iw * 0.47, ih * 0.43, 0.8, ih * 0.26, iw * 0.16, '#769584');
+      shape(iw * 0.32, ih * 0.66, iw * 0.35, ih * 0.36, '#b47b64', iw * 0.08);
+    } else {
+      ellipse(iw * 0.73, ih * 0.24, iw * 0.14, iw * 0.14, '#e9bc7f');
+      c.fillStyle = '#a6b79e';
+      c.beginPath();
+      c.moveTo(-2, ih * 0.68);
+      c.quadraticCurveTo(iw * 0.2, ih * 0.1, iw * 0.65, ih * 0.77);
+      c.lineTo(iw, ih);
+      c.lineTo(-2, ih);
+      c.fill();
+      c.fillStyle = '#72918a';
+      c.beginPath();
+      c.moveTo(-2, ih);
+      c.quadraticCurveTo(iw * 0.6, ih * 0.25, iw + 2, ih * 0.72);
+      c.lineTo(iw + 2, ih);
+      c.fill();
+      line(
+        [
+          [iw * 0.34, ih],
+          [iw * 0.54, ih * 0.75],
+          [iw * 0.48, ih * 0.65]
+        ],
+        '#e4dfbd',
+        1.5
+      );
+    }
+    c.restore();
+    line(
+      [
+        [x + 4, y + h - 3],
+        [x + w - 4, y + h - 3]
+      ],
+      '#e0d2b6',
+      1
+    );
+  }
+  function roomLandscape(month, view, aspect = 1) {
+    const c = context,
+      winter = month <= 2 || month === 12,
+      summer = month >= 6 && month <= 8,
+      autumn = month >= 9 && month <= 11;
+    const sky = winter ? '#dce5e3' : summer ? '#c9dfdc' : autumn ? '#e4dfca' : '#dce6df',
+      far = winter ? '#bfcdd0' : autumn ? '#c4c4a8' : '#b6c9ba',
+      near = winter ? '#a9bcb9' : summer ? '#88ab94' : autumn ? '#ada77d' : '#9bb294';
+    shape(87, 74, 204, 194, sky);
+    shape(87, 146, 204, 122, winter ? '#e4e8de' : autumn ? '#eae0c3' : '#e5e8d4');
+    ellipse(245, 112, 24 / aspect, 24, winter ? '#f4efd7' : '#f4d398');
+    ellipse(245 - 3 / aspect, 109, 19 / aspect, 18, winter ? '#f8f3df' : '#f7dcab');
+    c.fillStyle = '#f8f5e7';
+    c.beginPath();
+    c.moveTo(91, 127);
+    c.bezierCurveTo(105, 122, 111, 123, 118, 120);
+    c.bezierCurveTo(120, 107, 142, 104, 152, 117);
+    c.bezierCurveTo(166, 112, 180, 118, 183, 126);
+    c.quadraticCurveTo(143, 132, 91, 127);
+    c.fill();
+    line(
+      [
+        [204, 145],
+        [234, 145]
+      ],
+      '#f7f2df',
+      2
+    );
+    line(
+      [
+        [104, 154],
+        [140, 154]
+      ],
+      '#f8f3e4',
+      2
+    );
+    c.fillStyle = far;
+    c.beginPath();
+    c.moveTo(80, 199);
+    c.bezierCurveTo(113, 177, 131, 164, 154, 185);
+    c.bezierCurveTo(182, 157, 215, 163, 246, 189);
+    c.quadraticCurveTo(271, 172, 303, 185);
+    c.lineTo(303, 270);
+    c.lineTo(80, 270);
+    c.fill();
+    c.fillStyle = near;
+    c.beginPath();
+    c.moveTo(80, 233);
+    c.bezierCurveTo(124, 188, 163, 205, 193, 221);
+    c.bezierCurveTo(230, 184, 273, 197, 305, 211);
+    c.lineTo(305, 275);
+    c.lineTo(80, 275);
+    c.fill();
+    if (view === 'skyline') {
+      [
+        [96, 207, 38, 65, '#c6c4af'],
+        [141, 190, 29, 82, '#ddd4bb'],
+        [177, 218, 35, 54, '#adb9ad'],
+        [216, 204, 45, 69, '#cec6ad']
+      ].forEach(([x, y, w, h, color], i) => {
+        shape(x + 3, y - 4, w - 6, 5, '#9ba99e');
+        shape(x, y, w, h, color);
+        shape(x + w - 6, y, 6, h, '#81988830');
+        for (let row = 0; row < 3; row++)
+          for (let col = 0; col < (i === 1 ? 2 : 3); col++) {
+            shape(x + 7 + col * 10, y + 10 + row * 17, 4, 7, row === 2 && col === 1 ? '#e6d19b' : '#849c934d', 0.5);
+            line(
+              [
+                [x + 6 + col * 10, y + 18 + row * 17],
+                [x + 12 + col * 10, y + 18 + row * 17]
+              ],
+              '#f0e6ce',
+              0.8
+            );
+          }
+      });
+      line(
+        [
+          [88, 256],
+          [292, 256]
+        ],
+        '#e5dfc7',
+        3
+      );
+    } else if (view === 'hills') {
+      c.fillStyle = winter ? '#e1e5d7' : '#bac297';
+      c.beginPath();
+      c.moveTo(80, 266);
+      c.quadraticCurveTo(177, 223, 299, 250);
+      c.lineTo(299, 274);
+      c.lineTo(80, 274);
+      c.fill();
+      shape(131, 233, 36, 27, '#e6d6b7', 1);
+      shape(139, 243, 8, 17, '#9ca89b', 1);
+      shape(153, 241, 8, 8, '#8b9c90', 1);
+      c.fillStyle = '#858e7d';
+      c.beginPath();
+      c.moveTo(125, 234);
+      c.quadraticCurveTo(148, 228, 151, 220);
+      c.quadraticCurveTo(160, 229, 174, 234);
+      c.closePath();
+      c.fill();
+      line(
+        [
+          [126, 236],
+          [173, 236]
+        ],
+        '#6b8074',
+        2
+      );
+      line(
+        [
+          [115, 267],
+          [164, 260],
+          [204, 261]
+        ],
+        '#e8dbb8',
+        5
+      );
+    } else if (view === 'river') {
+      shape(87, 225, 204, 45, winter ? '#b8cfd0' : '#9ebfc0');
+      c.fillStyle = '#d9dac0';
+      c.beginPath();
+      c.moveTo(87, 222);
+      c.quadraticCurveTo(150, 239, 209, 228);
+      c.lineTo(209, 233);
+      c.quadraticCurveTo(148, 244, 87, 230);
+      c.fill();
+      line(
+        [
+          [97, 239],
+          [139, 239]
+        ],
+        '#e6e8d7',
+        2
+      );
+      line(
+        [
+          [161, 249],
+          [214, 249]
+        ],
+        '#d7e1d2',
+        2
+      );
+      line(
+        [
+          [228, 260],
+          [275, 260]
+        ],
+        '#d7e1d2',
+        2
+      );
+      line(
+        [
+          [116, 219],
+          [206, 219]
+        ],
+        '#858f7d',
+        3
+      );
+      [127, 149, 171, 193].forEach((x) =>
+        line(
+          [
+            [x, 220],
+            [x, 231]
+          ],
+          '#8f9c8c',
+          2
+        )
+      );
+      line(
+        [
+          [116, 215],
+          [206, 215]
+        ],
+        '#c7ccb2',
+        1.5
+      );
+    } else {
+      shape(87, 239, 204, 30, winter ? '#e8e9d9' : '#b8c298');
+      c.fillStyle = '#e8dbc0';
+      c.beginPath();
+      c.moveTo(169, 271);
+      c.quadraticCurveTo(197, 244, 152, 233);
+      c.lineTo(164, 233);
+      c.quadraticCurveTo(220, 247, 201, 271);
+      c.fill();
+      line(
+        [
+          [94, 232],
+          [279, 232]
+        ],
+        '#dad3b6',
+        4
+      );
+      for (let x = 102; x < 284; x += 18) shape(x, 222, 4, 24, '#e4ddc4', 1);
+      [
+        [111, 238, 21],
+        [251, 242, 29],
+        [219, 221, 17]
+      ].forEach(([x, y, r], i) => {
+        ellipse(x, y, r, r * 0.7, winter ? '#bdc8b5' : autumn ? (i % 2 ? '#c3a471' : '#af9d6f') : '#90aa81');
+        if (!winter) for (let j = 0; j < 3; j++) ellipse(x - 8 + j * 7, y - 4 - (j % 2) * 6, 2.5, 3, autumn ? '#dfbc82' : '#e6c6b4');
+      });
+    }
+    // The near branch frames the view, leaving the distant neighborhood open.
+    line(
+      [
+        [284, 277],
+        [273, 221],
+        [270, 174],
+        [251, 146]
+      ],
+      '#8c9273',
+      4
+    );
+    line(
+      [
+        [272, 207],
+        [292, 179]
+      ],
+      '#8c9273',
+      2.4
+    );
+    line(
+      [
+        [267, 171],
+        [240, 163]
+      ],
+      '#8c9273',
+      2
+    );
+    if (winter) {
+      line(
+        [
+          [252, 146],
+          [268, 168]
+        ],
+        '#f8f3e1',
+        2
+      );
+      line(
+        [
+          [273, 207],
+          [290, 181]
+        ],
+        '#f8f3e1',
+        2
+      );
+    } else {
+      const leaves = autumn
+        ? ['#c3a16a', '#d7b377', '#ac9c70']
+        : summer
+          ? ['#87a37e', '#a1b58a', '#789b7c']
+          : ['#a1b18a', '#c2c89e', '#8da57e'];
+      [
+        [247, 152, 19, 25, -0.55],
+        [272, 157, 20, 27, 0.4],
+        [291, 184, 17, 23, 0.6],
+        [254, 181, 18, 19, -0.65],
+        [282, 214, 18, 22, 0.5]
+      ].forEach(([x, y, rx, ry, a], i) => {
+        ellipse(x, y, rx, ry, leaves[i % 3], a);
+        line(
+          [
+            [x - 3, y + 9],
+            [x + 1, y - 10]
+          ],
+          '#f0e8bc35',
+          1
+        );
+      });
+      if (!summer && !autumn)
+        [
+          [236, 143],
+          [252, 136],
+          [262, 151],
+          [239, 166],
+          [281, 172]
+        ].forEach(([x, y]) => {
+          ellipse(x, y, 5, 4, '#edc9bd');
+          ellipse(x + 3, y - 3, 3, 3, '#f4dfcc');
+        });
+    }
+    if (winter)
+      for (let i = 0; i < 13; i++)
+        ellipse(
+          101 + i * 15,
+          89 + ((i * 37 + (reduced.matches ? 0 : elapsed * 0.008)) % 165),
+          i % 3 === 0 ? 2 : 1.2,
+          i % 3 === 0 ? 2 : 1.2,
+          '#fffcf0'
+        );
+    else if (autumn)
+      [
+        [110, 254],
+        [155, 265],
+        [234, 254]
+      ].forEach(([x, y], i) => ellipse(x, y, 3, 1.4, i % 2 ? '#bb8d5d' : '#d4b477', -0.4));
+  }
+  function drawWindow(month, room) {
+    const c = context;
+    shape(77, 67, 226, 218, '#998b7029', 6);
+    shape(78, 65, 222, 213, '#b6a083', 4);
+    shape(83, 69, 212, 204, '#ecdfc5', 2);
+    shape(87, 74, 204, 194, '#b5c7bd');
+    c.save();
+    c.beginPath();
+    c.rect(87, 74, 204, 194);
+    c.clip();
+    const view = room.legacy
+      ? state?.config?.region === 'rural'
+        ? 'hills'
+        : state?.config?.region === 'town'
+          ? 'garden'
+          : 'skyline'
+      : room.windowView;
+    roomLandscape(month, view, !room.legacy && room.layout === 'wide-window' ? 1.65 / 0.9 : 1);
+    // Sparse translucent streaks suggest glass without flattening the view.
+    line(
+      [
+        [98, 88],
+        [98, 148]
+      ],
+      '#fff9e936',
+      3
+    );
+    line(
+      [
+        [109, 88],
+        [109, 108]
+      ],
+      '#fff9e94a',
+      1.4
+    );
+    c.restore();
+    shape(185, 73, 8, 195, '#b9ac91');
+    shape(185, 73, 5, 195, '#f1e7d1');
+    shape(87, 164, 204, 8, '#c8b99c');
+    shape(87, 164, 204, 5, '#f3e9d2');
+    line(
+      [
+        [89, 267],
+        [289, 267]
+      ],
+      '#9b947e',
+      2
+    );
+    shape(180, 211, 3, 16, '#8e957f', 1);
+    shape(194, 211, 3, 16, '#8e957f', 1);
+    shape(73, 276, 236, 13, '#8e795d20', 3);
+    shape(71, 273, 236, 11, '#c8b18d', 2);
+    shape(71, 273, 236, 4, '#e2d1b0', 1);
+    line(
+      [
+        [78, 282],
+        [299, 282]
+      ],
+      '#ac936f',
+      1
+    );
+    shape(57, 52, 266, 5, '#9b8365', 3);
+    ellipse(57, 54, 5, 5, '#b49b75');
+    ellipse(323, 54, 5, 5, '#b49b75');
+    for (const right of [false, true]) {
+      const x = right ? 283 : 65;
+      c.fillStyle = room.colors.curtain;
+      c.beginPath();
+      c.moveTo(x, 59);
+      c.lineTo(x + 32, 59);
+      c.bezierCurveTo(x + 25, 121, x + 27, 178, x + 33, 261);
+      c.quadraticCurveTo(x + 18, 269, x - 1, 261);
+      c.bezierCurveTo(x + 5, 185, x + 1, 112, x, 59);
+      c.fill();
+      [7, 17, 26].forEach((dx, i) => {
+        c.strokeStyle = i === 1 ? '#fff8de5c' : room.colors.curtainLine;
+        c.lineWidth = i === 1 ? 3 : 1.3;
+        c.beginPath();
+        c.moveTo(x + dx, 64);
+        c.bezierCurveTo(x + dx - 3, 126, x + dx - 1, 190, x + dx + 1, 258);
+        c.stroke();
+      });
+      [7, 18, 29].forEach((dx) => {
+        c.strokeStyle = '#dfd2ad';
+        c.lineWidth = 1.2;
+        c.beginPath();
+        c.ellipse(x + dx, 57, 3, 5, 0, 0, Math.PI * 2);
+        c.stroke();
+      });
+    }
+  }
+  function windowView(month, room) {
+    if (!room.legacy && room.layout === 'wide-window') {
+      context.save();
+      context.translate(-15, 10);
+      context.scale(1.65, 0.9);
+      drawWindow(month, room);
+      context.restore();
+    } else drawWindow(month, room);
+  }
+  function decor(room) {
+    if (room.legacy) return;
+    if (room.decor === 'plants') {
+      const x = room.layout === 'wide-window' ? 713 : 430;
+      line(
+        [
+          [x, 21],
+          [x, 64]
+        ],
+        '#aa9573',
+        1.3
+      );
+      line(
+        [
+          [x, 61],
+          [x - 15, 116],
+          [x + 15, 116],
+          [x, 61]
+        ],
+        '#baa482',
+        1.2
+      );
+      plant(x, 105, 0.48);
+      ellipse(x, 123, 13, 3, '#af9270');
+      plant(530, 280, 0.4);
+      if (room.layout !== 'wide-window') {
+        shape(365, 184, 103, 5, '#b8a27f', 2);
+        plant(389, 171, 0.33);
+        pottery(442, 177, 0.65);
+        line(
+          [
+            [374, 189],
+            [374, 201]
+          ],
+          '#b5a385',
+          2
+        );
+      }
+    } else if (room.decor === 'books') {
+      shape(530, 69, 164, 240, '#87715720', 4);
+      shape(529, 67, 164, 240, '#bea584', 3);
+      shape(536, 73, 150, 226, '#ddccb0', 2);
+      shape(537, 75, 4, 222, '#a9927252');
+      books(548, 109, 8);
+      books(548, 201, 4);
+      picture(607, 145, 40, 53, 1);
+      pottery(669, 188, 0.8);
+      books(600, 294, 6);
+      shape(548, 282, 39, 8, '#8c9f90', 1);
+      shape(546, 291, 43, 5, '#c39375', 1);
+      line(
+        [
+          [551, 285],
+          [582, 285]
+        ],
+        '#dce0c4',
+        1
+      );
+      plant(564, 271, 0.3);
+      for (let y = 109; y <= 294; y += 92) {
+        shape(534, y, 154, 7, '#b29673', 1);
+        line(
+          [
+            [538, y + 1],
+            [684, y + 1]
+          ],
+          '#deceb0',
+          1
+        );
+      }
+    } else if (room.decor === 'art') {
+      if (room.layout === 'wide-window') {
+        picture(541, 122, 57, 67, 0);
+        picture(613, 220, 55, 66, 1);
+      } else {
+        picture(339, 170, 65, 78, 0);
+        picture(419, 127, 62, 73, 1);
+        line(
+          [
+            [355, 163],
+            [372, 148],
+            [389, 163]
+          ],
+          '#b5a184',
+          1
+        );
+        picture(420, 213, 36, 44, 2);
+      }
+      ellipse(603, 286, 24, 8, '#c9aa7b');
+      ellipse(591, 284, 4, 3, '#ac7465');
+      ellipse(603, 282, 4, 3, '#829b84');
+      ellipse(613, 285, 4, 3, '#d8be81');
+      line(
+        [
+          [607, 275],
+          [622, 254]
+        ],
+        '#8d9472',
+        2
+      );
+      line(
+        [
+          [621, 255],
+          [625, 250]
+        ],
+        '#a37c60',
+        3
+      );
+    } else if (room.decor === 'music') {
+      ellipse(702, 413, 27, 5, '#8b785633');
+      ellipse(699, 376, 28, 35, '#b38b58', -0.18);
+      ellipse(697, 352, 23, 26, '#ceac76', -0.18);
+      ellipse(699, 377, 23, 29, '#d9b57c', -0.18);
+      shape(700, 265, 10, 97, '#8d7053', 3);
+      shape(697, 250, 16, 25, '#b19368', 4);
+      ellipse(699, 356, 11, 11, '#e0bf89');
+      ellipse(699, 356, 8, 8, '#6c6652');
+      shape(689, 387, 20, 4, '#8f7958', 1);
+      [701, 704, 707].forEach((x) =>
+        line(
+          [
+            [x, 263],
+            [x - 3, 390]
+          ],
+          '#ead9ad',
+          0.6
+        )
+      );
+      for (let y = 279; y < 340; y += 12)
+        line(
+          [
+            [700, y],
+            [710, y]
+          ],
+          '#d1b790',
+          0.6
+        );
+      [254, 262].forEach((y) => {
+        ellipse(695, y, 2, 2, '#b0ac95');
+        ellipse(715, y, 2, 2, '#b0ac95');
+      });
+      shape(548, 170, 66, 26, '#758e81', 4);
+      shape(554, 175, 24, 15, '#d6c8a5', 2);
+      for (let x = 558; x < 576; x += 4)
+        line(
+          [
+            [x, 178],
+            [x, 187]
+          ],
+          '#9b9d82',
+          0.7
+        );
+      ellipse(601, 183, 7, 7, '#c7caae');
+      ellipse(601, 183, 2, 2, '#7c8976');
+      line(
+        [
+          [582, 176],
+          [593, 176]
+        ],
+        '#e3dbbd',
+        1
+      );
+      line(
+        [
+          [562, 169],
+          [581, 145]
+        ],
+        '#a79d82',
+        1.5
+      );
+    }
+  }
+  // Soft pigment shapes and restrained warm pencil edges belong to the figures
+  // only; all coordinates still use the existing calibrated portrait bounds.
+  function figurePaint(path, fill, stroke = '#694f413d', width = 1.15) {
+    const c = context;
+    c.beginPath();
+    path(c);
+    c.closePath();
+    c.fillStyle = fill;
+    c.fill();
+    if (stroke) {
+      c.strokeStyle = stroke;
+      c.lineWidth = width;
+      c.lineJoin = 'round';
+      c.stroke();
+    }
+  }
+  function figureStroke(path, color = '#695044', width = 1.4) {
+    const c = context;
+    c.beginPath();
+    path(c);
+    c.strokeStyle = color;
+    c.lineWidth = width;
+    c.lineCap = 'round';
+    c.lineJoin = 'round';
+    c.stroke();
   }
   function hair(style, color, behind) {
-    const c=context;c.fillStyle=color;
-    if(behind){
-      if(style==='long-soft'){shape(-32,-57,64,64,color,25);ellipse(-28,-10,10,25,color,-.12);ellipse(28,-10,10,25,color,.12);}
-      if(style==='bob')shape(-32,-60,64,65,color,19);
-      if(style==='ponytail'){ellipse(31,-34,12,31,color,-.18);ellipse(28,-51,9,8,color);}
-      if(style==='bun')ellipse(8,-78,16,13,color,.1);
-      if(style==='braids'){for(const x of [-31,31]){ellipse(x,-24,8,36,color,x<0?-.04:.04);for(let y=-43;y<9;y+=13)ellipse(x,y,9,7,color);shape(x-6,5,12,5,'#d9b780',2);}}
-      if(style==='curly')for(let i=0;i<7;i++){const angle=Math.PI+i*Math.PI/6;ellipse(Math.cos(angle)*25,-37+Math.sin(angle)*23,12,12,color);}
+    const c = context;
+    c.fillStyle = color;
+    if (behind) {
+      if (style === 'long-soft')
+        figurePaint((p) => {
+          p.moveTo(-26, -51);
+          p.bezierCurveTo(-35, -35, -25, -5, -36, 10);
+          p.quadraticCurveTo(-22, 21, -13, 6);
+          p.lineTo(15, 6);
+          p.quadraticCurveTo(27, 18, 36, 6);
+          p.bezierCurveTo(26, -12, 34, -35, 25, -53);
+        }, color);
+      if (style === 'bob')
+        figurePaint((p) => {
+          p.moveTo(-27, -53);
+          p.bezierCurveTo(-34, -33, -32, -7, -28, 0);
+          p.quadraticCurveTo(-17, 5, -13, -4);
+          p.lineTo(17, -4);
+          p.quadraticCurveTo(28, 4, 32, -4);
+          p.bezierCurveTo(28, -25, 35, -41, 25, -55);
+        }, color);
+      if (style === 'ponytail') {
+        figurePaint((p) => {
+          p.moveTo(24, -52);
+          p.bezierCurveTo(48, -57, 44, -34, 36, -17);
+          p.quadraticCurveTo(32, -5, 43, 3);
+          p.bezierCurveTo(19, 7, 21, -21, 26, -37);
+        }, color);
+        figureStroke(
+          (p) => {
+            p.moveTo(31, -45);
+            p.bezierCurveTo(39, -25, 25, -13, 34, -1);
+          },
+          '#e3c29a40',
+          2
+        );
+        line(
+          [
+            [25, -47],
+            [33, -48]
+          ],
+          '#c49a75',
+          3
+        );
+      }
+      if (style === 'bun') {
+        figurePaint((p) => {
+          p.moveTo(-4, -69);
+          p.bezierCurveTo(-19, -84, 7, -95, 20, -82);
+          p.quadraticCurveTo(28, -68, 12, -65);
+        }, color);
+        figureStroke(
+          (p) => {
+            p.moveTo(-2, -77);
+            p.quadraticCurveTo(13, -91, 17, -77);
+            p.quadraticCurveTo(14, -71, 5, -73);
+          },
+          '#e3c29a45',
+          1.7
+        );
+      }
+      if (style === 'braids')
+        for (const x of [-28, 28]) {
+          for (let i = 0; i < 5; i++) ellipse(x + (i % 2 ? 2 : -1), -34 + i * 10, 6.5, 8, color, (i % 2 ? 1 : -1) * 0.35);
+          line(
+            [
+              [x - 5, 8],
+              [x + 5, 8]
+            ],
+            '#cfb084',
+            3
+          );
+          line(
+            [
+              [x - 1, 12],
+              [x - 3, 18]
+            ],
+            color,
+            4
+          );
+        }
+      if (style === 'curly')
+        for (let i = 0; i < 8; i++) {
+          const angle = Math.PI + (i * Math.PI) / 7;
+          ellipse(Math.cos(angle) * 24, -36 + Math.sin(angle) * 24, 9, 10, color);
+        }
+      if (['long-soft', 'bob', 'braids'].includes(style))
+        for (const side of [-1, 1])
+          figureStroke(
+            (p) => {
+              p.moveTo(side * 28, -32);
+              p.bezierCurveTo(side * 31, -21, side * 24, -5, side * 29, 5);
+            },
+            '#e6c69f24',
+            2.4
+          );
       return;
     }
-    if(style==='curly'){ellipse(0,-57,28,13,color);for(let i=0;i<6;i++)ellipse(-27+i*11,-50-Math.sin(i*Math.PI/5)*13,10,11,color);return;}
-    if(style==='buzz'){c.beginPath();c.moveTo(-27,-40);c.lineTo(-27,-53);c.quadraticCurveTo(-27,-66,0,-68);c.quadraticCurveTo(27,-66,27,-53);c.lineTo(27,-40);c.lineTo(22,-49);c.quadraticCurveTo(0,-59,-22,-49);c.closePath();c.fill();return;}
-    c.beginPath();
-    if(style==='short-swept'||style==='ponytail'){c.moveTo(-27,-31);c.quadraticCurveTo(-36,-71,3,-69);c.quadraticCurveTo(34,-67,27,-28);c.lineTo(17,-46);c.quadraticCurveTo(0,-35,-19,-49);}
-    else if(style==='long-soft'){c.moveTo(-28,-27);c.quadraticCurveTo(-37,-72,0,-71);c.quadraticCurveTo(36,-71,28,-27);c.lineTo(21,-48);c.quadraticCurveTo(7,-48,1,-61);c.quadraticCurveTo(-8,-44,-24,-44);}
-    else if(style==='side-wave'){c.moveTo(-28,-28);c.quadraticCurveTo(-36,-56,-22,-62);c.quadraticCurveTo(-15,-77,5,-69);c.quadraticCurveTo(32,-72,30,-48);c.lineTo(23,-27);c.lineTo(18,-48);c.quadraticCurveTo(-2,-31,-20,-43);}
-    else if(style==='bob'){c.moveTo(-30,-23);c.lineTo(-30,-47);c.quadraticCurveTo(-29,-73,0,-70);c.quadraticCurveTo(30,-70,30,-47);c.lineTo(30,-23);c.lineTo(23,-44);c.lineTo(8,-44);c.lineTo(1,-53);c.lineTo(-4,-44);c.lineTo(-24,-44);}
-    else if(style==='braids'){c.moveTo(-28,-29);c.quadraticCurveTo(-34,-69,0,-69);c.quadraticCurveTo(34,-69,28,-29);c.lineTo(23,-45);c.quadraticCurveTo(6,-48,0,-60);c.quadraticCurveTo(-7,-48,-23,-45);}
-    else if(style==='bun'){c.moveTo(-28,-31);c.quadraticCurveTo(-32,-70,0,-69);c.quadraticCurveTo(32,-70,28,-31);c.lineTo(23,-47);c.quadraticCurveTo(0,-56,-23,-47);}
-    else {c.moveTo(-28,-27);c.quadraticCurveTo(-33,-72,0,-69);c.quadraticCurveTo(34,-68,28,-26);c.lineTo(19,-45);c.quadraticCurveTo(0,-38,-20,-45);}
-    c.closePath();c.fill();
+    if (style === 'curly') {
+      ellipse(0, -55, 25, 13, color);
+      for (let i = 0; i < 7; i++) ellipse(-24 + i * 8, -49 - Math.sin((i * Math.PI) / 6) * 14, 8, 9, color);
+      for (let i = 0; i < 4; i++)
+        figureStroke(
+          (p) => {
+            p.moveTo(-17 + i * 11, -57);
+            p.quadraticCurveTo(-21 + i * 11, -65, -12 + i * 11, -61);
+          },
+          '#e6c69f3b',
+          1.6
+        );
+      return;
+    }
+    figurePaint(
+      (p) => {
+        if (style === 'buzz') {
+          p.moveTo(-25, -35);
+          p.lineTo(-25, -49);
+          p.bezierCurveTo(-25, -66, 23, -68, 25, -48);
+          p.lineTo(25, -35);
+          p.lineTo(20, -47);
+          p.quadraticCurveTo(0, -57, -21, -47);
+        } else if (style === 'short-swept') {
+          p.moveTo(-25, -30);
+          p.bezierCurveTo(-33, -53, -23, -69, 1, -68);
+          p.quadraticCurveTo(15, -73, 29, -61);
+          p.quadraticCurveTo(33, -45, 24, -31);
+          p.lineTo(20, -48);
+          p.quadraticCurveTo(4, -41, -13, -50);
+          p.quadraticCurveTo(-15, -37, -25, -30);
+        } else if (style === 'side-wave') {
+          p.moveTo(-26, -31);
+          p.quadraticCurveTo(-35, -54, -20, -62);
+          p.quadraticCurveTo(-8, -76, 10, -66);
+          p.quadraticCurveTo(36, -66, 27, -36);
+          p.lineTo(22, -30);
+          p.lineTo(19, -47);
+          p.bezierCurveTo(5, -33, -12, -40, -18, -46);
+        } else if (style === 'long-soft') {
+          p.moveTo(-27, -27);
+          p.bezierCurveTo(-33, -55, -23, -69, 0, -68);
+          p.bezierCurveTo(26, -70, 33, -50, 27, -26);
+          p.lineTo(22, -41);
+          p.quadraticCurveTo(8, -45, 1, -58);
+          p.quadraticCurveTo(-5, -43, -22, -42);
+        } else if (style === 'bob') {
+          p.moveTo(-28, -25);
+          p.lineTo(-29, -47);
+          p.bezierCurveTo(-29, -68, 23, -75, 29, -48);
+          p.lineTo(28, -25);
+          p.lineTo(23, -44);
+          p.lineTo(10, -43);
+          p.lineTo(2, -51);
+          p.lineTo(-3, -43);
+          p.lineTo(-23, -44);
+        } else if (style === 'braids') {
+          p.moveTo(-26, -29);
+          p.bezierCurveTo(-33, -59, -17, -69, 0, -67);
+          p.bezierCurveTo(18, -69, 33, -54, 26, -29);
+          p.lineTo(22, -43);
+          p.quadraticCurveTo(8, -46, 0, -57);
+          p.quadraticCurveTo(-9, -44, -22, -43);
+        } else if (style === 'bun' || style === 'ponytail') {
+          p.moveTo(-25, -30);
+          p.bezierCurveTo(-33, -57, -19, -69, 1, -66);
+          p.bezierCurveTo(24, -67, 32, -50, 25, -30);
+          p.lineTo(21, -43);
+          p.quadraticCurveTo(6, -51, -5, -55);
+          p.quadraticCurveTo(-12, -43, -22, -43);
+        } else {
+          p.moveTo(-26, -28);
+          p.bezierCurveTo(-31, -49, -23, -67, 0, -67);
+          p.bezierCurveTo(26, -67, 31, -47, 25, -28);
+          p.lineTo(20, -46);
+          p.quadraticCurveTo(8, -41, 0, -45);
+          p.quadraticCurveTo(-10, -40, -21, -45);
+        }
+      },
+      color,
+      '#493a373b',
+      1.2
+    );
+    figureStroke(
+      (p) => {
+        p.moveTo(-18, -55);
+        p.quadraticCurveTo(-3, -67, 15, -58);
+      },
+      '#efce9c38',
+      2.5
+    );
+    if (style !== 'buzz')
+      figureStroke(
+        (p) => {
+          p.moveTo(-9, -60);
+          p.quadraticCurveTo(4, -64, 18, -55);
+        },
+        '#efce9c22',
+        1.5
+      );
   }
-  function face(style,skin){
-    const c=context,kind=style.faceShape;
-    if(!kind){ellipse(0,-34,27,31,skin.face);return;}
-    if(kind==='round'){ellipse(0,-33,29,28,skin.face);return;}
-    if(kind==='oval'){ellipse(0,-34,25,33,skin.face);return;}
-    if(kind==='long'){ellipse(0,-31,22,35,skin.face);return;}
-    if(kind==='square'){shape(-27,-63,54,57,skin.face,11);return;}
-    c.fillStyle=skin.face;c.beginPath();c.moveTo(0,-65);c.bezierCurveTo(29,-67,35,-46,25,-29);c.quadraticCurveTo(18,-12,0,-3);c.quadraticCurveTo(-18,-12,-25,-29);c.bezierCurveTo(-35,-46,-29,-67,0,-65);c.closePath();c.fill();
+  function face(style, skin, expression = {}) {
+    const c = context,
+      kind = style.faceShape || 'oval',
+      width = { round: 26, oval: 23, square: 25, heart: 25, long: 21 }[kind] || 23;
+    ellipse(-width, -29, 4, 6, skin.limb);
+    ellipse(width, -29, 4, 6, skin.limb);
+    figurePaint(
+      (p) => {
+        p.moveTo(0, -61);
+        p.bezierCurveTo(width + 5, -62, width + 5, -38, width, -25);
+        if (kind === 'square') {
+          p.lineTo(width - 3, -12);
+          p.quadraticCurveTo(16, -5, 0, -5);
+          p.quadraticCurveTo(-16, -5, -width + 3, -12);
+          p.lineTo(-width, -25);
+        } else {
+          const chin = kind === 'heart' ? -3 : kind === 'long' ? -1 : -5;
+          p.bezierCurveTo(width - 3, -12, 12, chin, 0, chin);
+          p.bezierCurveTo(-12, chin, -width + 3, -12, -width, -25);
+        }
+        p.bezierCurveTo(-width - 5, -38, -width - 5, -62, 0, -61);
+      },
+      skin.face,
+      '#9b6b513d',
+      0.9
+    );
+    c.save();
+    c.globalAlpha = 0.2;
+    ellipse(-10, -43, 13, 12, '#fff0d7', -0.25);
+    c.globalAlpha = 0.36;
+    ellipse(-16, -24, 5, 3, skin.blush, -0.12);
+    ellipse(16, -24, 5, 3, skin.blush, 0.12);
+    c.restore();
+    figureStroke(
+      (p) => {
+        p.moveTo(1, -30);
+        p.quadraticCurveTo(-2, -23, 2, -23);
+      },
+      '#b17c5b7a',
+      1
+    );
+    const gaze = expression.reading ? 2 : 0,
+      ink = '#59483f';
+    for (const side of [-1, 1]) {
+      figureStroke(
+        (p) => {
+          p.moveTo(side * 5, -39);
+          p.quadraticCurveTo(side * 10, -42, side * 15, -39);
+        },
+        style.hairColor + 'bf',
+        1.6
+      );
+      if (expression.resting || expression.ill)
+        figureStroke(
+          (p) => {
+            p.moveTo(side * 5, -32);
+            p.quadraticCurveTo(side * 10, -29, side * 14, -32);
+          },
+          ink,
+          1.8
+        );
+      else {
+        ellipse(side * 9.5, -31 + gaze, 2, 2.7, ink, 0.06);
+        ellipse(side * 9.5 - 0.4, -32 + gaze, 0.65, 0.7, '#f9ead1');
+      }
+    }
+    figureStroke(
+      (p) => {
+        p.moveTo(-4, -16);
+        p.quadraticCurveTo(1, expression.ill ? -17 : -11, 6, -17);
+      },
+      '#a27058',
+      1.5
+    );
+    if (!expression.ill)
+      figureStroke(
+        (p) => {
+          p.moveTo(-2, -12);
+          p.lineTo(3, -12);
+        },
+        '#fff1d444',
+        1.2
+      );
   }
-  function crawlingChild(person){
-    const c=context,style=person.appearance,skin=style.skin||{face:'#e4ba8e',limb:'#dba77e',blush:'#d89476'};
-    const motion=reduced.matches?0:Math.sin(elapsed/430),drift=reduced.matches?0:Math.sin(elapsed/1100)*4;
-    c.save();c.translate(person.x,person.y);c.scale(person.scale*(person.facing||1),person.scale);c.translate(drift,0);
-    ellipse(-2,19,44,5,'#9f9d7b35');
+  function crawlingChild(person) {
+    const c = context,
+      style = person.appearance,
+      skin = style.skin || { face: '#e4ba8e', limb: '#dba77e', blush: '#d89476' };
+    const motion = reduced.matches ? 0 : Math.sin(elapsed / 430),
+      drift = reduced.matches ? 0 : Math.sin(elapsed / 1100) * 4;
+    c.save();
+    c.translate(person.x, person.y);
+    c.scale(person.scale * (person.facing || 1), person.scale);
+    c.translate(drift, 0);
+    ellipse(-2, 21, 43, 4, '#827f6630');
     // Knees and palms stay near the floor; the alternating motion is entirely visual.
-    line([[-22,-4],[-29-motion*4,9],[-40-motion*3,16]],style.top,12);
-    line([[10,-6],[14+motion*4,8],[24+motion*3,17]],skin.limb,9);
-    ellipse(-8,-9,27,16,style.top,-.1);line([[-23,-12],[4,-16]],style.trim,4);
-    line([[-13,0],[-13+motion*4,12],[-23+motion*3,19]],style.top,12);
-    line([[16,-4],[28-motion*4,9],[37-motion*3,18]],skin.limb,10);
-    ellipse(27,-26+motion*.8,19,21,skin.face,.1);
-    line([[15,-43+motion*.8],[23,-47+motion*.8],[31,-45+motion*.8]],style.hairColor,3);
-    ellipse(33,-28+motion*.8,1.5,2,'#574a3b');ellipse(38,-21+motion*.8,3,2,skin.blush);
-    line([[36,-16+motion*.8],[39,-15+motion*.8]],'#a16c50',1.5);
-    if(person.ill){shape(15,-39,25,6,'#d1ded6',2);line([[19,-36],[35,-36]],'#edf1e5',1.5);}
+    line(
+      [
+        [-22, -4],
+        [-29 - motion * 4, 9],
+        [-39 - motion * 3, 17]
+      ],
+      style.top,
+      11
+    );
+    line(
+      [
+        [10, -6],
+        [14 + motion * 4, 8],
+        [24 + motion * 3, 18]
+      ],
+      skin.limb,
+      8
+    );
+    figurePaint((p) => {
+      p.moveTo(-31, -11);
+      p.bezierCurveTo(-21, -29, 7, -28, 18, -13);
+      p.quadraticCurveTo(20, 1, 3, 6);
+      p.quadraticCurveTo(-19, 8, -31, -11);
+    }, style.top);
+    figureStroke(
+      (p) => {
+        p.moveTo(-24, -15);
+        p.quadraticCurveTo(-7, -22, 8, -14);
+      },
+      style.trim,
+      3
+    );
+    line(
+      [
+        [-13, 0],
+        [-13 + motion * 4, 12],
+        [-23 + motion * 3, 19]
+      ],
+      style.top,
+      11
+    );
+    ellipse(-26 + motion * 3, 19, 9, 4, skin.limb, 0.1);
+    line(
+      [
+        [16, -4],
+        [28 - motion * 4, 9],
+        [37 - motion * 3, 18]
+      ],
+      skin.limb,
+      9
+    );
+    ellipse(39 - motion * 3, 19, 7, 4, skin.face);
+    c.save();
+    c.translate(27, -25 + motion * 0.8);
+    c.rotate(0.12);
+    figurePaint(
+      (p) => {
+        p.moveTo(-17, -6);
+        p.bezierCurveTo(-17, -25, 13, -27, 19, -8);
+        p.quadraticCurveTo(23, 13, 3, 19);
+        p.quadraticCurveTo(-16, 16, -17, -6);
+      },
+      skin.face,
+      '#9b6b5145',
+      1
+    );
+    figurePaint(
+      (p) => {
+        p.moveTo(-15, -8);
+        p.bezierCurveTo(-18, -24, 5, -27, 14, -17);
+        p.quadraticCurveTo(1, -23, -4, -12);
+        p.quadraticCurveTo(-11, -15, -15, -8);
+      },
+      style.hairColor,
+      null
+    );
+    figureStroke(
+      (p) => {
+        p.moveTo(4, -8);
+        p.quadraticCurveTo(8, -10, 11, -7);
+      },
+      style.hairColor,
+      1.4
+    );
+    ellipse(9, -3, 1.7, 2.4, '#59483f');
+    ellipse(15, 4, 4, 2.5, skin.blush);
+    figureStroke(
+      (p) => {
+        p.moveTo(10, 10);
+        p.quadraticCurveTo(13, 13, 16, 9);
+      },
+      '#a16c50',
+      1.4
+    );
+    c.restore();
+    if (person.ill) {
+      shape(15, -39, 25, 6, '#d1ded6', 2);
+      line(
+        [
+          [19, -36],
+          [35, -36]
+        ],
+        '#edf1e5',
+        1.5
+      );
+    }
     c.restore();
   }
   function parentingProps(activity,skin){
@@ -250,19 +1392,195 @@
       context.strokeStyle='#5f746e';context.lineWidth=6;context.beginPath();context.arc(0,41,24,0,Math.PI*2);context.stroke();line([[-21,34],[0,41],[21,34]],'#5f746e',5);line([[0,42],[0,62]],'#5f746e',5);ellipse(0,41,7,7,'#c9ad75');shape(-10,10,20,8,'#e0c792',2);
     }
   }
-  function character(activity, person) { if(person.pose==='crawl'){crawlingChild(person);return;}const c = context; const resting = activity === 'rest'; const walk = ['walk', 'run', 'pt', 'garden'].includes(activity); const wave = reduced.matches || person.kind !== 'player' ? 0 : Math.sin(elapsed / 470); const style = person.appearance, skin=style.skin||{face:'#e4ba8e',limb:'#dba77e',neck:'#d8ac7e',blush:'#d89476'}; c.save(); c.translate(person.x, person.y + (walk ? wave * 2 : wave * .5)); c.scale(person.scale*(person.facing||1), person.scale);
-    ellipse(0, 102, 42, 9, '#9f9d7b35');
-    line(resting ? [[-10,54],[-26,68],[-25,95],[-35,97]] : [[-10, 54], [-13 + (walk ? wave * 8 : 0), 92], [-28 + (walk ? wave * 8 : 0), 94]], '#54645b', 14);
-    line(resting ? [[12,54],[30,68],[31,95],[41,97]] : [[12, 54], [20 - (walk ? wave * 8 : 0), 91], [32 - (walk ? wave * 8 : 0), 93]], '#54645b', 14);
+  function character(activity, person) {
+    if (person.pose === 'crawl') {
+      crawlingChild(person);
+      return;
+    }
+    const c = context;
+    const resting = activity === 'rest';
+    const walk = ['walk', 'run', 'pt', 'garden'].includes(activity);
+    const wave = reduced.matches || person.kind !== 'player' ? 0 : Math.sin(elapsed / 470);
+    const style = person.appearance,
+      skin = style.skin || { face: '#e4ba8e', limb: '#dba77e', neck: '#d8ac7e', blush: '#d89476' };
+    c.save();
+    c.translate(person.x, person.y + (walk ? wave * 2 : wave * 0.5));
+    c.scale(person.scale * (person.facing || 1), person.scale);
+    ellipse(0, 104, 40, 6, '#79776126');
+    const stride = walk ? wave * 8 : 0,
+      trouser = style.outfitPalette === 'indigo' ? '#665d57' : '#5c6b62';
+    for (const side of [-1, 1]) {
+      const ankle = resting ? side * 28 : side < 0 ? -13 + stride : 19 - stride;
+      figurePaint(
+        (p) => {
+          p.moveTo(side * 2, 48);
+          p.lineTo(side * 20, 49);
+          if (resting) {
+            p.quadraticCurveTo(side * 39, 61, side * 34, 76);
+            p.lineTo(ankle + side * 5, 97);
+            p.lineTo(ankle - side * 8, 97);
+            p.lineTo(side * 20, 75);
+            p.quadraticCurveTo(side * 12, 70, side * 2, 61);
+          } else {
+            p.quadraticCurveTo(side * 21, 70, ankle + side * 7, 96);
+            p.lineTo(ankle - side * 7, 96);
+            p.quadraticCurveTo(side * 4, 76, side * 2, 62);
+          }
+        },
+        trouser,
+        '#45504972',
+        1.1
+      );
+      figureStroke(
+        (p) => {
+          p.moveTo(side * 12, 63);
+          p.quadraticCurveTo(side * (resting ? 26 : 14), 77, ankle, 91);
+        },
+        '#eee1c421',
+        1.3
+      );
+      figurePaint(
+        (p) => {
+          p.moveTo(ankle - 7, 95);
+          p.quadraticCurveTo(ankle + 1, 92, ankle + 8, 97);
+          p.lineTo(ankle + side * 13, 101);
+          p.quadraticCurveTo(ankle + side * 12, 107, ankle - 7, 104);
+        },
+        '#817663',
+        '#554c424d',
+        0.8
+      );
+      figureStroke(
+        (p) => {
+          p.moveTo(ankle - 5, 101);
+          p.lineTo(ankle + side * 9, 102);
+        },
+        '#cfbfa052',
+        1.2
+      );
+    }
     hair(style.hair, style.hairColor, true);
-    shape(-25, -5, 50, 69, style.top, 18);
-    if (style.gender === 'woman') { line([[-14, 1], [0, 12], [14, 1]], style.trim, 4); shape(-20,43,40,5,style.trim,2); }
-    else if (style.gender === 'other') { line([[-15, 0], [-8, 51]], style.trim, 5); shape(10,19,9,13,style.trim,2); }
-    else if (style.gender === 'unspecified') { line([[0, 3], [0, 58]], style.trim, 3); ellipse(6,20,2,2,style.trim);ellipse(6,32,2,2,style.trim); }
-    else { line([[-13, 0], [0, 8], [13, 0]], style.trim, 3); shape(9,18,10,10,style.trim,2); }
-    shape(-9,-19,18,24,skin.neck||skin.limb,7);face(style,skin);
+    figurePaint(
+      (p) => {
+        p.moveTo(-9, -9);
+        p.quadraticCurveTo(-23, -7, -28, 5);
+        p.lineTo(-26, 26);
+        p.quadraticCurveTo(-22, 42, -25, 59);
+        p.quadraticCurveTo(-4, 67, 26, 59);
+        p.quadraticCurveTo(22, 43, 26, 26);
+        p.lineTo(28, 5);
+        p.quadraticCurveTo(19, -8, 9, -9);
+      },
+      style.top,
+      '#71564a52',
+      1.25
+    );
+    // A translucent pigment pass and a few seams give cloth depth without noise
+    // or randomness that could change an otherwise identical saved portrait.
+    c.save();
+    c.globalAlpha = 0.1;
+    figurePaint(
+      (p) => {
+        p.moveTo(-18, 4);
+        p.quadraticCurveTo(-8, 2, -5, 17);
+        p.lineTo(-9, 54);
+        p.quadraticCurveTo(-20, 57, -21, 49);
+      },
+      '#fff0cb',
+      null
+    );
+    c.restore();
+    figureStroke(
+      (p) => {
+        p.moveTo(-22, 55);
+        p.quadraticCurveTo(0, 61, 23, 55);
+      },
+      '#604d3f35',
+      1.2
+    );
+    figureStroke(
+      (p) => {
+        p.moveTo(16, 34);
+        p.quadraticCurveTo(12, 46, 17, 51);
+      },
+      '#604d3f2b',
+      1.1
+    );
+    if (style.gender === 'woman') {
+      figureStroke(
+        (p) => {
+          p.moveTo(-14, 0);
+          p.quadraticCurveTo(-5, 12, 0, 11);
+          p.quadraticCurveTo(8, 9, 14, 0);
+        },
+        style.trim,
+        3
+      );
+      shape(-20, 43, 40, 5, style.trim, 2);
+      line(
+        [
+          [0, 14],
+          [0, 40]
+        ],
+        '#654d3d20',
+        1
+      );
+    } else if (style.gender === 'other') {
+      figureStroke(
+        (p) => {
+          p.moveTo(-14, -1);
+          p.quadraticCurveTo(-6, 18, -8, 52);
+        },
+        style.trim,
+        3.5
+      );
+      shape(10, 19, 9, 13, style.trim, 2);
+    } else if (style.gender === 'unspecified') {
+      figureStroke(
+        (p) => {
+          p.moveTo(0, 3);
+          p.quadraticCurveTo(-2, 31, 0, 58);
+        },
+        style.trim,
+        2
+      );
+      for (const y of [19, 31, 43]) ellipse(5, y, 1.6, 1.6, style.trim);
+    } else {
+      figureStroke(
+        (p) => {
+          p.moveTo(-13, 0);
+          p.quadraticCurveTo(0, 13, 13, 0);
+        },
+        style.trim,
+        2.8
+      );
+      shape(9, 18, 10, 10, style.trim, 2);
+      line(
+        [
+          [10, 20],
+          [17, 20]
+        ],
+        '#65534430',
+        1
+      );
+    }
+    figurePaint(
+      (p) => {
+        p.moveTo(-7, -17);
+        p.lineTo(8, -17);
+        p.lineTo(8, -1);
+        p.quadraticCurveTo(0, 7, -8, -1);
+      },
+      skin.neck || skin.limb,
+      '#ae7d5a33',
+      0.8
+    );
+    face(style, skin, {
+      resting,
+      ill: person.ill,
+      reading: ['read', 'study', 'research', 'jobstudy', 'child-book', ...Object.keys(parentingAges)].includes(activity)
+    });
     hair(style.hair, style.hairColor, false);
-    ellipse(-9, -31, 1.6, 2, '#574a3b'); ellipse(9, -31, 1.6, 2, '#574a3b'); line([[-4, -18], [1, -16], [6, -19]], '#a16c50', 1.5); ellipse(-17, -24, 4, 2, skin.blush); ellipse(17, -24, 4, 2, skin.blush);
     if(parentingAges[activity])parentingProps(activity,skin);
     else if(outingActivities.includes(activity))outingProps(activity,skin);
     else if (['read', 'study', 'research', 'jobstudy', 'child-book'].includes(activity)) { line([[-24, 11], [-30, 40], [-9, 44]], skin.limb, 11); line([[24, 11], [31, 39], [11, 44]], skin.limb, 11); shape(-25, 27, 50, 30, '#f2dfaa', 2); line([[0, 29], [0, 55]], '#b7a06f', 2); }
@@ -279,27 +1597,183 @@
     else if (activity === 'delivery') { shape(-23,3,46,54,'#b68953',7);line([[-16,11],[16,11]],'#e9dfad',4);line([[-24,11],[-34,36],[-17,44]],skin.limb,11);line([[24,11],[34,36],[17,44]],skin.limb,11);shape(-24,28,48,34,'#d7ad75',3);line([[0,29],[0,59]],'#f0dbb4',5);line([[-19,35],[-9,35]],'#af875c',2); }
     else if (activity === 'parttime') { shape(-19,10,38,51,'#e0d3ae',4);line([[-15,1],[-13,13],[13,13],[15,1]],'#e0d3ae',4);line([[-24,11],[-31,37],[-13,43]],skin.limb,11);line([[24,11],[31,35],[13,40]],skin.limb,11);shape(-22,30,43,29,'#8ca091',3);line([[-16,35],[15,35]],'#dbe2cd',2);shape(6,21,16,18,'#677e72',3); }
     else if (activity === 'sideproject') { line([[-24,11],[-31,38],[-10,44]],skin.limb,11);line([[24,11],[31,38],[10,44]],skin.limb,11);shape(-27,23,54,34,'#708b86',3);shape(-22,27,44,24,'#d9e2cd',2);shape(-30,55,60,5,'#59766e',2);ellipse(0,36,6,6,'#d8b879');line([[-3,43],[3,43]],'#b2965d',2); }
-    else { line([[-24, 10], [-33 + wave * 2, 42]], skin.limb, 11); line([[24, 10], [34 - wave * 2, 42]], skin.limb, 11); }
+    else {
+      for(const side of [-1,1]){
+        figureStroke(p=>{p.moveTo(side*24,11);p.quadraticCurveTo(side*(32+wave),29,side*(resting?22:32)+wave,43);},skin.limb,9.5);
+        ellipse(side*(resting?22:32)+wave,44,5,6,skin.face,side*.15);
+        figureStroke(p=>{p.moveTo(side*(resting?21:31)+wave,44);p.lineTo(side*(resting?23:33)+wave,47);},'#b181624d',.8);
+      }
+    }
+    for(const side of [-1,1])figurePaint(p=>{p.moveTo(side*18,-3);p.quadraticCurveTo(side*29,-1,side*30,12);p.lineTo(side*28,20);p.lineTo(side*19,18);p.quadraticCurveTo(side*21,7,side*18,-3);},style.top,'#6e534344',.9);
     if(person.ill){shape(-22,-51,44,10,'#d1ded6',3);line([[-16,-47],[15,-47]],'#edf1e5',2);ellipse(-17,-24,5,3,'#c3826e');ellipse(17,-24,5,3,'#c3826e');}
     if(person.recovering==='traffic_minor'){shape(-36,28,17,12,'#eeead7',3);line([[-32,32],[-23,32]],'#c7c6ae',2);}
     else if(person.recovering){line([[-18,-2],[0,9],[19,-2]],'#d2bc91',8);line([[12,5],[17,29]],'#d2bc91',7);}
     c.restore();
   }
+  function swatch(points, color) {
+    context.beginPath();
+    context.moveTo(...points[0]);
+    for (const point of points.slice(1)) context.lineTo(...point);
+    context.closePath();
+    context.fillStyle = color;
+    context.fill();
+  }
+
+  function paintedRoom(room, housing, month) {
+    const palette = room.colors;
+    const wall = room.legacy && housing === 'shared' ? '#e5e7d7' : palette.wall;
+    shape(0, 0, 760, 351, wall);
+    if (canvas.ownerDocument) {
+      const wash = context.createRadialGradient(175, 180, 45, 180, 180, 620);
+      wash.addColorStop(0, '#fff5cf53');
+      wash.addColorStop(.56, '#ffe7c21b');
+      wash.addColorStop(1, '#77687825');
+      context.fillStyle = wash;
+      context.fillRect(0, 0, 760, 340);
+    }
+    shape(0, 348, 760, 202, palette.floor);
+    shape(0, 338, 760, 10, palette.trim);
+    shape(0, 338, 760, 2, '#fff9de99');
+    shape(0, 348, 760, 3, '#74573b24');
+
+    // Short end joints drift farther apart towards the front of the room.
+    const boardRows = [350, 369, 394, 425, 464, 511, 555];
+    boardRows.slice(1).forEach((bottom, row) => {
+      const top = boardRows[row], seam = 46 + (143 * row) % 270;
+      if (row % 2 === 0) shape(0, top, 760, bottom - top, '#fff2cf1c');
+      line([[0, bottom], [760, bottom]], palette.floorLine, 1.6);
+      for (let x = seam; x < 760; x += 259 + row * 12) {
+        line([[x, top], [x + (x - 380) * .035, bottom]], palette.floorLine, 1.4);
+        line([[x + 15, bottom - 6], [x + 40, bottom - 7], [x + 71, bottom - 6]], '#96775225', 1.4);
+      }
+    });
+    const springSummer = month >= 3 && month <= 8;
+    const sunlight = springSummer ? '#fff6d34d' : '#fff1ce70';
+    const reach = springSummer ? 70 : 135;
+    const width = room.layout === 'wide-window' ? 320 : 198;
+    for (const offset of [0, width / 2]) {
+      const left = 101 + offset, right = left + width / 2 - 6;
+      swatch([[left, 351], [right, 351], [right + reach, 447], [left + reach, 447]], sunlight);
+      swatch([[left + reach + 8, 453], [right + reach + 8, 453],
+        [right + reach * 1.5, 498], [left + reach * 1.5, 498]], sunlight);
+    }
+    windowView(month, room);
+  }
+
+  function wovenRug(palette) {
+    const x = 380, y = 463;
+    ellipse(x + 4, y + 4, 231, 58, '#866e4b39');
+    ellipse(x, y, 232, 60, palette.rug);
+    ellipse(x, y, 225, 56, palette.rugInner);
+    ellipse(x, y, 214, 51, palette.rug);
+    ellipse(x, y, 210, 49, palette.rugInner);
+    // The broad band and little slanted stitches read as braided wool at phone size.
+    for (let stitch = 0; stitch < 78; stitch++) {
+      const a = stitch * 2 * Math.PI / 78;
+      line([[x + 219 * Math.cos(a), y + 53 * Math.sin(a)],
+        [x + 222 * Math.cos(a + .016), y + 55 * Math.sin(a + .016)]], '#fff5d7a6', 1.8);
+    }
+  }
+
+  function upholsteredSofa(palette) {
+    const wood = '#866b50';
+    ellipse(173, 430, 101, 11, '#78664833');
+    swatch([[82, 410], [93, 410], [86, 438], [80, 439]], wood);
+    swatch([[238, 411], [246, 411], [251, 436], [245, 437]], wood);
+    shape(69, 330, 193, 80, palette.sofaDark, 23);
+    shape(73, 328, 185, 63, palette.sofa, 21);
+    line([[91, 337], [114, 333], [226, 333], [245, 339]], '#fff6db58', 2.4);
+    shape(83, 373, 166, 42, palette.sofaDark, 11);
+    shape(85, 369, 77, 26, palette.cushion, 10);
+    shape(163, 369, 82, 26, palette.cushion, 10);
+    line([[91, 393], [156, 394]], '#fff4d860', 2);
+    line([[170, 394], [236, 393]], '#fff4d860', 2);
+    for (const x of [65, 240]) {
+      shape(x, 353, 26, 59, palette.sofaDark, 12);
+      shape(x + 1, 351, 24, 24, palette.sofa, 10);
+      line([[x + 6, 356], [x + 13, 354], [x + 18, 355]], '#fff8e37a', 2);
+    }
+    context.save();
+    context.translate(111, 362);
+    context.rotate(-.17);
+    shape(-19, -16, 39, 34, '#6d573733', 7);
+    shape(-20, -19, 38, 34, palette.accent, 7);
+    for (const x of [-11, 0, 11]) {
+      line([[x - 3, -7], [x, -11], [x + 3, -7], [x, -3], [x - 3, -7]], '#fff0c6b0', 1.6);
+    }
+    context.restore();
+    // Folded throw over the opposite arm.
+    swatch([[214, 340], [232, 341], [238, 371], [240, 386], [220, 384]], '#eee3ca');
+    for (const y of [373, 377]) line([[219, y], [238, y + 2]], palette.sofaDark, 2);
+    for (let x = 221; x < 240; x += 4) line([[x, 384], [x + 1, 389]], '#dfd0ac', 2);
+  }
+
+  function readingTable() {
+    ellipse(584, 439, 78, 8, '#79634229');
+    for (const [x, foot] of [[517, 510], [638, 646]]) {
+      swatch([[x - 4, 381], [x + 5, 381], [foot + 3, 439], [foot - 2, 439]], '#956e51');
+    }
+    shape(514, 380, 129, 9, '#987458', 2);
+    shape(502, 372, 153, 12, '#ad805d', 6);
+    shape(502, 370, 153, 8, '#d1a57b', 5);
+    // A cloth-bound journal with a bookmark and a glazed cup.
+    shape(542, 359, 49, 10, '#68877e', 2);
+    shape(544, 361, 45, 5, '#ece1c6', 1);
+    swatch([[577, 364], [582, 364], [582, 373], [579, 370], [577, 373]], '#bd745e');
+    ellipse(614, 369, 16, 3, '#b89e80');
+    ellipse(624, 357, 7, 7, '#a38363');
+    ellipse(625, 357, 4, 4, '#e9dbbe');
+    shape(602, 349, 20, 20, '#ecdfc3', 7);
+    ellipse(612, 350, 10, 3.2, '#ffedd5');
+    ellipse(612, 350, 7.4, 1.7, '#795542');
+    line([[606, 354], [607, 361]], '#fff4d8', 2);
+  }
+
+  // A repeatable fine paper tooth ties the washes, figures and ink together.
+  // Build it once, independently of the simulation's random number streams.
+  let paperTile;
+  const paperPatterns = new WeakMap();
+  function paperFinish() {
+    if (!canvas.ownerDocument) return;
+    if (!paperTile) {
+      paperTile = canvas.ownerDocument.createElement('canvas');
+      paperTile.width = paperTile.height = 128;
+      const tile = paperTile.getContext('2d');
+      const grain = tile.createImageData(128, 128);
+      let bits = 13781;
+      for (let i = 0; i < grain.data.length; i += 4) {
+        bits = (Math.imul(bits, 1664525) + 1013904223) >>> 0;
+        const ink = bits & 0x80000000 ? 55 : 255;
+        grain.data.set([ink, ink, ink, (bits >>> 24) % 13], i);
+      }
+      tile.putImageData(grain, 0, 0);
+    }
+    if (!paperPatterns.has(context)) paperPatterns.set(context, context.createPattern(paperTile, 'repeat'));
+    context.fillStyle = paperPatterns.get(context);
+    context.fillRect(0, 0, 760, 550);
+  }
+
   function draw() { if (!canvas || !context) return; const c = context, dpr = Math.min(root.devicePixelRatio || 1, 2), width = canvas.clientWidth || 760, height = canvas.clientHeight || 550;
     if (canvas.width !== Math.round(width * dpr) || canvas.height !== Math.round(height * dpr)) { canvas.width = Math.round(width * dpr); canvas.height = Math.round(height * dpr); }
+    c.save();
     c.setTransform(dpr * width / 760, 0, 0, dpr * height / 550, 0, 0); c.clearRect(0, 0, 760, 550);
     const month=Number((state?.date||'2026-01-01').slice(5,7)),housing=state?.config?.housing||'studio',room=homeStyle(state?.config),theme=room.colors;
     c.save();if(room.mirrored){c.translate(760,0);c.scale(-1,1);}
-    shape(0,0,760,550,room.legacy&&housing==='shared'?'#e5e7d7':theme.wall);shape(0,340,760,210,theme.floor);shape(0,338,760,12,theme.trim);
-    for (let i = 0; i < 8; i++) line([[0, 377 + i * 30], [760, 377 + i * 30]], theme.floorLine,1);
-    [[140, 350, 152, 377], [370, 377, 394, 407], [625, 407, 662, 437], [230, 437, 267, 467], [490, 467, 540, 497]].forEach(p => line([[p[0], p[1]], [p[2], p[3]]], theme.floorLine,1));
-    windowView(month,room);
-    // Sunlight, soft rug, and the same room gradually filling with memories.
-    c.fillStyle = '#f4e9bf35'; c.beginPath(); c.moveTo(85, 285); c.lineTo(275, 285); c.lineTo(520, 510); c.lineTo(160, 510); c.fill();
-    ellipse(380,460,230,60,theme.rug);ellipse(380,460,209,47,theme.rugInner);
-    shape(75,345,182,76,room.legacy?'#a4b39a':theme.sofaDark,14); shape(65, 330, 196, 67, theme.sofa,19); shape(64, 346, 25, 73, theme.sofaDark,11); shape(243, 346, 24, 73, theme.sofaDark,11); shape(89, 349, 74, 45, theme.cushion,10); shape(168, 350, 71, 44, room.legacy?'#c3cbaa':theme.cushion,10); shape(93, 350, 36, 29, theme.accent,7); line([[85, 419], [82, 439]], '#8f7954', 7); line([[245, 418], [248, 435]], '#8f7954', 7);
-    shape(536, 109, 148, 7, '#b69970', 2); shape(539, 201, 145, 7, '#b69970', 2); shape(538, 294, 147, 8, '#b69970', 2); line([[548, 118], [548, 130]], '#9d8c64', 3); line([[671, 118], [671, 130]], '#9d8c64', 3); books(548, 109, 5); pottery(651, 98, 1.1); picture(550, 148, 40, 52); plant(654, 180, .45); books(552, 294, 3); pottery(622, 282, 1.2);
-    decor(room);
+    paintedRoom(room, housing, month);
+    wovenRug(theme);
+    upholsteredSofa(theme);
+    if (room.decor !== 'books') {
+      for (const y of [109, 201, 294]) shape(536, y, 148, 7, '#b69970', 2);
+      line([[548, 118], [548, 130]], '#9d8c64', 3);
+      line([[671, 118], [671, 130]], '#9d8c64', 3);
+      books(548, 109, 5);
+      pottery(651, 98, 1.1);
+      if (room.decor !== 'music') picture(550, 148, 40, 52);
+      plant(654, 185, .45);
+      books(552, 294, 3);
+      pottery(622, 282, 1.2);
+    }
+    if (room.decor !== 'music') decor(room);
     const artifacts = state?.artifacts || []; artifacts.slice(-7).forEach((a, i) => { const kind = a.activityId || a.activity || a.type || ''; if (kind === 'pottery') pottery(595 + i % 3 * 29, 281 - Math.floor(i / 3) * 92, .85); else if (kind === 'photo' || kind === 'draw') picture(room.layout==='wide-window'?547+i%3*47:328+i%3*48,room.layout==='wide-window'?148+Math.floor(i/3)*48:127+Math.floor(i/3)*56,37,45,i); else books(603 + i % 3 * 18, 201, 1); });
     if (housing === 'apartment') { shape(680, 331, 73, 67, '#c4cbb4', 7); shape(681, 331, 72, 8, '#a9b99e', 2); line([[700, 345], [700, 385]], '#b0bba0', 1); }
     if(housing==='shared'&&room.legacy){picture(339,93,43,51,1);text('HOME',341,164,11,'#a79371','Georgia');}
@@ -307,9 +1781,16 @@
     if(state?.household?.cleanliness<45){shape(23,478,46,12,'#b6a184',5);shape(35,470,34,12,'#a8b4a0',5);shape(76,491,31,11,'#d5b68b',2);line([[82,494],[99,494]],'#b1946d',2);ellipse(56,513,13,4,'#b39d7c');}
     else if(state?.household?.cleanliness>=80){line([[34,447],[34,463]],'#f4efd5',2);line([[27,455],[41,455]],'#f4efd5',2);line([[691,489],[691,501]],'#f4efd5',2);line([[685,495],[697,495]],'#f4efd5',2);}
     if (state?.config?.transport === 'walk') { shape(674, 459, 28, 12, '#af805d', 5); shape(704, 459, 28, 12, '#af805d', 5); line([[680,461],[689,461]],'#e9d7b4',2); line([[710,461],[719,461]],'#e9d7b4',2); }
-    else if (state?.config?.transport === 'car') { line([[606,325],[622,325]],'#9a8b69',3); ellipse(604,325,5,5,'#9a8b69'); shape(620,322,6,9,'#9a8b69',1); }
-    else { shape(605,317,21,13,'#718f80',2); line([[609,321],[622,321]],'#e4e5cf',2); }
-    if(room.legacy||room.decor!=='music')plant(705,382,1.08); shape(503, 373, 151, 13, '#bb9366', 6); line([[517, 384], [509, 439]], '#9c815c', 7); line([[639, 383], [647, 437]], '#9c815c', 7); shape(544, 356, 50, 14, '#e5d6b2', 3); line([[548, 360], [589, 360]], '#b2a185', 1); shape(605, 348, 16, 23, '#f5efdb', 4); c.strokeStyle = '#f5efdb'; c.lineWidth = 4; c.beginPath(); c.arc(621, 358, 6, -1.5, 1.5); c.stroke();
+    if(room.legacy||room.decor!=='music')plant(705,382,1.08);
+    readingTable();
+    if (state?.config?.transport === 'car') {
+      line([[519, 372], [532, 369], [533, 372]], '#897b63', 2.5);
+      ellipse(518, 372, 4.5, 2.2, '#776d5b');
+      ellipse(518, 372, 2.6, 1, '#d5ae83');
+    } else if (state?.config?.transport !== 'walk') {
+      swatch([[517, 368], [534, 368], [531, 373], [513, 373]], '#69877b');
+      line([[518, 371], [525, 371]], '#e0dec0', 1);
+    }
     if (active === 'draw') { line([[454, 350], [477, 282], [501, 351]], '#a78959', 4); picture(453, 275, 48, 57, 1); }
     if (['study', 'overtime', 'research', 'jobstudy'].includes(active)) { shape(553, 327, 43, 32, '#708575', 3); shape(557, 331, 35, 24, '#c7d4bc', 2); shape(549, 359, 52, 4, '#657c6f', 2); }
     if(!room.legacy&&room.decor==='music')decor(room);
@@ -318,11 +1799,32 @@
     if (family.spouse) character(family.spouse.activity, family.spouse);
     character(active, family.player);
     family.children.forEach(child => character(child.activity, child));
-    // Small, hand-drawn room details anchor the scene without depending on images.
-    const calendarX=room.mirrored?760-363:room.layout==='wide-window'?710:332,calendarY=room.layout==='wide-window'?66:60;line([[calendarX-9,calendarY+23],[calendarX+39,calendarY+23]],'#b4a383',2);shape(calendarX,calendarY,31,29,'#fff6df',1);text(String(month).padStart(2,'0'),calendarX+4,calendarY+21,17,'#9f7954','Georgia');
-    shape(12, 516, 736, 18, '#f8f3df1a');
+    // Hang the small date page clear of the wide window and its hanging planter.
+    const calendarX = room.mirrored ? 397 : room.layout === 'wide-window' ? 706 : 333;
+    const calendarY = room.layout === 'wide-window' && room.decor === 'plants' ? 158 : 66;
+    line([[calendarX + 3, calendarY], [calendarX + 17, calendarY - 10], [calendarX + 31, calendarY]], '#ae987d', 1.5);
+    ellipse(calendarX + 17, calendarY - 10, 2, 2, '#887458');
+    shape(calendarX + 2, calendarY + 3, 34, 37, '#7b684523', 2);
+    shape(calendarX, calendarY, 34, 37, '#fff5de', 2);
+    shape(calendarX, calendarY, 34, 5, '#ad765d', 2);
+    text(String(month).padStart(2, '0'), calendarX + 7, calendarY + 27, 19, '#775f4b', 'Georgia');
+    paperFinish();
+    c.restore();
   }
-  function loop(timestamp) { if (!canvas?.isConnected) return; if (!reduced.matches) elapsed += Math.min(80, timestamp - (lastFrame || timestamp)); lastFrame = timestamp; draw(); frame = requestAnimationFrame(loop); }
+  function loop(timestamp) {
+    if (!canvas?.isConnected) return;
+    const dpr = Math.min(root.devicePixelRatio || 1, 2);
+    const resized = canvas.width !== Math.round(canvas.clientWidth * dpr) ||
+      canvas.height !== Math.round(canvas.clientHeight * dpr);
+    const sincePaint = timestamp - lastFrame;
+    if (resized || (!reduced.matches && sincePaint >= 32)) {
+      if (!reduced.matches && lastFrame) elapsed += Math.min(80, sincePaint);
+      lastFrame = timestamp;
+      draw();
+    }
+    frame = requestAnimationFrame(loop);
+  }
+  reduced.addEventListener?.('change', draw);
   const api = { attach(element, nextState, activity) { if (frame) cancelAnimationFrame(frame); canvas = element; if (!canvas) return; context = canvas.getContext('2d'); state = nextState; active = activity || 'rest'; lastFrame = 0; draw(); frame = requestAnimationFrame(loop); }, update(nextState, activity) { state = nextState; active = activity || active; draw(); }, advance(ms) { elapsed += Number(ms) || 0; draw(); }, describe() { const family = familyLayout(state?.config, active, state); return { date:state?.date||null, coordinateSystem: 'room canvas, origin top-left, x right, y down; logical 760 × 550', character: { ...family.player, gender: family.player.appearance.gender }, home:homeStyle(state?.config), family: { maritalStatus: family.maritalStatus, spouse: family.spouse, children: family.children, childCount: family.childCount, childAge: family.childAge, visibleChildCount:family.visibleChildCount, awayChildren:family.awayChildren, personCount: family.personCount }, household:state?.household?{cleanliness:state.household.cleanliness,appearance:state.household.cleanliness<45?'cluttered':state.household.cleanliness>=80?'tidy':'lived-in'}:null, healthEpisode:state?.healthEpisode?{...state.healthEpisode}:null, recovery:state?.flags?.recoveryUntil?{cause:state.flags.recoveryCause,until:state.flags.recoveryUntil,active:state.flags.recoveryUntil>=state.date}:null,overloadSaturday:state?.flags?.overloadSaturday||null,vaccineDate:state?.flags?.vaccineDate||null, seasonMonth: Number((state?.date || '2026-01-01').slice(5, 7)), artifacts: state?.artifacts?.length || 0, reducedMotion: reduced.matches }; }, familyLayout, appearance, homeStyle, OPTIONS };
   root.S2Scene = api;
   if (typeof module === 'object' && module.exports) module.exports = api;
