@@ -1608,3 +1608,9 @@ Original prompt: 다음 시뮬레이터를 만들어 보려고 해요. 기존 �
 - 카니발 후드와 테일게이트, 뒤 범퍼, 양쪽 도어 하단, 앞뒤 휀더에 원본 곡면을 적용했다. 휠 아치와 캐릭터 라인을 따라 삼각형의 위치·법선·UV를 검사했다. [카니발 외판 비교](evolving_vehicles_2/qa/carnival-hood-doors-tailgate.webp)
 - G80 뒤 번호판 주위와 앞 휀더, 뒤 쿼터패널과 주유구 덮개를 반사 방향에 맞춰 다시 경량화했다. G80과 G70의 검정 필러에는 차체 색과 독립된 유광 재질을 적용했다. [G80·카니발 휀더 비교](evolving_vehicles_2/qa/g80-and-carnival-fenders.webp)
 - G70은 뒤 범퍼와 트렁크 리드의 좌우 굴곡을 정리했다. 뒤 도어의 가는 유리 분할바 위치와 기울기는 동시대 실차 측면의 휠베이스와 창틀을 기준으로 맞췄다. 가로 파팅선 앞에는 닫힌 가동 선루프 유리를 표현했다. [제네시스 외판·필러·루프 비교](evolving_vehicles_2/qa/genesis-rear-and-pillars.webp) [초기형 G70 사용설명서, 3–31쪽](https://www.genesis.com/content/dam/genesis/au/en/documents/owners-manual/g70/Genesis-G70-IK-2018-2020-owners-manual.pdf)
+
+## 2026-11-29 G70 루프와 G80 뒤 외판, 두 차의 유광 B필러
+
+- G70 선루프 양옆 레일과 앞뒤 유리 모서리의 반사가 루프 곡선을 따라 이어지도록 원본의 표면 방향을 보존해 경량화했다. 수정한 영역이 기존 차체와 맞닿는 경계 모서리 646개가 원본과 일치한다.
+- G80 뒷문과 쿼터패널의 휠 아치 윗부분에 제조사 원본 단면에서 측정한 접선을 적용했다. 은색 도장의 양쪽 닫힘선을 확대해 남은 삼각 반사를 찾고, 해당 곡면에만 표본을 추가했다. 뒤 범퍼 하단에서는 번호판 양옆과 반사판 위아래의 도장면을 바로잡고 견인고리 덮개의 원래 테두리를 보존했다. [루프·뒷문·범퍼 비교](evolving_vehicles_2/qa/genesis-roof-doors-and-lower-bumper.webp)
+- 두 차 모두 유광 B필러 겉면의 반사가 옆유리 곡률을 따르도록 바로잡았다. G70의 경량 모델에서 빠진 왼쪽 커버 면도 복원했다. 차마다 두 색상과 13개 시점에서 이전 배포본과 비교했고, 차량 모델·도장·등화 관련 검사 87개가 통과했다. [각도별 B필러 비교](evolving_vehicles_2/qa/genesis-b-pillar-orbit.webp)

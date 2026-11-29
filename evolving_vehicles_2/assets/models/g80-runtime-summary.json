@@ -18,13 +18,13 @@
       1.4909740449905395
     ]
   },
-  "triangles": 430343,
+  "triangles": 443381,
   "primitives": [
     {
       "indexType": 4,
       "bounds": {
         "min": [
-          -2.502488017543335,
+          -2.5027927164874266,
           -1.049546718597412,
           0.19107123334407805
         ],
@@ -34,7 +34,7 @@
           1.4566613199234009
         ]
       },
-      "triangles": 89835,
+      "triangles": 102873,
       "name": "model_body_paint",
       "materialName": "UYH",
       "color": [

@@ -42,9 +42,12 @@ assets/**
 !assets/models/build-hyundai-additions.mjs
 !assets/models/build-kia-models.mjs
 !assets/models/build-models.mjs
+!assets/models/g80-rear-body.mjs
+!assets/models/genesis-b-pillar-surfaces.mjs
 !assets/models/preserve-panel-indices.mjs
 !assets/models/carnival-door-patches.mjs
 !assets/models/g70-exterior-parts.mjs
+!assets/models/g70-roof-surfaces.mjs
 !assets/models/carnival-runtime-summary.json
 !assets/models/carnival-runtime.js
 !assets/models/g80-runtime-summary.json

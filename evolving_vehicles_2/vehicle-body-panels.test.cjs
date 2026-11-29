@@ -2,12 +2,12 @@
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),zlib=require('node:zlib');
 
-function parts(id){
+function parts(id,level='primitives'){
   let data;
   vm.runInNewContext(fs.readFileSync(path.join(__dirname,'assets/models',id+'-runtime.js'),'utf8'),{
     ManufacturerModels:{registerCompressed:encoded=>{data=JSON.parse(zlib.gunzipSync(Buffer.from(encoded,'base64')));}}
   });
-  return data.primitives;
+  return data[level];
 }
 
 function decode(data,Type){
@@ -90,4 +90,42 @@ test('G70 recovers the local roof crown on both banks of the rear sunroof gasket
   checkSheet(model.find(p=>p.name==='Object_30__original'),[
     [1,-.620,.19,1.3582,-.0556,.9979,.0339],[1,-.630,-.21,1.3568,-.0581,.9976,-.0376]
   ],[0,2,1],.6,.00025);
+});
+
+test('G70 both roof rails, roof-side curves and glass perimeter retain source normals',()=>{
+  const model=parts('g70');
+  // Upper-surface rays from the full attributed GLB. Each row is runtime
+  // x, y, height (m) and the source outward unit normal in x, y, z order.
+  const source={
+    Object_24:[
+      [-1.037,-.542,1.276147,-.205538,-.158113,.965792],[-.176,-.502,1.349401,.027261,-.039807,.998835],
+      [.181,-.53,1.311553,.271205,-.068739,.960064],[-.953,.49,1.300475,-.175135,.136984,.974968],
+      [-.26,.502,1.350794,.004437,.058514,.998277],[.244,.59,1.286036,.318773,.098194,.942731]
+    ],
+    Object_48:[
+      [-.89,-.546,1.309226,-.148153,-.575689,.804135],[.118,-.582,1.328691,.157911,-.231181,.960010],
+      [-.827,.546,1.321559,-.130681,.565574,.814278],[.244,.602,1.294957,.249750,.365504,.896678]
+    ],
+    Object_30__original:[[-1.058,-.482,1.280736,-.206774,-.270182,.940344],[-.848,.482,1.318516,-.140625,.132051,.981217]],
+    'Object_30__sunroof-glass':[[-.428,-.482,1.350087,-.027576,-.069914,.997172],[-.344,.486,1.351587,-.012179,.068023,.997609]],
+    'Object_30__sunroof-front-glass':[[.223,-.526,1.299310,.300154,-.094953,.949153],[.265,.430,1.294854,.319110,.083551,.944027]],
+    'Object_30__sunroof-seal':[[-.344,.49,1.351319,-.011478,.074525,.997153],[.181,-.526,1.311887,.237324,-.248381,.939140]]
+  };
+  for(const [name,rays] of Object.entries(source)){
+    checkSheet(model.find(p=>p.name===name),rays.map(([x,y,z,nx,ny,nz])=>[1,x,y,z,nx,nz,ny]),[0,2,1],.75,.00045);
+  }
+});
+
+test('G70 Canvas uses smooth original roof normals within its lower triangle budget',()=>{
+  const model=parts('g70','fallbackPrimitives'),rail=model.find(p=>p.name==='Object_24');
+  // The separately reduced tires place this mesh 16.34 mm lower in model space.
+  const floor=.01634;
+  checkSheet(rail,[
+    [1,-.365,-.554,1.346452-floor,-.021637,.982835,-.183214],
+    [1,-.722,.490,1.332643-floor,-.095598,.990948,.094246]
+  ],[0,2,1],5,.004);
+  checkSheet(model.find(p=>p.exteriorRole==='sunroof-glass'),[
+    [1,.013,-.490,1.339677-floor,.095719,.993200,-.066266],
+    [1,-.260,.402,1.357024-floor,.006007,.998351,.057095]
+  ],[0,2,1],2,.003);
 });
