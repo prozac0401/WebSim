@@ -51,7 +51,15 @@ test('G70 main grille keeps source diamond lattice and separates dark supports f
   assert.equal(count(p.filter(x => x.materialName === 'chrome')), 33915);
   const frame = roles(p, 'grille-frame'), support = roles(p, 'grille-support');
   assert.equal(frame.length, 1);
-  assert(frame[0].material === 3 && frame[0].color.every(c => c > .6));
+  assert(frame[0].material === 3.4 && frame[0].color.every(c => c > .8));
+  for(const parts of [p,model.fallbackPrimitives]){
+    const grille=roles(parts,'crest-lattice');
+    assert.equal(grille.length,1);
+    assert.equal(grille[0].material,3.4);
+    assert(grille[0].bounds.min[0]>2.25 && grille[0].bounds.min[2]>.30);
+    assert(parts.some(x=>x.materialName==='chrome' && x.material===3 && x.bounds.max[2]<.322),
+      'The lower intakes retain their original metal finish');
+  }
   const b = frame[0].bounds, ratio = (b.max[1] - b.min[1]) / (b.max[2] - b.min[2]);
   assert(ratio > 2.3 && ratio < 2.8, `Pre-facelift broad crest aspect ${ratio}`);
   assert(support.length && support.every(x => dark(x) && x.material === 2 && !x.paint));

@@ -180,7 +180,8 @@
        const p=root.VehicleBrakeLights?.canvasSurface?.(source,id)||source;
        const channels=p.color.map(c=>Math.round(Math.max(0,Math.min(1,c))*255));
        const fill=p.paint?color:(p.drlCover||p.opticalCover)?'rgba('+channels.join(',')+','+p.alpha+')':'#'+channels.map(c=>c.toString(16).padStart(2,'0')).join('');
-       const glassLimit=cabinGlassLimit(id,p),material=(p.drl||p.positionLamp)?'light':p.paint?'paint':p.material===2.25?'gloss-black':glassLimit===Infinity?'glass':'trim';
+       const crestChrome=p.exteriorRole==='grille-frame'||p.exteriorRole==='crest-lattice';
+       const glassLimit=cabinGlassLimit(id,p),material=(p.drl||p.positionLamp)?'light':p.paint?'paint':crestChrome?'polished-chrome':p.material===2.25?'gloss-black':glassLimit===Infinity?'glass':'trim';
        let rangeIndex=0;
        for(let i=0;i<p.indices.length;i+=3){const vertices=[];
         if(p.turnRanges?.[rangeIndex+1]?.first===i)rangeIndex++;

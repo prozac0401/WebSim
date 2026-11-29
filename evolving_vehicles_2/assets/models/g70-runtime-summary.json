@@ -9,7 +9,7 @@
     "license": "CC BY 4.0",
     "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
     "configuration": "Independent pre-facelift G70 exterior, published in 2019. Exact original trim not specified; shared exterior for simulated 2018/19 variants.",
-    "changes": "Geometry simplified; coordinates normalized; opaque cabin glazing, dark rubber and metallic wheel/brake materials adapted for the exterior renderer. Original grille mesh preserved; exterior trim and rear-skirt detail use tight simplification. Grille supports, body-painted mirror caps, glossy black B-pillars and dark-chrome window frames separated from original geometry. Rear bumper and trunk retain normal-aware triangulation and the inner trunk recess uses its fitted crown normals. A narrow divider follows both rear door windows. The authored roof grooves separate the closed dark sunroof glass and seal from the body-painted rear roof. Normal-aware reduction preserves the roof rails and locally rebuilds their surrounding upper body. B-pillar exterior normals follow their original surfaces. Original lamp and wheel UV textures retained.",
+    "changes": "Geometry simplified; coordinates normalized; opaque cabin glazing, dark rubber and metallic wheel/brake materials adapted for the exterior renderer. Original crest grille lattice and surround use polished chrome; the lower intakes keep their original finish; exterior trim and rear-skirt detail use tight simplification. Grille supports, body-painted mirror caps, glossy black B-pillars and dark-chrome window frames separated from original geometry. Rear bumper and trunk retain normal-aware triangulation and the inner trunk recess uses its fitted crown normals. A narrow divider follows both rear door windows. The authored roof grooves separate the closed dark sunroof glass and seal from the body-painted rear roof. Normal-aware reduction preserves the roof rails and locally rebuilds their surrounding upper body. B-pillar exterior normals follow their original surfaces. Original lamp and wheel UV textures retained.",
     "redistribution": "AllenAI Objaverse, original attribution and CC BY 4.0 license retained in the downloaded GLB.",
     "downloadUrl": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-067/ded2c8428fb9499ebd2bfc69c5592b02.glb",
     "sha256": "8cc0bc72c525ebc70b31b421b3a34f4ff89dda8a48b82aedd07ca774db22fcac"
@@ -976,7 +976,35 @@
       "exteriorRole": "sunroof-front-glass"
     },
     {
-      "name": "Object_31",
+      "name": "Object_31__crest-lattice",
+      "materialName": "chrome",
+      "color": [
+        0.63,
+        0.65,
+        0.67
+      ],
+      "alpha": 1,
+      "material": 3.4,
+      "paint": false,
+      "indexType": 2,
+      "triangles": 8284,
+      "bounds": {
+        "min": [
+          2.271199941635132,
+          -0.4618000090122223,
+          0.32158005237579346
+        ],
+        "max": [
+          2.3310000896453857,
+          0.46369999647140503,
+          0.6781800389289856
+        ]
+      },
+      "sourcePart": "Object_31",
+      "exteriorRole": "crest-lattice"
+    },
+    {
+      "name": "Object_31__original",
       "materialName": "chrome",
       "color": [
         0.6291421161141724,
@@ -987,19 +1015,21 @@
       "material": 3,
       "paint": false,
       "indexType": 2,
-      "triangles": 33915,
+      "triangles": 25631,
       "bounds": {
         "min": [
-          2.1156400442123413,
-          -0.6366250514984131,
-          0.20280003547668457
+          2.115600109100342,
+          -0.6366000175476074,
+          0.20278005301952362
         ],
         "max": [
-          2.3309900760650635,
-          0.6385149955749512,
-          0.6782200271263719
+          2.3183999061584473,
+          0.6384999752044678,
+          0.32148006558418274
         ]
-      }
+      },
+      "sourcePart": "Object_31",
+      "exteriorRole": "original"
     },
     {
       "name": "Object_32",
@@ -1059,12 +1089,12 @@
       "name": "Object_33__grille-frame",
       "materialName": "chrome1",
       "color": [
-        0.72,
-        0.73,
-        0.74
+        0.84,
+        0.86,
+        0.88
       ],
       "alpha": 1,
-      "material": 3,
+      "material": 3.4,
       "paint": false,
       "indexType": 2,
       "triangles": 2521,
@@ -2916,7 +2946,35 @@
       "exteriorRole": "sunroof-glass"
     },
     {
-      "name": "Object_31",
+      "name": "Object_31__crest-lattice",
+      "materialName": "chrome",
+      "color": [
+        0.63,
+        0.65,
+        0.67
+      ],
+      "alpha": 1,
+      "material": 3.4,
+      "paint": false,
+      "indexType": 2,
+      "triangles": 110,
+      "bounds": {
+        "min": [
+          2.278700113296509,
+          -0.08410000056028366,
+          0.30524003505706787
+        ],
+        "max": [
+          2.325000047683716,
+          0.0860000029206276,
+          0.6370400190353394
+        ]
+      },
+      "sourcePart": "Object_31",
+      "exteriorRole": "crest-lattice"
+    },
+    {
+      "name": "Object_31__original",
       "materialName": "chrome",
       "color": [
         0.6291421161141724,
@@ -2927,19 +2985,21 @@
       "material": 3,
       "paint": false,
       "indexType": 2,
-      "triangles": 468,
+      "triangles": 358,
       "bounds": {
         "min": [
-          2.1156400442123413,
-          -0.627625048160553,
-          0.18745002150535583
+          2.115600109100342,
+          -0.6276000142097473,
+          0.18744003772735596
         ],
         "max": [
-          2.324970006942749,
-          0.6295149922370911,
-          0.637090009637177
+          2.252000093460083,
+          0.6294999718666077,
+          0.302340030670166
         ]
-      }
+      },
+      "sourcePart": "Object_31",
+      "exteriorRole": "original"
     },
     {
       "name": "Object_32",
@@ -2971,12 +3031,12 @@
       "name": "Object_33__grille-frame",
       "materialName": "chrome1",
       "color": [
-        0.72,
-        0.73,
-        0.74
+        0.84,
+        0.86,
+        0.88
       ],
       "alpha": 1,
-      "material": 3,
+      "material": 3.4,
       "paint": false,
       "indexType": 2,
       "triangles": 34,
@@ -4007,7 +4067,7 @@
       0.7043600082397461
     ]
   },
-  "runtimeBytes": 11716084,
+  "runtimeBytes": 11713800,
   "simplification": {
     "detailRatio": 0.035,
     "detailError": 0.0045,

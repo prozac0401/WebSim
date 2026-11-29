@@ -4,7 +4,7 @@
 import {refineGenesisBPillar} from './genesis-b-pillar-surfaces.mjs';
 const decode=(s,T)=>{const b=Buffer.from(s,'base64');return new T(b.buffer,b.byteOffset,b.byteLength/T.BYTES_PER_ELEMENT);};
 const encode=a=>Buffer.from(a.buffer,a.byteOffset,a.byteLength).toString('base64');
-const colors={dark:[.018,.022,.027],chrome:[.72,.73,.74],darkChrome:[.14,.16,.18]};
+const colors={dark:[.018,.022,.027],darkChrome:[.14,.16,.18]};
 function split(p,kind){
  const v=decode(p.vertices,Float32Array),ix=decode(p.indices,p.indexType===2?Uint16Array:Uint32Array),parent=Int32Array.from({length:v.length/8},(_,i)=>i),positions=new Map();
  const find=i=>{while(parent[i]!==i){parent[i]=parent[parent[i]];i=parent[i];}return i;};
@@ -25,6 +25,9 @@ function split(p,kind){
   const b=components.get(find(ix[i]));let role='original';
   if(kind==='grille'&&b.min[0]>2.23&&b.min[1]>-.48&&b.max[1]<.48&&b.min[2]>.30&&b.max[2]<.70){
    role=b.max[1]-b.min[1]>.89&&b.max[2]-b.min[2]>.34?'grille-frame':'grille-support';
+  }else if(kind==='grille-lattice' && b.min[0]>2.25 && b.min[2]>.296 && b.min[1]>-.485 && b.max[1]<.485){
+   // Object_31 also includes three separate intakes below the crest.
+   role='crest-lattice';
   }else if(kind==='rear-exhaust'){
    const x=(v[ix[i]*8]+v[ix[i+1]*8]+v[ix[i+2]*8])/3;
    const y=(v[ix[i]*8+1]+v[ix[i+1]*8+1]+v[ix[i+2]*8+1])/3,z=(v[ix[i]*8+2]+v[ix[i+1]*8+2]+v[ix[i+2]*8+2])/3;
@@ -58,7 +61,8 @@ function split(p,kind){
   }
   const I=map.size<65536?Uint16Array:Uint32Array,result={...p,name:p.name+'__'+role,sourcePart:p.name,exteriorRole:role,
    vertices:encode(new Float32Array(vertices)),indices:encode(new I(compact)),indexType:I.BYTES_PER_ELEMENT,triangles:indices.length/3,bounds};
-  if(role==='grille-frame'){result.color=colors.chrome;result.material=3;}
+  if(role==='grille-frame'){result.color=[.84,.86,.88];result.material=3.4;}
+  if(role==='crest-lattice'){result.color=[.63,.65,.67];result.material=3.4;}
   if(role==='grille-support'||role==='mirror-underside'||role==='mirror-mount'){result.color=colors.dark;result.material=2;}
   if(role==='exhaust-interior'||role==='rear-backing'){result.color=colors.dark;result.material=2;}
   if(role==='exhaust-tip'){result.color=[.57,.60,.63];result.material=3;}
@@ -195,6 +199,7 @@ export function refineG70Exterior(primitives){
   if(p.materialName==='Material__306')return split(p,'rear-diffuser');
   if(p.materialName==='Material__308')return[{...p,color:colors.dark,material:2,exteriorRole:'rear-backing'}];
   if(p.materialName==='Material__277')return split(p,'rear-backing');
+  if(p.materialName==='chrome')return split(p,'grille-lattice');
   if(p.materialName==='chrome1')return split(p,'grille');
   if(/^chrome[34]$/.test(p.materialName))return split(p,'window');
   if(p.materialName==='Material__319')return split(p,'mirror-pillar');

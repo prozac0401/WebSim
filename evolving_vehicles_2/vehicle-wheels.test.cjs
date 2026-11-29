@@ -6,6 +6,27 @@ function dataFor(id,packed=false){let data;vm.runInNewContext(fs.readFileSync(pa
  data.primitives=data.primitives.map(unpack);if(data.fallbackPrimitives)data.fallbackPrimitives=data.fallbackPrimitives.map(unpack);return data;
 }
 const bytes=p=>Buffer.from(p.vertices.buffer,p.vertices.byteOffset,p.vertices.byteLength),digest=parts=>{const hash=createHash('sha256');for(const p of parts){hash.update(bytes(p));hash.update(Buffer.from(p.indices.buffer,p.indices.byteOffset,p.indices.byteLength));}return hash.digest('hex');};
+test('Santa Fe Canvas fits rounded wheel openings inside the four angular outer mouldings',()=>{
+ const meshes=require('./vehicle-meshes.js');
+ for(const radius of [369.6,376.95]){
+  const mesh=meshes.create('santafe',{lengthMm:4830,widthMm:1900,heightMm:1720,wheelbaseMm:2815,frontTireRadiusMm:radius,rearTireRadiusMm:radius});
+  for(const [axle,front] of [[mesh.metadata.frontAxle,true],[mesh.metadata.rearAxle,false]])for(const side of [-1,1]){
+   const band=mesh.faces.filter(f=>f.part==='wheel-arches' && f.fill==='#343b40' &&
+    Math.abs(f.vertices[0].x-axle)<.7 && Math.sign(f.vertices[0].y)===side);
+   const hub=radius/1000;
+   const inner=band.flatMap(f=>f.vertices.slice(0,2)),outer=band.flatMap(f=>f.vertices.slice(2));
+   const clearance=Math.min(...inner.filter(p=>p.z>=hub).map(p=>Math.hypot(p.x-axle,p.z-hub)-hub));
+   assert(clearance>.036 && clearance<.08,'room between the tyre and the inner edge');
+   const crown=points=>Math.max(...points.map(p=>p.z))-hub;
+   assert(Math.abs(crown(inner)-(front?.442:.446)*1.720/1.781)<.004);
+   assert(Math.abs(crown(outer)-(front?.504:.512)*1.720/1.781)<.004);
+   // Broad flat outer shoulder and curved inner shoulder are separate profiles.
+   const shoulder=points=>points.filter(p=>Math.abs(p.x-(axle-.16))<.036);
+   assert(shoulder(outer).every(p=>p.z>hub+crown(outer)-.012));
+   assert(shoulder(inner).every(p=>p.z<hub+crown(inner)-.014));
+  }
+ }
+});
 test('distance-driven wheel phase uses the actual front/rear tyre and has no render-time clock',()=>{
  const front={center:[1,.8,.3],radius:.3,axle:'front',side:1},rear={...front,axle:'rear',side:-1},mesh={modelScale:[1.5,1.5,.9]},car={distance:1,speed:20,spec:{frontTireRadiusMm:327,rearTireRadiusMm:281.3}};
  assert.equal(Wheels.angle(mesh,front,car),1/.327);assert.equal(Wheels.angle(mesh,rear,car),1/.2813);
