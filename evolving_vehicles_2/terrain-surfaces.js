@@ -231,9 +231,12 @@
       vertices+=(face.vertices.length-2)*3;
       const m=mappingFor && mappingFor(face);if(m)mappings.set(face,m);
     }
-    const stride=mappings.size?15:11,data=new Float32Array(vertices*stride),ranges=[];let cursor=0;
+    const stride=mappings.size?15:11,data=new Float32Array(vertices*stride),alphaBatches=[],ranges=[];
+    const alphaOrder=new Map(transparent.map((face,i)=>[face,i]));
+    let cursor=0;
     for(const [phase,batches] of phases.entries())for(const batch of batches){
       const first=cursor/stride;
+      const firstRange=ranges.length;
       for(const face of batch.faces){
         const start=cursor/stride,c=color(face.fill),plane=facePlane(face,origin),m=mappings.get(face);
         for(let i=1;i<face.vertices.length-1;i++)for(const p of [face.vertices[0],face.vertices[i],face.vertices[i+1]]){
@@ -241,11 +244,20 @@
           if(m){data[cursor+11]=p.x*m.ux+p.y*m.uy+p.z*m.uz;data[cursor+12]=p.x*m.vx+p.y*m.vy+p.z*m.vz;data[cursor+13]=m.material;data[cursor+14]=p.z*(m.hz||0);}
           cursor+=stride;
         }
-        if(phase===2)ranges.push({face,start,count:cursor/stride-start,batch:lod?batch:null});
+        if(phase===2){
+          const center={x:0,y:0,z:0},n=face.vertices.length;
+          for(const v of face.vertices){center.x+=v.x;center.y+=v.y;center.z+=v.z;}
+          center.x/=n;center.y/=n;center.z/=n;
+          ranges.push({face,start,count:cursor/stride-start,center,order:alphaOrder.get(face),
+            plane:face.road||face.topSurface?facePlane(face):null,priority:face.priority||0,depth:0});
+        }
       }
       if(phase!==2)spans[phase].push({batch,start:first,count:cursor/stride-first});
+      else alphaBatches.push({batch,first:firstRange,end:ranges.length});
     }
-    return {scene,data,stride,origin,bounds:vertices?bounds:null,opaqueCount:opaque.reduce((n,f)=>n+(f.vertices.length-2)*3,0),decalCount:decals.reduce((n,f)=>n+(f.vertices.length-2)*3,0),decalFaces:decals.length,transparent:ranges,vertices,fullVertices,spans,lod};
+    const maxRanges=Math.max(spans[0].length,spans[1].length,ranges.length);
+    return {scene,data,stride,origin,bounds:vertices?bounds:null,opaqueCount:opaque.reduce((n,f)=>n+(f.vertices.length-2)*3,0),decalCount:decals.reduce((n,f)=>n+(f.vertices.length-2)*3,0),decalFaces:decals.length,alphaBatches,transparent:ranges,
+      drawStarts:new Int32Array(maxRanges),drawCounts:new Int32Array(maxRanges),vertices,fullVertices,spans,lod};
   }
   function sceneRange(cache,c,queue){
     const near=Math.max(.3,c.distance*.018)+.001,D=[c.sinYaw*c.cosPitch,-c.cosYaw*c.cosPitch,-c.sinPitch],b=cache.bounds;
@@ -357,6 +369,7 @@
       this.canvas=root.document.createElement('canvas');this.available=false;this.kind='software-depth';
       try{
         const gl=this.canvas.getContext('webgl',{alpha:true,antialias:true,premultipliedAlpha:true,preserveDrawingBuffer:true});if(!gl)throw new Error('WebGL unavailable');this.gl=gl;
+        this.multiDraw=gl.getExtension?.('WEBGL_multi_draw');
         const shader=(kind,source)=>{const s=gl.createShader(kind);gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(s));return s;};
         this.detailTexture=uploadDetail(gl,root.SceneryTexture?.get());
         if(this.detailTexture){
@@ -373,7 +386,8 @@
         this.canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();this.available=false;this.kind='software-depth';});
       }catch(_error){this.available=false;}
     }
-    render(queue,width,height,dpr=1,options={}){
+    render(queue,width,height,dpr=1,options={},softwareScene=null){
+      if(this._softwareScene && this._softwareScene!==softwareScene)this._releaseSoftwareScene();
       this._releaseScene();
       this.sceneStats=null;
       if(!this.available){
@@ -434,7 +448,9 @@
       if(p)for(const a of [p.point,p.color,p.plane,p.detail])if(a>=0)this.gl.disableVertexAttribArray(a);
     }
     _releaseScene(){if(this._sceneCache?.buffer){this._disableWorldAttributes();this.gl.deleteBuffer(this._sceneCache.buffer);}this._sceneCache=null;}
+    _releaseSoftwareScene(){this._softwareScene=null;this._softwareLod=null;this._softwareBatches=null;}
     renderScene(scene,camera,dynamicQueue,width,height,dpr=1,options={}){
+      if(this.available && this._softwareScene)this._releaseSoftwareScene();
       const {showShadows=true,surface,sun}=options,wet=wetLighting(surface,camera,sun);
       const fallback=()=>{
         let batches, visibility, visited=0;
@@ -447,7 +463,7 @@
           batches=this._softwareBatches.filter(SceneLod.active);
         }else batches=[{faces:scene.faces}];
         const queue=[];for(const batch of batches)for(const f of batch.faces){if(!showShadows&&f.kind==='tree-shadow')continue;visited++;const p=projectFace(f,camera,width,height);if(p)queue.push(p);}
-        const canvas=this.render(queue.concat(dynamicQueue),width,height,dpr,{...options,camera});
+        const canvas=this.render(queue.concat(dynamicQueue),width,height,dpr,{...options,camera},scene.spatialLOD?scene:null);
         this.sceneStats={faces:scene.faces.length,cpuProjectedFaces:visited,software:true,staticUploads:this._sceneUploads||0,...visibility};
         return canvas;
       };
@@ -492,19 +508,33 @@
           this._drawScreen(faces);
         };
         const visibility=cache.lod?.update(camera,width,height,dpr);
-        let submitted=0;
+        const starts=cache.drawStarts,counts=cache.drawCounts;
+        let submitted=0,staticDrawCalls=0,rangeCount=0;
+        const addRange=(start,count)=>{
+          if(rangeCount && starts[rangeCount-1]+counts[rangeCount-1]===start)counts[rangeCount-1]+=count;
+          else{starts[rangeCount]=start;counts[rangeCount]=count;rangeCount++;}
+          submitted+=count;
+        };
+        // These faces already share the shader, buffer and blend state. Keep
+        // their order, including translucent faces split by a dynamic overlay.
+        const flushRanges=()=>{
+          if(!rangeCount)return 0;
+          world();
+          let calls=rangeCount;
+          if(this.multiDraw && rangeCount>1){
+            this.multiDraw.multiDrawArraysWEBGL(gl.TRIANGLES,starts,0,counts,0,rangeCount);calls=1;
+          }else for(let i=0;i<rangeCount;i++)gl.drawArrays(gl.TRIANGLES,starts[i],counts[i]);
+          staticDrawCalls+=calls;rangeCount=0;
+          return calls;
+        };
         const drawPhase=phase=>{
-          let first=0,count=0,draws=0;
-          const flush=()=>{if(count){gl.drawArrays(gl.TRIANGLES,first,count);submitted+=count;draws++;count=0;}};
           for(const span of cache.spans[phase]){
             if(!span.count || (cache.lod && !SceneLod.active(span.batch)))continue;
-            if(first+count!==span.start)flush();
-            if(!count)first=span.start;
-            count+=span.count;
+            addRange(span.start,span.count);
           }
-          flush();return draws;
+          return flushRanges();
         };
-        world();drawPhase(0);
+        drawPhase(0);
         // Black tyre traces have commutative source-over blending, even where
         // many old curves overlap. Keep their immutable mesh in one GPU draw;
         // depth testing still hides it behind higher roads, earth and barriers.
@@ -512,22 +542,43 @@
         if(cache.decalCount){gl.depthMask(false);gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);decalDraws=drawPhase(1);gl.depthMask(true);gl.disable(gl.BLEND);}
         const dynamic=ordered(dynamicQueue);screen(dynamic.opaque);
         const alpha=[];let cpuProjectedFaces=0;
-        for(const item of cache.transparent){if((item.batch&&!SceneLod.active(item.batch))||(!showShadows&&item.face.kind==='tree-shadow'))continue;cpuProjectedFaces++;const projected=projectFace(item.face,camera,width,height);if(projected)alpha.push({...item,depth:projected.depth,priority:projected.priority});}
-        for(const face of dynamic.transparent)alpha.push({projected:face,depth:face.depth,priority:face.priority||0});
-        alpha.sort((a,b)=>b.depth-a.depth||a.priority-b.priority);
+        for(const group of cache.alphaBatches){
+          if(cache.lod&&!SceneLod.active(group.batch))continue;
+          for(let i=group.first;i<group.end;i++){
+            const item=cache.transparent[i];
+            if(!showShadows&&item.face.kind==='tree-shadow')continue;
+            if(group.batch.chunk?.contained){
+              // For unclipped faces mean vertex depth equals centroid depth.
+              const p=item.plane;
+              if(p&&p[0]*eye.x+p[1]*eye.y+p[2]*eye.z-p[3]<=0)continue;
+              item.depth=depthAt(item.center,camera);
+            }else{
+              cpuProjectedFaces++;
+              const projected=projectFace(item.face,camera,width,height);
+              if(!projected)continue;
+              item.depth=projected.depth;
+            }
+            alpha.push(item);
+          }
+        }
+        let order=cache.transparent.length;
+        for(const face of dynamic.transparent)alpha.push({projected:face,depth:face.depth,priority:face.priority||0,order:order++});
+        alpha.sort((a,b)=>b.depth-a.depth||a.priority-b.priority||a.order-b.order);
         gl.depthMask(false);gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
         let pending=[];
         for(const item of alpha){
-          if(item.projected){pending.push(item.projected);continue;}
-          if(pending.length){screen(pending);pending=[];}world();gl.drawArrays(gl.TRIANGLES,item.start,item.count);submitted+=item.count;
+          if(item.projected){flushRanges();pending.push(item.projected);continue;}
+          if(pending.length){screen(pending);pending=[];}
+          addRange(item.start,item.count);
         }
+        flushRanges();
         if(pending.length)screen(pending);
         gl.depthMask(true);gl.disable(gl.BLEND);
-        this.sceneStats={faces:scene.faces.length,vertices:cache.vertices,staticBytes:cache.vertices*cache.stride*4,staticUploads:this._sceneUploads,groundDecalFaces:cache.decalFaces,groundDecalDraws:decalDraws,transparentFaces:alpha.length,cpuProjectedFaces,near:range.near,far:range.far,...visibility,fullTriangles:cache.fullVertices/3,submittedTriangles:submitted/3};
+        this.sceneStats={faces:scene.faces.length,vertices:cache.vertices,staticBytes:cache.vertices*cache.stride*4,staticUploads:this._sceneUploads,staticDrawCalls,groundDecalFaces:cache.decalFaces,groundDecalDraws:decalDraws,transparentFaces:alpha.length,cpuProjectedFaces,near:range.near,far:range.far,...visibility,fullTriangles:cache.fullVertices/3,submittedTriangles:submitted/3};
         return this.canvas;
       }catch(error){this.failure=String(error.message||error);this.available=false;this.kind='software-depth';return fallback();}
     }
-    dispose(){this._releaseScene();if(this.gl){this.gl.deleteBuffer(this.buffer);this.gl.deleteProgram(this.program);if(this._worldProgram)this.gl.deleteProgram(this._worldProgram.program);if(this.detailTexture)this.gl.deleteTexture(this.detailTexture);if(this.asphaltTexture)this.gl.deleteTexture(this.asphaltTexture);}this._screenData=null;this._worldProgram=null;this.available=false;}
+    dispose(){this._releaseScene();this._releaseSoftwareScene();if(this.gl){this.gl.deleteBuffer(this.buffer);this.gl.deleteProgram(this.program);if(this._worldProgram)this.gl.deleteProgram(this._worldProgram.program);if(this.detailTexture)this.gl.deleteTexture(this.detailTexture);if(this.asphaltTexture)this.gl.deleteTexture(this.asphaltTexture);}this._screenData=null;this._worldProgram=null;this.available=false;}
   }
   TerrainSurfaces.distantGroundColor=distantGroundColor;
   TerrainSurfaces.attachMapping=attachMapping;TerrainSurfaces.rasterize=rasterize;TerrainSurfaces.cameraMatrix=cameraMatrix;TerrainSurfaces.projectFace=projectFace;TerrainSurfaces.prepareScene=prepareScene;TerrainSurfaces.sceneRange=sceneRange;root.TerrainSurfaces=TerrainSurfaces;

@@ -10,6 +10,7 @@ const Race = require('./race-engine.js');
 const circuits = require('./circuits.js');
 const Pose = require('./driving-pose.js');
 const Guidance = require('./racing-guidance.js');
+const TouristRun = require('./nordschleife-tourist-run.js');
 const Renderer = require('./circuit-renderer.js');
 const Profile = require('./spa-elevation-profile.js');
 const close = (a,b,label,tolerance=1e-8) => assert.ok(Math.abs(a-b)<=tolerance, `${label}: ${a} != ${b}`);
@@ -140,17 +141,29 @@ test('switching from Spa scenic view to another circuit falls back to that race 
 });
 
 test('all real circuits share watched-car, camera and arrow coordinates with physical road clearance',()=>{
-  for(const [id,race]of races) {
+  for(const [id,initialRace]of races) {
+    const race=initialRace.fork(),car=race.cars[0],length=car.trackLength||race.track.length;
+    const timedLength=car.entry?.layout.timedLength??length;
     const r=renderer(race);r.setView('follow');let entry,arrows=[];
     r._background=r._paint=r._startLine=r._label=r._compass=r._caption=()=>{};
     r._queue=face=>{if(face.priority===2)arrows.push(face);};r._mesh=()=>({length:5,width:1.9,height:1.5,faces:[]});
     r._drawVehicle=visible=>{entry=visible;};
-    for(const fraction of [0,.137,.503,.923]) {
-      const car=race.cars[0],length=car.trackLength||race.track.length;car.distance=length*fraction;entry=null;arrows=[];r.advanceCamera(0,{snap:true});r.render({showLine:true});
+    const distances=[0,.137,.503,.923].map(fraction=>fraction*timedLength);
+    if(car.entry)distances.unshift(car.entry.layout.firstDistance);
+    for(const distance of distances) {
+      car.distance=distance;
+      if(car.entry)TouristRun.state(car,race.time);
+      entry=null;arrows=[];r.advanceCamera(0,{snap:true});r.render({showLine:true});
       const expected=Pose.sampleCar(race,car,car.distance),displayed=r._displayPose(expected,car);assert.equal(entry?.car,car,id+' watched car visible');
       assert.deepEqual(entry.position,displayed,id+' displayed render pose');
       for(const key of ['x','y'])close(r._lastCamera.target[key],expected[key],id+' camera '+key);
       close(r._lastCamera.target.z,displayed.z+.65,id+' camera height');
+      if(distance<0){
+        assert.equal(car.entry.phase,'approach');assert.equal(displayed.pathKind,'entry');
+        assert.equal(arrows.length,0,id+' access lane has no timed racing guidance');
+        continue;
+      }
+      if(car.entry){assert.equal(car.entry.phase,'timed');assert.equal(displayed.pathKind,'flying');}
       const step=length/Math.ceil(length/7.5),firstIndex=Math.ceil((car.distance+5)/step);
       assert.equal(arrows.length,15,id+' fifteen arrows ahead of the watched car');
       assert.ok(arrows.every(face=>face.vertices.length===3&&face.fill.endsWith(',0.52)')),id+' translucent world triangles');
@@ -165,14 +178,14 @@ test('all real circuits share watched-car, camera and arrow coordinates with phy
     // The vehicle render floor has a 55 mm clearance. Verify the display-only
     // spline does not lower the centre of the body through the amplified path
     // height. This does not assert exact contact with every wide road polygon.
-    // The standing launch has its own 50 m centreline-to-racing-line blend.
-    // Its s=0 anchor is tested directly; ordinary lap clearance is measured
-    // against this car's physical path, not another car's chainage/trajectory.
-    const car=race.cars[0],launch=Pose.sampleCar(race,car,0),start=race.track.points[0];
+    // Normal launches start on the centreline. Tourist runs start in their
+    // assigned access lane before reaching the first timing beam.
+    const launch=Pose.sampleCar(race,car,car.entry?.layout.firstDistance??0);
+    const start=car.entry?car.entry.layout.route.sample(0):race.track.points[0];
     close(launch.x,start.x,id+' standing launch x');close(launch.y,start.y,id+' standing launch y');close(launch.z,start.z,id+' standing launch height');
     const flying={...car,standingStartDistance:null};
-    for(let s=0;s<(car.trackLength||race.track.length);s+=2) {
-      const p=Pose.sampleCar(race,flying,s),road=displayHeight(race.track,race.sampleForCar(flying,s).elevation),height=displayHeight(race.track,p.z);
+    for(let s=0;s<timedLength;s+=2) {
+      const p=Pose.sampleCar(race,flying,s),road=r._displayHeight(race.sampleForCar(flying,s).elevation),height=r._displayHeight(p.z);
       assert.ok(height+.055>=road-1e-6,id+' centre floor below displayed road at '+s);
       assert.ok(height+.055-road<.10,id+' excessive floor gap at '+s);
     }

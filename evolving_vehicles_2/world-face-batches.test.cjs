@@ -8,6 +8,34 @@ function renderer(width = 390, height = 844) { return Object.assign(Object.creat
 function camera(r, target, distance, yaw = 0, pitch = 0, focal = r.height / (2 * Math.tan(16 * Math.PI / 180))) {
   return r._createCamera(target, distance, yaw, pitch, focal, r.width / 2, r.height * .64);
 }
+test('Inje and BMW Incheon cache the complete visible world, including scenery and painted ground', () => {
+  require('./track-environment-data.js');
+  require('./pit-facility-data.js');
+  require('./pit-facilities.js');
+  const r = renderer();
+  r.meshCache = new Map();
+  let previousWorld;
+  for (const id of ['inje', 'bmw-incheon']) {
+    const race = new Race({circuit: circuits.find(c => c.id === id), vehicleIds: ['supra']});
+    r.setRace(race);
+    const world = r._staticWorldScene;
+    assert.ok(world.spatialLOD && world !== previousWorld);
+    assert.ok(r.roadFaces.length && r.contextGround.length);
+    const stored = new Set(world.faces);
+    for (const faces of [r.roadFaces, r.contextGround, r._sceneryFollowFaces, r.pits?.faces || []]) {
+      for (const face of faces) assert.ok(stored.has(face), id + ' retains ' + face.kind);
+    }
+    assert.equal(r._sceneryFollowFaces.length,
+      r.environment.faces.filter(f => !f.terrainDrape || !r._drapedFeatures.has(f.featureId)).length);
+    if (id === 'inje') {
+      assert.ok(r._sceneryFollowFaces.some(f => f.kind === 'tree'));
+      assert.ok(r.contextGround.some(f => f.featureId === 'inje-paved-paddock'));
+    }
+    r.setRace({...race, surface: 'wet'});
+    assert.equal(r._staticWorldScene, world, 'same circuit reuses its world when the surface changes');
+    previousWorld = world;
+  }
+});
 function queue(r, groups, view, filtered) {
   const out = [];
   for (const faces of groups) if (filtered) r._queueWorldFaces(faces, view, out); else for (const face of faces) r._queue(face, view, out);

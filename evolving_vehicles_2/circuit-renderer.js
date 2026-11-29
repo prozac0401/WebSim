@@ -15,6 +15,16 @@
   const ELEVATION_EXAGGERATION = 1.75;
   const PAINTS = root.VehiclePaints || (typeof require === 'function' ? require('./vehicle-paints.js') : null);
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const REAR_LENSES = {
+    follow: { baseFov: 32, fastFov: 42 },
+    'follow-classic': { baseFov: 58, fastFov: 72 }
+  };
+  const focalPixels = (height, verticalFov) => height / (2 * Math.tan(verticalFov * Math.PI / 360));
+  function speedLensAmount(speed) {
+    const speedKmh = Number.isFinite(speed) ? speed * 3.6 : 0;
+    const t = clamp((speedKmh - 20) / (170 - 20), 0, 1);
+    return t * t * (3 - 2 * t);
+  }
   const MODELS = {
     ray: { width: 1.595, type: 'box', roof: [-.43, .24], cabin: [-.47, .36], lamps: 'vertical', grille: 'small' },
     morning: { width: 1.595, type: 'hatch', roof: [-.24, .16], cabin: [-.40, .33], lamps: 'tiger', grille: 'small' },
@@ -343,11 +353,12 @@
       this._guidanceGeometry=null;
       if(preserveCamera&&this.race?.circuit===race.circuit){
         const oldCar=this.race.cars.find(c=>c.id===this.watch)||this.race.cars[0];
-        if(race.entryRoute){this._followState=null;this._classicFollowState=null;}
+        if(race.entryRoute){this._followState=null;this._classicFollowState=null;this._speedLens=null;}
         if(this._followState&&oldCar){const lap=oldCar.totalDistance??this.race.totalDistance;for(const key of ['distance','eyeDistance','goalEyeDistance','sampleDistance'])this._followState[key]-=lap;}
         if(this._classicFollowState&&oldCar)this._classicFollowState.distance-=oldCar.totalDistance??this.race.totalDistance;
         this.race=race;return;
       }
+      this._speedLens=null;
       if(this.race?.cars[0]?.vehicleId!==race.cars[0]?.vehicleId)this.clearVehicleModels();
       // Wetness and car selection change shader uniforms and dynamic meshes.
       // The immutable circuit, its spatial index and GPU upload can be reused.
@@ -400,11 +411,21 @@
           if(shaded!==face){face.fill=shaded.fill;if(face.stroke)face.stroke=shaded.stroke;}
         }
       }
-      this._sceneryFollowFaces=metadata?.conservativeSceneryVisibility?this.environment?.faces.filter(f=>!f.terrainDrape).map(f=>({...f,stroke:f.fill,width:1})):null;
+      // Registered courses have immutable scenery, including the trees formerly
+      // collected by a radius query on Inje. Keep flat overlays when there is
+      // no corresponding paint in the terrain mesh.
+      this._sceneryFollowFaces=metadata&&this.environment?.faces
+        ?this.environment.faces.filter(f=>!f.terrainDrape||!(metadata.conservativeSceneryVisibility||this._drapedFeatures?.has(f.featureId)))
+          .map(f=>({...f,stroke:f.fill,width:1}))
+        :null;
       this._sceneryOverviewFaces=this._sceneryFollowFaces?.filter(f=>f.kind!=='tree-shadow');
       const boards=root.TracksideBoards||(typeof require==='function'?require('./trackside-boards.js'):null);
       this.tracksideBoards=boards&&this.roadGeometry&&this.environment?boards.build({...this.roadGeometry,length:this.roadSourceTrack.centerlineLength||this.roadSourceTrack.length},metadata,{groundHeight:this.environment.groundHeight,roadDistance:this.environment.roadDistance,roadClearance:this.environment.clearanceM}):null;
-      this._staticWorldScene=metadata?.staticWorldGeometry?{spatialLOD:metadata.spatialLOD===true,terrainGrid:this.terrainGeometry?{...this.terrainGeometry.grid,minX:this.terrainGeometry.bounds.minX,minY:this.terrainGeometry.bounds.minY}:null,faces:[...this.contextGround,...(this._sceneryFollowFaces||[]),...this.roadFaces,...(this.pits?.faces||[]),...(this.tracksideBoards?.faces||[]),...(this.entryScene?.faces||[])]}:null;
+      this._staticWorldScene=metadata?{
+        spatialLOD:true,
+        terrainGrid:this.terrainGeometry?{...this.terrainGeometry.grid,minX:this.terrainGeometry.bounds.minX,minY:this.terrainGeometry.bounds.minY}:null,
+        faces:[...this.contextGround,...(this._sceneryFollowFaces||[]),...this.roadFaces,...(this.pits?.faces||[]),...(this.tracksideBoards?.faces||[]),...(this.entryScene?.faces||[])]
+      }:null;
     }
     _isFollowView(){return this.mode==='follow'||this.mode==='follow-classic';}
     _hasAtmosphere(){return this._isFollowView()||this.mode==='pits'||this.mode==='eau-rouge';}
@@ -413,6 +434,7 @@
       if(mode==='eau-rouge'&&this.race?.track.id!=='spa')mode='follow-classic';
       if(mode==='pits'&&!this.pits?.focus)mode='overview';
       this.mode=mode;this.zoomLevel=1;this.panOffset={x:0,y:0,z:0};this._lastCamera=null;this._followState=null;this._classicFollowState=null;
+      this._speedLens=null;
       if(mode==='top'){this.pitch=Math.PI/2-.008;this.yaw=0;}
       else if(mode==='overview'){this.pitch=.90;this.yaw=-.42;}
       else if(mode==='pits'){this.pitch=.48;this.yaw=this.pits.focus.yaw;}
@@ -467,7 +489,7 @@
       const length=(car.spec?.lengthMm||4800)/1000,width=(car.spec?.widthMm||1850)/1000,height=(car.spec?.heightMm||1600)/1000;
       const key=[this.width,this.height,length,width,height].join(':');
       if(this._followFraming?.key===key)return this._followFraming.trail;
-      const f=this.height/(2*Math.tan(16*Math.PI/180)),classicF=this.height/(2*Math.tan(29*Math.PI/180)),pitch=6*Math.PI/180;
+      const f=focalPixels(this.height,REAR_LENSES.follow.baseFov),classicF=focalPixels(this.height,REAR_LENSES['follow-classic'].baseFov),pitch=6*Math.PI/180;
       const classicDistance=Math.max(6.6,length*1.72,width*classicF/Math.max(105,Math.min(190,this.width*.36)));
       // Match the rear view's projected body area, including perspective at
       // the nearest bumper. A focal-length ratio alone overfills the frame.
@@ -488,10 +510,11 @@
       for(let i=0;i<28;i++){const mid=(low+high)/2;if(area(mid,pitch,f,.65)>target)low=mid;else high=mid;}
       const trail=(low+high)/2*Math.cos(pitch);this._followFraming={key,trail};return trail;
     }
-    _followGoal(car){
+    _followAnchor(car){
       const p=this._followSample(car,car.distance),trail=this._followDistance(car),eyeDistance=car.distance-trail;
-      return this._followEye(car,{id:car.id,x:p.x,y:p.y,z:(p.elevation??p.z??0)+.65,distance:car.distance,trail,eyeDistance,goalEyeDistance:eyeDistance,eyeVelocity:0});
+      return {id:car.id,x:p.x,y:p.y,z:(p.elevation??p.z??0)+.65,distance:car.distance,trail,eyeDistance,goalEyeDistance:eyeDistance,eyeVelocity:0};
     }
+    _followGoal(car){return this._followEye(car,this._followAnchor(car));}
     // The original 58-degree rear view retains its own angular spring state.
     _classicFollowGoal(car){
       const sample=distance=>root.DrivingPose?.sampleCar?.(this.race,car,distance)||root.DrivingPose?.sample(this.race,distance)||this.race.sampleForCar?.(car,distance)||this.race.sample(distance);
@@ -531,9 +554,7 @@
       if(!this._classicFollowState||this._classicFollowState.id!==car.id){const goal=this._classicFollowGoal(car);this._classicFollowState={...goal,goalHeading:goal.heading,headingVelocity:0};}
       return this._classicFollowState;
     }
-    _advanceClassicCamera(seconds,{watch=this.watch,snap=false}={}){
-      if(this.mode!=='follow-classic'||!this.race)return false;
-      const car=this.race.cars.find(c=>c.id===watch)||this.race.cars[0];if(!car)return false;
+    _advanceClassicCamera(car,seconds,snap){
       const goal=this._classicFollowGoal(car);
       if(!this._classicFollowState||this._classicFollowState.id!==car.id){this._classicFollowState={...goal,goalHeading:goal.heading,headingVelocity:0};return true;}
       const previous=this._classicFollowState;
@@ -632,18 +653,39 @@
       if(!this._followState||this._followState.id!==car.id)this._followState=this._followGoal(car);
       return this._followState;
     }
+    _rearLens(car){
+      if(!this._speedLens||this._speedLens.id!==car.id){
+        this._speedLens={id:car.id,amount:this.motionPreference?.matches?0:speedLensAmount(car.speed)};
+      }
+      return this._speedLens;
+    }
     advanceCamera(seconds,{watch=this.watch,snap=false}={}){
-      if(this.mode==='follow-classic')return this._advanceClassicCamera(seconds,{watch,snap});
-      if(this.mode!=='follow'||!this.race)return false;
+      if(!this._isFollowView()||!this.race)return false;
       const car=this.race.cars.find(c=>c.id===watch)||this.race.cars[0];if(!car)return false;
-      const goal=this._followGoal(car);
-      if(!this._followState||this._followState.id!==car.id){this._followState=goal;return true;}
+      const lens=this._rearLens(car),previous=lens.amount;
+      const target=this.motionPreference?.matches?0:speedLensAmount(car.speed);
+      const dt=Number.isFinite(seconds)?clamp(seconds,0,.25):0;
+      // Filter the lens in display time, including when replay skips physics ticks.
+      if(snap||this.motionPreference?.matches)lens.amount=target;
+      else if(dt&&target!==previous){
+        lens.amount+=(target-previous)*(-Math.expm1(-dt/.4));
+        if(Math.abs(target-lens.amount)<.0001)lens.amount=target;
+      }
+      const moved=this.mode==='follow-classic'?this._advanceClassicCamera(car,seconds,snap):this._advancePathCamera(car,seconds,snap);
+      return moved||lens.amount!==previous;
+    }
+    _advancePathCamera(car,seconds,snap){
+      if(!this._followState||this._followState.id!==car.id){this._followState=this._followGoal(car);return true;}
       const pose=this._followState;
       if(snap){
+        const goal=this._followGoal(car);
         const changed=['x','y','z','eyeX','eyeY','eyeZ','eyeVelocity'].some(key=>Math.abs(goal[key]-pose[key])>1e-10);
         if(changed)this._followState=goal;return changed;
       }
       const dt=Number.isFinite(seconds)?clamp(seconds,0,.25):0;if(!dt)return false;
+      // Only the filtered eye is displayed. Sample the terrain clearance once,
+      // after the spring advances, including when the sightline turns across a bend.
+      const goal=this._followAnchor(car);
       const before={...pose},travel=Math.abs(goal.distance-pose.distance)/dt,physicalSpeed=Math.max(0,Number(car.speed)||0);
       const playback=physicalSpeed>.5?travel/physicalSpeed:1,omega=10*Math.sqrt(clamp(playback,1,16));
       const moving=physicalSpeed>.5&&travel>1e-8,targetStep=moving?goal.goalEyeDistance-pose.goalEyeDistance:0,targetRate=targetStep/dt;
@@ -671,7 +713,7 @@
     _followCameraInfo(){
       if(!this._isFollowView()||!this.race)return null;
       const classic=this.mode==='follow-classic',camera=this._interactionCamera(),pose=classic?this._classicFollowState:this._followState;if(!camera||!pose)return null;
-      return {positionMode:classic?'heading-orbit':'past-driven-path',verticalFovDegrees:classic?58:32,distanceM:camera.distance,trailDistanceM:classic?camera.distance*camera.cosPitch:pose.distance-pose.sampleDistance,eyeSafetyLiftM:classic?0:pose.eyeSafetyLiftM,
+      return {positionMode:classic?'heading-orbit':'past-driven-path',verticalFovDegrees:2*Math.atan(this.height/(2*camera.f))*180/Math.PI,distanceM:camera.distance,trailDistanceM:classic?camera.distance*camera.cosPitch:pose.distance-pose.sampleDistance,eyeSafetyLiftM:classic?0:pose.eyeSafetyLiftM,
         pitchDegrees:camera.pitch*180/Math.PI,eye:{x:camera.target.x-camera.sinYaw*camera.distance*camera.cosPitch,y:camera.target.y+camera.cosYaw*camera.distance*camera.cosPitch,z:camera.target.z+camera.distance*camera.sinPitch},target:{...camera.target}};
     }
     getModelInfo(){
@@ -792,9 +834,12 @@
       }
     }
     _camera(watch){
-      const track=this.displayTrack||this.race.track,b=track.bounds,classic=this.mode==='follow-classic',f=this._isFollowView()?this.height/(2*Math.tan((classic?29:16)*Math.PI/180)):this.height*1.15;
+      const track=this.displayTrack||this.race.track,b=track.bounds,classic=this.mode==='follow-classic',lens=REAR_LENSES[this.mode];
+      // Reserve space for the car with the base lens. Reframing the eye at
+      // every speed would cancel the optical change on narrow screens.
+      const baseF=lens?focalPixels(this.height,lens.baseFov):this.height*1.15;
       let target={x:(b.minX+b.maxX)/2,y:(b.minY+b.maxY)/2,z:((track.elevationMin||0)+(track.elevationMax||0))/2};
-      let distance=Math.max(b.width*f/(this.width*.67),b.height*f/(this.height*.63),Math.hypot(b.width,b.height)*.70)+(track.elevationMax-track.elevationMin||0)*.7;
+      let distance=Math.max(b.width*baseF/(this.width*.67),b.height*baseF/(this.height*.63),Math.hypot(b.width,b.height)*.70)+(track.elevationMax-track.elevationMin||0)*.7;
       let yaw=this.yaw,pitch=this.pitch;
       if(this.mode==='follow'){
         const p=this._followPose(watch);target={x:p.x,y:p.y,z:p.z};
@@ -803,11 +848,13 @@
       }
       if(classic){
         const p=this._classicFollowPose(watch);target={x:p.x,y:p.y,z:p.z};
-        distance=Math.max(6.6,((watch.spec?.lengthMm||4800)/1000)*1.72,((watch.spec?.widthMm||1850)/1000)*f/Math.max(105,Math.min(190,this.width*.36)));yaw=p.heading+Math.PI/2+this.followYaw;
+        distance=Math.max(6.6,((watch.spec?.lengthMm||4800)/1000)*1.72,((watch.spec?.widthMm||1850)/1000)*baseF/Math.max(105,Math.min(190,this.width*.36)));yaw=p.heading+Math.PI/2+this.followYaw;
       }
       if(this.mode==='eau-rouge'&&this.landmark){target={...this.landmark.target};distance=this.landmark.distance;}
       if(this.mode==='pits'&&this.pits?.focus){target={...this.pits.focus.target};distance=this.pits.focus.distance*Math.max(1,this.height/this.width*1.25);}
       target.x+=this.panOffset.x;target.y+=this.panOffset.y;target.z+=this.panOffset.z;
+      const amount=lens?this._rearLens(watch).amount:0;
+      const f=amount&&!this.motionPreference?.matches?focalPixels(this.height,lens.baseFov+(lens.fastFov-lens.baseFov)*amount):baseF;
       return this._createCamera(target,distance/this.zoomLevel,yaw,pitch,f,this.width/2,this.height*(this._isFollowView()?.64:.49));
     }
     _createCamera(target,distance,yaw,pitch,f,cx,cy){return {target,distance,yaw,pitch,f,cx,cy,cosYaw:Math.cos(yaw),sinYaw:Math.sin(yaw),cosPitch:Math.cos(pitch),sinPitch:Math.sin(pitch)};}
