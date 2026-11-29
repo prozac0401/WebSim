@@ -305,10 +305,10 @@
         }
     }
 
-     // The photographed purple course-outline board stands beside the right
+    // The photographed purple course-outline board stands beside the right
     // edge beyond the gates. Place the entire structure off the paved fan.
     if(edgeLines?.right&&circuitPoints?.length){
-      const along=27,edge=edgeLines.right;
+      const along=21,edge=edgeLines.right;
       for(let i=1;i<edge.length;i++){
         const a=edge[i-1],b=edge[i],s0=station(a),s1=station(b);
         if(along<s0||along>=s1)continue;
