@@ -4,7 +4,7 @@
 
 ## 도로와 시설물
 
-도팅어 회에 본선 오른쪽에서 갈라지는 일방통행 전용차로, 세 매표 차로의 중심선 및 차단기 위치를 OpenStreetMap에서 가져왔다. 회전교차로를 지나 선택한 차로의 차단기 28 m 앞에서 출발한다. 왼쪽·가운데·오른쪽 차로는 각각 지도에 있는 분기와 합류, 개별 차단기를 따라가며 출구 쪽에서 하나로 모여 왼쪽 본선에 합류한다. 본선에서 다시 진입해 한 바퀴를 더 도는 경우에도 실제 일방통행 연결로에서 세 차로에 접근할 수 있다. 본선 분기에서 다시 본선에 합류하기까지의 거리는 왼쪽 280.6 m, 가운데 283.0 m, 오른쪽 284.6 m이다. 차로 폭 3.4 m와 접근 속도, 차단기 작동 시간은 시뮬레이션용 설정이다. 외측 두 차로를 따라 매표소 앞 포장면을 만들고, 오른쪽 주차장 외곽은 8개 꼭짓점으로 옮겼다. [본선 분기·합류, way 42746353 v10](https://www.openstreetmap.org/way/42746353/history/10) · [중앙 차로, way 769107219 v2](https://www.openstreetmap.org/way/769107219/history/2) · [오른쪽 차로, way 769107220 v3](https://www.openstreetmap.org/way/769107220/history/3) · [인접 주차장, way 123174921 v5](https://www.openstreetmap.org/way/123174921/history/5) · [현장 차단기 사진, Genesis Track Taxi](https://tracktaxi-nordschleife.genesis.com/cdn/shop/files/mag7-03.jpg?v=1760988295)
+도팅어 회에 본선 오른쪽에서 갈라지는 일방통행 전용차로, 세 매표 차로의 중심선 및 차단기 위치를 OpenStreetMap에서 가져왔다. 회전교차로를 지나 선택한 차로의 차단기 28 m 앞에서 출발한다. 왼쪽·가운데·오른쪽 차로는 지도에 있는 개별 차단기를 지난다. 광장 안에서는 항공사진의 흰선을 따라 운행하고, 선이 끝난 뒤 공용 진입로에서 모여 왼쪽 본선에 합류한다. 본선에서 다시 진입해 한 바퀴를 더 도는 경우에도 실제 일방통행 연결로에서 세 차로에 접근할 수 있다. 본선 분기에서 다시 본선에 합류하기까지의 거리는 왼쪽 280.4 m, 가운데 282.0 m, 오른쪽 284.8 m이다. 차로 폭 3.4 m와 접근 속도, 차단기 작동 시간은 시뮬레이션용 설정이다. 항공사진에서 판독한 광장 외곽을 따라 포장면을 만들고, 오른쪽 주차장 외곽은 8개 꼭짓점으로 옮겼다. [본선 분기·합류, way 42746353 v10](https://www.openstreetmap.org/way/42746353/history/10) · [중앙 차로, way 769107219 v2](https://www.openstreetmap.org/way/769107219/history/2) · [오른쪽 차로, way 769107220 v3](https://www.openstreetmap.org/way/769107220/history/3) · [인접 주차장, way 123174921 v5](https://www.openstreetmap.org/way/123174921/history/5) · [현장 차단기 사진, Genesis Track Taxi](https://tracktaxi-nordschleife.genesis.com/cdn/shop/files/mag7-03.jpg?v=1760988295)
 
 ### 왼쪽 차로와 전광판
 
@@ -13,6 +13,12 @@
 검은 전광판은 사진에서 차단기 뒤쪽의 본선 측 철망을 따라 세운 단독 기둥 위에 있다. 사진 촬영 시 화면은 꺼져 있다. 전광판의 정확한 기둥 위치를 측량한 자료가 없어, 게임에서는 지도에 있는 철망의 세 꼭짓점을 옮기고 차단기에서 진행 방향으로 약 7 m 떨어진 철망 구간을 설치 기준으로 삼았다. 이 구간의 철망은 중앙 차로 중심선보다 약 8.5 m 왼쪽에 있다. [철망, way 437726498 v1](https://www.openstreetmap.org/way/437726498/history/1) · [차단기와 전광판 사진](https://tracktaxi-nordschleife.genesis.com/cdn/shop/files/mag7-03.jpg?v=1760988295)
 
 차단기 앞 분리섬의 승용차·통행 방향 표시, 보행자와 이륜차 제한 도안, 기둥 상단의 CCTV 그림과 30 km/h 표지, 철망의 경고판은 서로 다른 각도의 사진을 대조해 그렸다. 사진에서 판독하기 어려운 작은 보조 문구는 축약했다. [제네시스 트랙 택시 현장 사진](https://tracktaxi-nordschleife.genesis.com/cdn/shop/files/mag7-03.jpg?v=1760988295) · [차로 이용 안내와 현장 사진](https://oversteer48.com/nurburgring-entrance/)
+
+### 차선과 차단기 옆 광장
+
+차단기로 접근하는 방향에서 두 내부 백색 실선은 중앙 차단기 약 35 m와 33 m 앞에서 각각 시작한다. 약 8 m 앞에서 각 실선이 Y자로 갈라져 분리섬 앞 양쪽 연석과 만나고, 섬을 지난 뒤 다시 한 줄로 모인다. 왼쪽 내부 실선은 차단기 뒤 약 28 m, 오른쪽은 약 26 m까지 이어진다. 게임의 도색은 현장 사진과 주 측량청의 지상 해상도 20 cm 정사영상을 대조해 재구성했다. 차량에 가려진 구간과 정확한 페인트 폭은 근사했다. [차단기 주행 방향 사진](https://oversteer48.com/wp-content/uploads/2022/08/Nurburgring-ticket-barriers.jpg) · [주 측량청 정사영상](https://www.geoportal.rlp.de/mapbender/php/mod_showMetadata.php?id=61675&languageCode=en&layout=tabs&resource=layer)
+
+오른쪽 빨간 건물의 지도 평면은 약 13.6 × 7.6 m다. 이름이나 용도가 확인되지 않아 위치와 외관을 기준으로 재현했다. 2026년 11월 28일 운영사 파노라마와 현장 사진에서 낮은 은회색 곡면 지붕, 붉은 외벽, 셔터와 창, 보도 모서리, 광장 시설 배치를 확인했다. 모형의 건물 높이와 작은 시설물 위치는 사진을 기준으로 추정했다. 블록 보도와 진입로 옆 포장을 기존 주차장과 접속도로에 이어 붙였다. 흰 보도 말뚝은 근접 사진을 참고했으며, 11월 28일 파노라마에서는 같은 위치에 있는지 식별하기 어렵다. [건물 외곽](https://www.openstreetmap.org/way/68276584/history/1) · [주차장 외곽](https://www.openstreetmap.org/way/123174921/history/5) · [운영사 입구 파노라마](https://panorama.nuerburgring.de/nordschleife-start?t=2026-11-28_12-34-24)
 
 ## 계측 기준
 

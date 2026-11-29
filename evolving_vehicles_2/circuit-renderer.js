@@ -5,6 +5,7 @@
   'use strict';
   const TAU = Math.PI * 2;
   const TURN_SIGNALS = root.VehicleTurnSignals || (typeof require === 'function' ? require('./vehicle-turn-signals.js') : null);
+  const ENTRY_PLAZA = root.NordschleifeEntryPlaza || (typeof require === 'function' ? require('./nordschleife-entry-plaza.js') : null);
   const ENTRY_SCENE = root.TouristEntryScene || (typeof require === 'function' ? require('./tourist-entry-scene.js') : null);
   // Local axes are east and south. The low WNW sun also matches the existing tree shadows.
   const lighting = root.SunsetLighting || (typeof require === 'function' ? require('./sunset-lighting.js') : null);
@@ -372,7 +373,9 @@
         const offset=-(x-main.x)*Math.sin(main.angle)+(y-main.y)*Math.cos(main.angle);
         return {distance:offset-this.displayTrack.width/2-Math.min(1.1,this.displayTrack.width*.065),z:main.z};
       };
-      this.entryScene=ENTRY_SCENE?.build(race.entryRoute,(x,y)=>this.terrainGeometry?.sampleHeight(x,y),accessRoadEdge,race.track.points)||null;
+      const accessGround=(x,y)=>this.terrainGeometry?.sampleHeight(x,y);
+      const plaza=race.entryRoute ? ENTRY_PLAZA?.build(race.track,race.entryRoute,accessGround) : null;
+      this.entryScene=ENTRY_SCENE?.build(race.entryRoute,accessGround,accessRoadEdge,race.track.points,plaza)||null;
       this.markerPositions=[];this._lastCamera=null;this._followState=null;this._classicFollowState=null;this.landmark=null;
       if((this.reliefField||metadata?.groundSceneryOnTerrain===true)&&this.terrainGeometry&&this.environment){
         const fallback=this.environment.groundHeight,terrain=this.terrainGeometry;
@@ -380,7 +383,7 @@
       }
       // The spatial index and the static batch share these per-race faces.
       // Bake their directional colour once, after the terrain is draped.
-      if(lighting)for(const faces of [this.contextGround,this.environment?.faces,this.pits?.faces]){
+      if(lighting)for(const faces of [this.contextGround,this.environment?.faces,this.pits?.faces,plaza?.faces]){
         for(const face of faces||[]){
           const shaded=lighting.shadeFace(face);
           if(shaded!==face){face.fill=shaded.fill;if(face.stroke)face.stroke=shaded.stroke;}

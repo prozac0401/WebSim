@@ -6,13 +6,57 @@
   'use strict';
   const cache = new WeakMap();
   const width = 3.4;
-  // Western approach along the one-way return lane, through the centre toll lane, onto the circuit.
-  // Coordinates are [longitude, latitude, elevation AMSL]. Endpoints are shared OSM circuit nodes.
-  const access = [
-    [6.9679841,50.3467539,563.154], [6.9676811,50.3466841,564.358], [6.9673476,50.3466162,565.713],
-    [6.9664234,50.3462461,569.670], [6.9663310,50.3462091,570.064], [6.9661841,50.3461920,570.658],
-    [6.9657153,50.3459997,572.381], [6.9653522,50.3458592,573.621], [6.9652615,50.3457470,573.962],
-    [6.9651126,50.3456546,574.464], [6.9646876,50.3454266,576.085]
+  // OSM nodes of the common one-way lane and the three mapped lift gates.
+  // WGS84 lon/lat and DGM1 elevation in metres above sea level.
+  const inbound = [
+    [6.9679841,50.3467539,563.154], [6.9676811,50.3466841,564.358],
+    [6.9673476,50.3466162,565.713], [6.9664234,50.3462461,569.670]
+  ];
+  const outbound = [[6.9651126,50.3456546,574.464], [6.9646876,50.3454266,576.085]];
+  const names = ['left', 'middle', 'right'];
+  const gateMarks = [[6.9657432,50.3459721,572.287], [6.9657153,50.3459997,572.381], [6.9656896,50.3460330,572.457]];
+  // Lane centres follow DOP20 paint on both sides of the gates. The outer
+  // paths start merging only once their solid dividing line has ended.
+  const tollLanes = {
+    left: [
+      [6.96633085,50.34620907,570.065], [6.96616526,50.34613993,570.741],
+      [6.96583789,50.34600959,571.965], gateMarks[0],
+      [6.96564722,50.34593396,572.593], [6.96543272,50.34584887,573.347],
+      [6.96537457,50.34582377,573.573], [6.96528852,50.34576798,573.852],
+      [6.96521661,50.34571463,574.109]
+    ],
+    middle: [
+      [6.96626916,50.34619437,570.333], [6.96613634,50.34616956,570.833], [6.96599898,50.34611553,571.364],
+      [6.9658106,50.34603755,572.068], gateMarks[1],
+      [6.96562,50.34596185,572.689], [6.96540513,50.34587714,573.426],
+      [6.96534824,50.34585075,573.648], [6.96529197,50.34580678,573.822],
+      [6.96523491,50.34574669,574.031], [6.96517976,50.34570158,574.221]
+    ],
+    right: [
+      [6.9663049,50.34620857,570.174], [6.96617066,50.34621061,570.694],
+      [6.96606772,50.34618059,571.05], [6.96580607,50.34607609,572.066],
+      gateMarks[2], [6.96559203,50.34599053,572.795], [6.96549789,50.34595149,573.095],
+      [6.96538111,50.34590514,573.5], [6.96532846,50.34587948,573.679],
+      [6.96527978,50.34583621,573.835], [6.96522492,50.34576539,574.042],
+      [6.96516525,50.34569951,574.24]
+    ]
+  };
+  const lanePath = name => [...inbound, ...tollLanes[name], ...outbound];
+  const access = lanePath('middle');
+  // Outer edges of the plaza read from the DOP20 orthophoto.
+  const apronLeft = [
+    [6.96634823,50.34619804,570.022], [6.9661842,50.34612899,570.674],
+    [6.96584096,50.3459895,571.971], [6.96568625,50.34592785,572.484],
+    [6.96542477,50.34582315,573.394], [6.96534097,50.34577352,573.735],
+    [6.96525156,50.3457127,574.04], [6.96512508,50.34564243,574.469]
+  ];
+  const apronRight = [
+    [6.9663239,50.34622297,570.096], [6.96621423,50.34623372,570.528],
+    [6.96609777,50.34620908,570.934], [6.96585356,50.34611209,571.88],
+    [6.96567562,50.34604036,572.515], [6.96548889,50.34596408,573.107],
+    [6.96533738,50.34590422,573.672], [6.9652706,50.34587949,573.965],
+    [6.96524372,50.34583929,573.93], [6.96520789,50.34579131,574.058],
+    [6.96517276,50.34572569,574.227], [6.96510098,50.34566713,574.446]
   ];
   // Centimetres added to the surveyed roadbed to meet the shipped, coarser
   // terrain mesh. Uniform stations over the return lane; both circuit joins are fixed.
@@ -21,13 +65,6 @@
     68,64,60,55,51,46,42,38,33,29,24,20,16,11,7,8,9,10,11,13,13,9,10,10,
     10,10,11,11,10,11,10,11,10,8,6,3,6,7,7,6,5,5,4,4,2,1,1,0
   ];
-  const gateIndex = 6;
-  const names = ['left', 'middle', 'right'];
-  const gateMarks = [[6.9657432,50.3459721,572.287], access[gateIndex], [6.9656896,50.3460330,572.457]];
-  // Limits of the fan of paved toll lanes, tracing the two outer mapped lane centrelines.
-  const apronLeft = [access[4],[6.9662091,50.3461626,570.580],gateMarks[0],[6.9653660,50.3458226,573.596],access[8]];
-  const apronRight = [access[4],access[5],[6.9660839,50.3461904,570.989],gateMarks[2],[6.9654742,50.3459448,573.162],
-    [6.9653925,50.3458875,573.457],access[7],access[8]];
   // Adjacent surface car park, OpenStreetMap way 123174921 v5.
   const parkingBoundary = [
     [6.9656023,50.3465825,573.070],
@@ -133,20 +170,11 @@
       return [coords, {point, direction: point.direction || unit(sharedNodes[i - 1], sharedNodes[i + 1])}];
     }));
     const middle = makeLane(track, 'middle', access, shared, exit, merge);
-    const lanePath = outer => [...access.slice(0, 4), ...outer, ...access.slice(9)];
-    const left = makeLane(track, 'left', lanePath(apronLeft), shared, exit, merge, middle.returnRoute);
-    const right = makeLane(track, 'right', lanePath(apronRight), shared, exit, merge, middle.returnRoute);
+    const left = makeLane(track, 'left', lanePath('left'), shared, exit, merge, middle.returnRoute);
+    const right = makeLane(track, 'right', lanePath('right'), shared, exit, merge, middle.returnRoute);
     const lanes = {left, middle, right};
 
-    function boundary(coords, side) {
-      const row = coords.map(world);
-      return row.map((p, i) => {
-        const tangent = unit(row[Math.max(0, i - 1)], row[Math.min(row.length - 1, i + 1)]);
-        const offset = side * width / 2;
-        return {x: p.x - offset * tangent.y, y: p.y + offset * tangent.x, z: p.z};
-      });
-    }
-    const apronEdges = {left: boundary(apronLeft, -1), right: boundary(apronRight, 1)};
+    const apronEdges = {left: apronLeft.map(world), right: apronRight.map(world)};
     const bridge = {ends: bridgeAxis.map(world)}, gantry = {ends: gantryAxis.map(world)};
     const timingStartCenterS = crossing(track, bridge.ends, 19843);
     const timingFinishCenterS = crossing(track, gantry.ends, 18108);
