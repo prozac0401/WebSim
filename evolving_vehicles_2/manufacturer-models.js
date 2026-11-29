@@ -127,6 +127,7 @@
  function cabinGlassLimit(id, p) {
   if(p.material!==1||p.paint||p.photoPaint||p.photoProjected||p.brakeLight||p.drl||p.drlCover||p.opticalCover||p.positionLamp)return -Infinity;
   if(/window|windscreen|windshield/i.test((p.materialName||'')+' '+(p.name||'')))return Infinity;
+  if(id==='g70'&&p.materialName==='sunroof_glazing')return Infinity;
   if(id==='k5'&&/^glass main_/.test(p.name))return Infinity;
   // The separate Supra head/tail lens group shares the cabin material name.
   if(id==='supra'&&p.materialName==='Glass.013'&&p.name==='Object_19 | Object_20')return Infinity;
@@ -179,7 +180,7 @@
        const p=root.VehicleBrakeLights?.canvasSurface?.(source,id)||source;
        const channels=p.color.map(c=>Math.round(Math.max(0,Math.min(1,c))*255));
        const fill=p.paint?color:(p.drlCover||p.opticalCover)?'rgba('+channels.join(',')+','+p.alpha+')':'#'+channels.map(c=>c.toString(16).padStart(2,'0')).join('');
-       const glassLimit=cabinGlassLimit(id,p),material=(p.drl||p.positionLamp)?'light':p.paint?'paint':glassLimit===Infinity?'glass':'trim';
+       const glassLimit=cabinGlassLimit(id,p),material=(p.drl||p.positionLamp)?'light':p.paint?'paint':p.material===2.25?'gloss-black':glassLimit===Infinity?'glass':'trim';
        let rangeIndex=0;
        for(let i=0;i<p.indices.length;i+=3){const vertices=[];
         if(p.turnRanges?.[rangeIndex+1]?.first===i)rangeIndex++;

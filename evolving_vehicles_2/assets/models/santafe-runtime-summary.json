@@ -18,7 +18,7 @@
       1.78095644665882
     ]
   },
-  "triangles": 322776,
+  "triangles": 326560,
   "primitives": [
     {
       "indexType": 2,
@@ -169,7 +169,7 @@
           1.714067995082587
         ]
       },
-      "triangles": 40710,
+      "triangles": 42602,
       "name": "71122P6000_001",
       "materialName": "ZGE",
       "color": [
@@ -250,7 +250,7 @@
           1.714067995082587
         ]
       },
-      "triangles": 40710,
+      "triangles": 42602,
       "name": "71122P6000_002",
       "materialName": "ZGE",
       "color": [

@@ -9,7 +9,7 @@
     "license": "CC BY 4.0",
     "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
     "configuration": "Independent pre-facelift G70 exterior, published in 2019. Exact original trim not specified; shared exterior for simulated 2018/19 variants.",
-    "changes": "Geometry simplified; coordinates normalized; opaque cabin glazing, dark rubber and metallic wheel/brake materials adapted for the exterior renderer. Original grille mesh preserved; exterior trim and rear-skirt detail use tight simplification. Grille supports, body-painted mirror caps, glossy black B-pillars and dark-chrome window frames separated from original geometry. Original lamp and wheel UV textures retained.",
+    "changes": "Geometry simplified; coordinates normalized; opaque cabin glazing, dark rubber and metallic wheel/brake materials adapted for the exterior renderer. Original grille mesh preserved; exterior trim and rear-skirt detail use tight simplification. Grille supports, body-painted mirror caps, glossy black B-pillars and dark-chrome window frames separated from original geometry. Rear bumper and trunk retain normal-aware triangulation and the inner trunk recess uses its fitted crown normals. A narrow divider follows both rear door windows. The authored roof grooves separate the closed dark sunroof glass and seal from the body-painted rear roof. Original lamp and wheel UV textures retained.",
     "redistribution": "AllenAI Objaverse, original attribution and CC BY 4.0 license retained in the downloaded GLB.",
     "downloadUrl": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-067/ded2c8428fb9499ebd2bfc69c5592b02.glb",
     "sha256": "8cc0bc72c525ebc70b31b421b3a34f4ff89dda8a48b82aedd07ca774db22fcac"
@@ -26,7 +26,7 @@
       1.371120035648346
     ]
   },
-  "triangles": 303581,
+  "triangles": 312986,
   "textures": [
     {
       "bytes": 1270454
@@ -823,7 +823,7 @@
       "material": 0,
       "paint": true,
       "indexType": 2,
-      "triangles": 12923,
+      "triangles": 18609,
       "bounds": {
         "min": [
           -2.3548998832702637,
@@ -833,7 +833,7 @@
         "max": [
           -1.551900029182434,
           0.915084958076477,
-          0.797400027513504
+          0.7974100261926651
         ]
       }
     },
@@ -849,7 +849,7 @@
       "material": 0,
       "paint": true,
       "indexType": 2,
-      "triangles": 6304,
+      "triangles": 8995,
       "bounds": {
         "min": [
           -2.2764899730682373,
@@ -859,12 +859,12 @@
         "max": [
           -1.715499997138977,
           0.6418349742889404,
-          1.055920034646988
+          1.05595001578331
         ]
       }
     },
     {
-      "name": "Object_30",
+      "name": "Object_30__original",
       "materialName": "Paint8",
       "color": [
         0.7880653134066568,
@@ -875,19 +875,105 @@
       "material": 0,
       "paint": true,
       "indexType": 2,
-      "triangles": 4895,
+      "triangles": 1448,
       "bounds": {
         "min": [
-          -1.3096200227737427,
-          -0.5394850373268127,
-          0.9111800342798233
+          -1.3095999956130981,
+          -0.4845835490556725,
+          0.9111800789833069
         ],
         "max": [
-          0.3067900091409683,
-          0.8190849423408508,
-          1.3697200417518616
+          -0.6155,
+          0.819100022315979,
+          1.3620519961700448
         ]
-      }
+      },
+      "sourcePart": "Object_30",
+      "exteriorRole": "original"
+    },
+    {
+      "name": "Object_30__sunroof-seal",
+      "materialName": "sunroof_weatherstrip",
+      "color": [
+        0.026,
+        0.029,
+        0.032
+      ],
+      "alpha": 1,
+      "material": 2,
+      "paint": false,
+      "indexType": 2,
+      "triangles": 2387,
+      "bounds": {
+        "min": [
+          -0.6155,
+          -0.5394999980926514,
+          1.2767800092697144
+        ],
+        "max": [
+          0.2583525968579654,
+          0.5414000153541565,
+          1.362444114361792
+        ]
+      },
+      "sourcePart": "Object_30",
+      "exteriorRole": "sunroof-seal"
+    },
+    {
+      "name": "Object_30__sunroof-glass",
+      "materialName": "sunroof_glazing",
+      "color": [
+        0.043,
+        0.058,
+        0.07
+      ],
+      "alpha": 1,
+      "material": 1,
+      "paint": false,
+      "indexType": 2,
+      "triangles": 845,
+      "bounds": {
+        "min": [
+          -0.6095,
+          -0.5191271573326298,
+          1.3183147781725637
+        ],
+        "max": [
+          0.19849410459556913,
+          0.5210266749882121,
+          1.3696800470352173
+        ]
+      },
+      "sourcePart": "Object_30",
+      "exteriorRole": "sunroof-glass"
+    },
+    {
+      "name": "Object_30__sunroof-front-glass",
+      "materialName": "sunroof_glazing",
+      "color": [
+        0.043,
+        0.058,
+        0.07
+      ],
+      "alpha": 1,
+      "material": 1,
+      "paint": false,
+      "indexType": 2,
+      "triangles": 1039,
+      "bounds": {
+        "min": [
+          0.16255061961910464,
+          -0.5351329944379029,
+          1.276969298618077
+        ],
+        "max": [
+          0.3068000078201294,
+          0.5370240849118304,
+          1.3334069699441764
+        ]
+      },
+      "sourcePart": "Object_30",
+      "exteriorRole": "sunroof-front-glass"
     },
     {
       "name": "Object_31",
@@ -1997,9 +2083,37 @@
           1.3074800372123718
         ]
       }
+    },
+    {
+      "name": "Object_59__rear-window-divider",
+      "sourcePart": "Object_59",
+      "exteriorRole": "rear-window-divider",
+      "materialName": "rear_window_divider",
+      "material": 1,
+      "color": [
+        0.018,
+        0.022,
+        0.027
+      ],
+      "alpha": 1,
+      "paint": false,
+      "indexType": 2,
+      "triangles": 204,
+      "bounds": {
+        "min": [
+          -0.9280029033634948,
+          -0.7830257833396098,
+          0.973842953771836
+        ],
+        "max": [
+          -0.8879331670048715,
+          0.7850705322524375,
+          1.2569908254868103
+        ]
+      }
     }
   ],
-  "fallbackTriangles": 4689,
+  "fallbackTriangles": 5707,
   "fallbackPrimitives": [
     {
       "name": "Object_2__exhaust-interior",
@@ -2649,17 +2763,17 @@
       "material": 0,
       "paint": true,
       "indexType": 2,
-      "triangles": 155,
+      "triangles": 775,
       "bounds": {
         "min": [
-          -2.3505799770355225,
-          -0.909885048866272,
+          -2.3548998832702637,
+          -0.9093250036239624,
           0.17617002129554749
         ],
         "max": [
-          -1.5540800094604492,
-          0.9111849665641785,
-          0.7784800082445145
+          -1.5529099702835083,
+          0.9141449928283691,
+          0.7810600101947784
         ]
       }
     },
@@ -2675,22 +2789,22 @@
       "material": 0,
       "paint": true,
       "indexType": 2,
-      "triangles": 74,
+      "triangles": 374,
       "bounds": {
         "min": [
-          -2.2762200832366943,
-          -0.6222250461578369,
-          0.5891100093722343
+          -2.2750000953674316,
+          -0.6372150182723999,
+          0.5892400108277798
         ],
         "max": [
-          -1.7166800498962402,
+          -1.7156800031661987,
           0.639104962348938,
-          1.0340400040149689
+          1.0395800173282623
         ]
       }
     },
     {
-      "name": "Object_30",
+      "name": "Object_30__original",
       "materialName": "Paint8",
       "color": [
         0.7880653134066568,
@@ -2701,19 +2815,105 @@
       "material": 0,
       "paint": true,
       "indexType": 2,
-      "triangles": 58,
+      "triangles": 31,
       "bounds": {
         "min": [
-          -1.3096200227737427,
-          -0.5394550561904907,
-          0.8948400169610977
+          -1.3095999956130981,
+          -0.48457718228848656,
+          0.8948400616645813
         ],
         "max": [
-          0.30651000887155533,
-          0.8190849423408508,
-          1.3500100374221802
+          -0.6155,
+          0.819100022315979,
+          1.3456585118881625
         ]
-      }
+      },
+      "sourcePart": "Object_30",
+      "exteriorRole": "original"
+    },
+    {
+      "name": "Object_30__sunroof-seal",
+      "materialName": "sunroof_weatherstrip",
+      "color": [
+        0.026,
+        0.029,
+        0.032
+      ],
+      "alpha": 1,
+      "material": 2,
+      "paint": false,
+      "indexType": 2,
+      "triangles": 66,
+      "bounds": {
+        "min": [
+          -0.6155,
+          -0.5394999980926514,
+          1.2604399919509888
+        ],
+        "max": [
+          0.2581267029555221,
+          0.5412999987602234,
+          1.345928821261395
+        ]
+      },
+      "sourcePart": "Object_30",
+      "exteriorRole": "sunroof-seal"
+    },
+    {
+      "name": "Object_30__sunroof-front-glass",
+      "materialName": "sunroof_glazing",
+      "color": [
+        0.043,
+        0.058,
+        0.07
+      ],
+      "alpha": 1,
+      "material": 1,
+      "paint": false,
+      "indexType": 2,
+      "triangles": 20,
+      "bounds": {
+        "min": [
+          0.16254027977249527,
+          -0.5350854544120239,
+          1.2605728399087708
+        ],
+        "max": [
+          0.30649998784065247,
+          0.5369850668741356,
+          1.3168629072341236
+        ]
+      },
+      "sourcePart": "Object_30",
+      "exteriorRole": "sunroof-front-glass"
+    },
+    {
+      "name": "Object_30__sunroof-glass",
+      "materialName": "sunroof_glazing",
+      "color": [
+        0.043,
+        0.058,
+        0.07
+      ],
+      "alpha": 1,
+      "material": 1,
+      "paint": false,
+      "indexType": 2,
+      "triangles": 27,
+      "bounds": {
+        "min": [
+          -0.6095,
+          -0.5192156354954668,
+          1.300337644203171
+        ],
+        "max": [
+          0.19844581211837703,
+          0.5211981932801656,
+          1.350040078163147
+        ]
+      },
+      "sourcePart": "Object_30",
+      "exteriorRole": "sunroof-glass"
     },
     {
       "name": "Object_31",
@@ -3765,6 +3965,34 @@
           1.2911400198936462
         ]
       }
+    },
+    {
+      "name": "Object_59__rear-window-divider",
+      "sourcePart": "Object_59",
+      "exteriorRole": "rear-window-divider",
+      "materialName": "rear_window_divider",
+      "material": 1,
+      "color": [
+        0.018,
+        0.022,
+        0.027
+      ],
+      "alpha": 1,
+      "paint": false,
+      "indexType": 2,
+      "triangles": 12,
+      "bounds": {
+        "min": [
+          -0.9269725686671841,
+          -0.7767215684329295,
+          0.9596785718349641
+        ],
+        "max": [
+          -0.8871150077594203,
+          0.7828455827650697,
+          1.2384524979494014
+        ]
+      }
     }
   ],
   "sourceBounds": {
@@ -3779,19 +4007,21 @@
       0.7043600082397461
     ]
   },
-  "runtimeBytes": 11342340,
+  "runtimeBytes": 11626736,
   "simplification": {
     "detailRatio": 0.035,
     "detailError": 0.0045,
     "externalPanelRatio": 0.25,
     "externalPanelError": 0.00012,
+    "rearPaintRatio": 0.36,
+    "rearPaintNormalWeight": 0.5,
     "grilleMeshPreserved": true,
     "refinedRearMaterials": [
       "Material__275",
       "Material__306",
       "Material__308"
     ],
-    "paintTriangles": 92555
+    "paintTriangles": 97485
   },
   "validation": {
     "finiteVertices": true,

@@ -29,13 +29,12 @@ function triangleDigest(parts) {
   return sha(hashes.sort().join(''));
 }
 
-test('G70 exterior refinement preserves original painted body, optics, wheels and glazing', () => {
-  // Frozen released 0d721f3 buffers. New paintable mirror caps are intentionally
-  // separate; none of the existing body/UV/lamp/wheel geometry may be altered.
-  const body = p => /^Paint/.test(p.materialName);
+test('G70 rear panel repair preserves all other painted bodywork, optics, wheels and glazing', () => {
+  // Remaining painted bodywork and optics retain their released vertex/UV buffers.
+  const body = p => /^Paint/.test(p.materialName) && !['Paint3', 'Paint5', 'Paint8'].includes(p.materialName);
   const optics = p => /^Material__(278|279|280|281|286|287|288|289|290|291|292|293|307|343|344|345|346)$|^window_glass|^Glass$/.test(p.materialName);
-  assert.equal(partDigest(model.primitives, body), '9594e4046bf65b86b87312bffd0db9334aae49395fd8e977d4800551c02524c5');
-  assert.equal(partDigest(model.fallbackPrimitives, body), 'e598a628f5852169006c5824f7f1d709a07fe94291419ef3601f57be7e524176');
+  assert.equal(partDigest(model.primitives, body), '65fa117b13afaba6258759cb6472e4c11b340582c2c6bf3ba3be2f9303092ad7');
+  assert.equal(partDigest(model.fallbackPrimitives, body), 'cefdf0efe3ae15882e06d772860b40615bd713bf236f772e8e0bf76e420de914');
   assert.equal(partDigest(model.primitives, optics), '3d87d17d52997b1434b2c1144282db2c5fed4ffc118b2ab0f6cbb03afb46d10d');
   assert.equal(partDigest(model.fallbackPrimitives, optics), '3b1b8187246869d73e3989dfe3465199db62ed51d721e4f9380b27e0d5aee98b');
   assert.equal(sha(JSON.stringify(model.textures)), '8d7a2a3e6960fb4024059e6654bb9a6820c68eb29d196fc9d6f700f379f87941');
@@ -68,6 +67,51 @@ for (const [label, parts] of [['main', model.primitives], ['fallback', model.fal
     assert(parts.filter(p => p.paint && !/^Paint/.test(p.materialName)).every(p => p.exteriorRole === 'mirror-cap'));
     assert(parts.some(p => /^chrome[34]$/.test(p.materialName) && p.exteriorRole === 'original'), 'Door handles/indicator trim remain separate');
   });
+  test(`G70 ${label} rear door division bars follow both panes just forward of the door handles`, () => {
+    const [bar]=roles(parts,'rear-window-divider'),glass=parts.find(p=>p.name==='Object_59');
+    assert(bar && !bar.paint && bar.sourcePart===glass.name && dark(bar));
+    const bytes=Buffer.from(bar.vertices,'base64'),v=new Float32Array(bytes.buffer,bytes.byteOffset,bytes.length/4);
+    for(const side of [-1,1]){
+      const points=[];
+      for(let i=0;i<v.length;i+=8)if(Math.sign(v[i+1])===side)points.push([v[i],v[i+2]]);
+      const bottom=Math.min(...points.map(p=>p[1])),top=Math.max(...points.map(p=>p[1]));
+      assert(top-bottom>.245 && top-bottom<.32,'division extends from the beltline to the roof seal');
+      // Verified against the 2019 brochure dimensioned side view and the 2018
+      // NYIAS studio photograph. The rear axle is at x=-1.28 m in the model.
+      for(const [x,z] of points){
+        const center=-.900-(z-.975)*.016/.277;
+        assert(Math.abs(x-center)<.0121,'24 mm wide, nearly vertical division bar');
+      }
+      assert(Math.min(...points.map(p=>p[0]))>-.94 && Math.max(...points.map(p=>p[0]))<-.88);
+    }
+  });
+  test(`G70 ${label} movable roof glass ends at the original seam ahead of painted rear metal`, () => {
+    const moving=roles(parts,'sunroof-glass')[0],fixed=roles(parts,'sunroof-front-glass')[0],seal=roles(parts,'sunroof-seal')[0];
+    const metal=parts.find(p=>p.name==='Object_30__original'),rail=parts.find(p=>p.name==='Object_24');
+    for(const glass of [moving,fixed]){
+      assert(glass.materialName==='sunroof_glazing'&&glass.material===1&&!glass.paint&&glass.alpha===1);
+      assert(glass.color.every(n=>n<.09));
+    }
+    assert(seal.material===2&&!seal.paint&&seal.color.every(n=>n<.04));
+    assert(metal.paint&&rail.paint);
+    assert(Math.abs(metal.bounds.max[0]+.6155)<.00001);
+    assert(Math.abs(moving.bounds.min[0]+.6095)<.00001,'6 mm gasket at the original rear groove');
+    assert(moving.bounds.max[0]>.195&&moving.bounds.max[0]<.202);
+    assert(fixed.bounds.min[0]>.15&&fixed.bounds.max[0]<.31);
+    const areas=parts.filter(p=>p.sourcePart==='Object_30').map(p=>{
+      const vb=Buffer.from(p.vertices,'base64'),ib=Buffer.from(p.indices,'base64');
+      const v=new Float32Array(vb.buffer,vb.byteOffset,vb.length/4),ix=new Uint16Array(ib.buffer,ib.byteOffset,ib.length/2);
+      let area=0;
+      for(let i=0;i<ix.length;i+=3){
+        const a=8*ix[i],b=8*ix[i+1],c=8*ix[i+2];
+        const u=[0,1,2].map(k=>v[b+k]-v[a+k]),w=[0,1,2].map(k=>v[c+k]-v[a+k]);
+        area+=.5*Math.hypot(u[1]*w[2]-u[2]*w[1],u[2]*w[0]-u[0]*w[2],u[0]*w[1]-u[1]*w[0]);
+      }
+      return area;
+    });
+    const area=areas.reduce((s,a)=>s+a,0),originalArea=label==='main'?1.44764148:1.44081723;
+    assert(Math.abs(area-originalArea)<.000001,'closed roof preserves the complete source surface');
+  });
 }
 
 test('G70 rear skirt keeps source mesh detail and dark exhaust cavities inside metallic lips', () => {
@@ -81,9 +125,9 @@ test('G70 rear skirt keeps source mesh detail and dark exhaust cavities inside m
   assert(roles(parts, 'rear-backing').every(dark));
 });
 
-test('G70 fallback regrouping preserves every original triangle instead of adding a heavier fallback', () => {
-  assert.equal(model.fallbackTriangles, 4689);
-  assert.equal(triangleDigest(model.fallbackPrimitives), 'e97acbca840053e0480f82894efcf53b2e74d64d0e74034c9f57d9a12537d711');
+test('G70 fallback preserves every original triangle outside the revised rear panels, roof and dividers', () => {
+  assert(model.fallbackTriangles < 6000);
+  assert.equal(triangleDigest(model.fallbackPrimitives.filter(p => !['Paint3','Paint5','Paint8','sunroof_glazing','sunroof_weatherstrip','rear_window_divider'].includes(p.materialName))), '6b31e6c76c1a59b4f2794b90f7416e9ff4b00d28d4cfbc8788ee498f73e6222d');
   assert.equal(triangleDigest(model.fallbackPrimitives.filter(p => p.materialName === 'chrome')), '1d9e9ed5d1609ffcff40313ad17fe76bac8852e6fcc144e9a7bd01291ae90bc4');
 });
 

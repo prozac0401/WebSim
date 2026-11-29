@@ -18,7 +18,7 @@
       1.99028480052948
     ]
   },
-  "triangles": 115476,
+  "triangles": 118240,
   "primitives": [
     {
       "indexType": 2,
@@ -493,7 +493,7 @@
           1.940178394317627
         ]
       },
-      "triangles": 8307,
+      "triangles": 11071,
       "name": "STARIA_COMMON",
       "materialName": "YAC",
       "color": [

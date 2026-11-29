@@ -9,13 +9,16 @@ const cache=new WeakMap();
 // fill colors, not measured factory pigments. No source pixels are recolored.
 const torresPhotoFill=Object.freeze({EBL:'#848283',WAA:'#cbccc7',GAO:'#575d58',ADL:'#6d737f',BAS:'#172747',LAK:'#27282a'});
 function prepare(data){
- if(!data||!Array.isArray(data.primitives)||!['avante_n','torres','g70'].includes(data.id))return data;
+ if(!data||!Array.isArray(data.primitives)||!['avante_n','torres','g70','g80'].includes(data.id))return data;
  if(cache.has(data))return cache.get(data);
  const body=p=>!p.wheel&&!p.drl&&!p.drlCover&&(data.id==='avante_n'
   ?p.materialName==='M_2022_Hyundai_Elantra_N_Ceramic_White'
   :['inferred-painted-roof','inferred-painted-hood'].includes(p.name));
  const parts=list=>list.map(p=>{
+  // The Genesis window appliques are opaque lacquered black trim.
+  if(data.id==='g80')return p.name==='82250T1000_1'&&p.materialName==='S_GARNISH_923'?{...p,material:2.25}:p;
   if(data.id==='g70'){
+   if(p.exteriorRole==='b-pillar'||p.exteriorRole==='rear-window-divider')return {...p,material:2.25};
    // Use the neutral satin values of the G80 grille and mouldings on the
    // separately modelled G70 brightwork. The black grille support, rubber
    // window seals and matte intake surround keep their source materials.

@@ -9,6 +9,7 @@ import path from 'node:path';
 import {createRequire} from 'node:module';
 import {gzipSync} from 'node:zlib';
 import {pathToFileURL,fileURLToPath} from 'node:url';
+import {preservePanelIndices} from './preserve-panel-indices.mjs';
 const require=createRequire(path.resolve('output/model-tools/package.json'));
 const {NodeIO}=await import(pathToFileURL(require.resolve('@gltf-transform/core')));
 const {ALL_EXTENSIONS}=await import(pathToFileURL(require.resolve('@gltf-transform/extensions')));
@@ -51,19 +52,41 @@ function save(id,primitives,source){
 function simplifyG80Paint(primitive) {
  const accessor=primitive.getIndices(),indices=accessor.getArray();
  const positions=primitive.getAttribute('POSITION').getArray(),normals=primitive.getAttribute('NORMAL').getArray();
- // The MY26 configurator packs the disconnected hood into this face range of
- // G80_25T_Body_Paint_Draco.glb (the original file hash is in SOURCES.json).
- if(indices.length!==409711*3)throw new Error('Recheck the G80 paint and hood assembly.');
- const hood=indices.subarray(387774*3,409675*3),hoodVertices=new Set(hood);
+ if(indices.length!==409711*3)throw new Error('Recheck the G80 exterior panels.');
+ // Face ranges of separate pressings in the pinned MY26 body assembly. Each
+ // extra index is the last face of that pressing in the exporter's final batch.
+ const sheets=[
+  {name:'rear bumper',first:23631,end:69948,extra:409693,weight:.50,ratio:.30},
+  // The fuel flap sits flush with the left quarter and carries the same reflected line.
+  {name:'fuel flap',first:79551,end:84451,weight:.48,ratio:.23},
+  {name:'left front fender',first:102770,end:121436,extra:409685,weight:.48,ratio:.23},
+  {name:'right front fender',first:121436,end:139728,extra:409684,weight:.48,ratio:.23},
+  {name:'right rear quarter',first:230673,end:281683,extra:409678,weight:.48,ratio:.23},
+  {name:'left rear quarter',first:301149,end:355230,extra:409676,weight:.48,ratio:.23},
+  {name:'hood',first:387774,end:409675,weight:.25,ratio:.22}
+ ];
  const [body]=MeshoptSimplifier.simplify(indices,positions,3,Math.floor(indices.length*.20/3)*3,.00045);
- const first=body.findIndex(i=>hoodVertices.has(i)),end=body.findLastIndex(i=>hoodVertices.has(i))+1;
- if(first<0 || !body.subarray(first,end).every(i=>hoodVertices.has(i)))throw new Error('G80 hood is no longer a separate panel.');
- // Position-only reduction spans curved longitudinal creases with broad,
- // flat triangles. Retain the manufacturer's normal field on this sheet.
- const [refined]=MeshoptSimplifier.simplifyWithAttributes(hood,positions,3,normals,3,[.25,.25,.25],null,
-   Math.floor(hood.length*.22/3)*3,.00045);
- const joined=new Uint32Array(body.length-(end-first)+refined.length);
- joined.set(body.subarray(0,first));joined.set(refined,first);joined.set(body.subarray(end),first+refined.length);
+ const panels=new Set(),refined=[];
+ for(const sheet of sheets){
+  const count=sheet.end-sheet.first,hasExtra=sheet.extra!==undefined;
+  const faces=new Uint32Array((count+(hasExtra?1:0))*3);
+  faces.set(indices.subarray(sheet.first*3,sheet.end*3));
+  if(hasExtra)faces.set(indices.subarray(sheet.extra*3,sheet.extra*3+3),count*3);
+  for(const i of faces)panels.add(i);
+  // Include normals in the error metric to retain the reflection across folds.
+  const [result]=MeshoptSimplifier.simplifyWithAttributes(faces,positions,3,normals,3,
+    [sheet.weight,sheet.weight,sheet.weight],null,Math.floor(faces.length*sheet.ratio/3)*3,.00045);
+  refined.push(result);
+ }
+ const other=[];
+ for(let i=0;i<body.length;i+=3){
+  const a=body[i],b=body[i+1],c=body[i+2],panel=panels.has(a);
+  if(panel!==panels.has(b)||panel!==panels.has(c))throw new Error('Recheck the boundary of the G80 exterior panels.');
+  if(!panel)other.push(a,b,c);
+ }
+ const joined=new Uint32Array(refined.reduce((count,faces)=>count+faces.length,other.length));
+ joined.set(other);let next=other.length;
+ for(const faces of refined){joined.set(faces,next);next+=faces.length;}
  accessor.setArray(joined);
  compactPrimitive(primitive);
 }
@@ -94,7 +117,20 @@ async function g80(){
 }
 async function ioniq5(){
  const doc=await io.read(path.join(dir,'ioniq5/IONIQ5-7.glb'));
- await doc.transform(weld(),simplify({simplifier:MeshoptSimplifier,ratio:.45,error:.00035}));
+ await doc.transform(weld());
+ const shell=doc.getRoot().listNodes().find(n=>n.getName()==='ExteriorBaseModel').getMesh();
+ const body=shell.listPrimitives().find(p=>p.getMaterial()?.getName()==='AtlasWhiteMatte');
+ const bodyPositions=body.getAttribute('POSITION').getArray();
+ // Four outer door sheets of the pinned MY26 stock GLB. Each front sheet
+ // has one additional face at the end of this shared paint primitive.
+ const doorRanges=[[2451,2762],[3093,3308],[4541,4848],[4848,5085],[6310,6311],[6312,6313]];
+ const simplifier={...MeshoptSimplifier,simplify(indices,positions,...options){
+   const result=MeshoptSimplifier.simplify(indices,positions,...options);
+   if(positions!==bodyPositions)return result;
+   if(indices.length!==6315*3)throw new Error('Recheck the IONIQ 5 door assembly.');
+   return [preservePanelIndices(indices,result[0],doorRanges),result[1]];
+ }};
+ await doc.transform(simplify({simplifier,ratio:.45,error:.00035}));
  const config=JSON.parse(fs.readFileSync(path.join(dir,'ioniq5/config.json'))),names=new Set(config.options[0].visibleObjs.map(n=>config.objectNames[n]||n)),primitives=[];
  for(const node of doc.getRoot().listNodes()){
   if(!node.getMesh()||!names.has(node.getName()))continue;
@@ -110,4 +146,7 @@ async function ioniq5(){
  }
  save('ioniq5',primitives,{kind:'manufacturer-mesh',label:'Hyundai IONIQ 5 · 공식 3D 외관',url:'https://www.hyundai.com/au/en/cars/eco/ioniq5',configuration:'Official 2026 IONIQ 5 stock exterior; excludes N-Line/premium alternative parts.'});
 }
-await g80();await ioniq5();
+const requested=process.argv[2];
+if(requested&&!['g80','ioniq5'].includes(requested))throw new Error('Expected g80 or ioniq5.');
+if(!requested||requested==='g80')await g80();
+if(!requested||requested==='ioniq5')await ioniq5();

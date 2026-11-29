@@ -49,6 +49,7 @@ node evolving_vehicles_2/assets/models/build-kia-models.mjs
 - `build-models.mjs`: 활성 G80 부품 연결 정보와 IONIQ 5 기본 구성을 사용해 `g80-runtime.js`, `ioniq5-runtime.js`를 생성한다.
 - `build-extra-models.mjs`: SANTA FE 기본 사양과 STARIA 라운지 하이브리드 구성만 선택해 `santafe-runtime.js`, `staria-runtime.js`를 생성한다. 정점·인덱스 유효성, 실차 치수 범위, 지면 높이, 전방 램프 +X / 후방 차체 -X 방향을 검사한다.
 - `build-kia-models.mjs`: 보존한 Kia India Carnival PlayCanvas 원본과 Edenauto/Metasense Picanto GLB로 `carnival-runtime.js`, `morning-runtime.js`를 생성한다. 텍스처는 중복을 제거하고 `textureIndex`로 참조한다.
+- `build-extra-models.mjs santafe`는 전면 번호판 양옆 범퍼의 원본 면을 복원한 뒤 21인치 휠 옵션까지 묶는다. `staria`는 앞문과 슬라이딩 도어, `build-models.mjs ioniq5`는 네 도어, `build-models.mjs g80`은 후드, 뒤 범퍼, 앞 휀더와 뒤 쿼터패널의 곡면을 보존한다. `build-kia-models.mjs`도 `carnival` 또는 `morning`을 인자로 받아 해당 차만 다시 생성할 수 있다.
 - `*-runtime-summary.json`: 실행 파일의 구성·삼각형 수·범위와 부품 메타데이터를 기록한다. 추가 모델의 요약에는 선택 그룹과 수치 검증 결과도 포함된다.
 
 실행 파일은 **JSON을 gzip으로 압축한 뒤 base64로 담아 `ManufacturerModels.registerCompressed(...)`를 호출**한다. JSON에는 정점·법선·UV·인덱스, 재질 정보와 필요한 내장 텍스처가 들어 있다. `manufacturer-models.js`가 브라우저의 `DecompressionStream('gzip')`으로 복원한 뒤 레지스트리에 등록한다. 차종별 `ManufacturerModels.load(id)`로 필요한 실행 파일을 읽고 완료를 기다리며, 모든 모델을 초기 화면에서 한꺼번에 풀지 않는다. 원본 GLB나 원격 텍스처를 실행 중에 다시 요청하지 않으며 로컬 `file://`에서도 동작한다.

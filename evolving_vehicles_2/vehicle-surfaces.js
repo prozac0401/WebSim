@@ -8,7 +8,7 @@ const rgb=hex=>{
  const s=String(hex||'#899ba7').replace('#','');const t=s.length===3?s.split('').map(c=>c+c).join(''):s;
  const n=parseInt(t,16);return Number.isFinite(n)?[(n>>16&255)/255,(n>>8&255)/255,(n&255)/255]:[.5,.6,.65];
 };
-const materials={'indicator-diffuser':-1,paint:0,glass:1,rubber:2,chrome:3,light:4,interior:2,plastic:2};
+const materials={'indicator-diffuser':-1,'gloss-black':2.25,paint:0,glass:1,rubber:2,chrome:3,light:4,interior:2,plastic:2};
 const defaultBrakeTint=[1,.18,.06];
 class VehicleSurfaces {
  constructor(onUpdate, sunsetLighting, worldSurface) {
@@ -85,6 +85,14 @@ class VehicleSurfaces {
       c=base*(.30+.20*ndl)+env*(.46+.30*fres)+vec3(.40)*pow(max(0.0,dot(N,H)),82.0);
      }
      else if(material>2.5){c=base*(.32+.38*ndl)+vec3(.50)*pow(max(0.0,dot(N,H)),90.0)+vec3(.25)*fres;}
+     else if(material>2.15){
+      // Piano-black pillar lacquer follows the viewer and sky independently of body paint.
+      vec3 R=reflect(-V,N);
+      vec3 env=${sunsetLighting ? 'sunsetReflection(R,115.0)' : 'mix(vec3(.035,.043,.048),vec3(.60,.69,.78),smoothstep(-.08,.12,R.z))'};
+      float horizon=1.0-smoothstep(.005,.105,abs(R.z-.025));
+      c=base*(.21+.13*ndl)+env*(.15+.45*fres+.20*horizon);
+      c+=vec3(.25,.23,.21)*pow(max(0.0,dot(R,${sunsetLighting ? 'uSunDirection' : 'L'})),130.0);
+     }
      else if(material>1.5){c=base*(.52+.48*ndl);}
      else if(material>.5){
       vec3 R=reflect(-V,N);float horizon=smoothstep(-.12,.22,R.z);
@@ -129,7 +137,8 @@ class VehicleSurfaces {
         // Under the clear layer, reflected asphalt attenuates the pigment
         // while the bright horizon runs across panels as their normals turn.
         // All terms use the same world reflection as the sky and sun above.
-        float polish=coat*(1.0+.25*max(0.0,uPaint.w-1.0));
+        // The M2's dedicated enhanced coat retains its full calibrated response.
+        float polish=coat*(uPaint.w>1.0?1.0+.25*(uPaint.w-1.0):.5);
         float skyline=smoothstep(-.065,.045,R.z);
         float horizonBand=skyline*(1.0-smoothstep(.045,.32,R.z));
         c*=1.0-polish*mix(.30,.10,skyline);

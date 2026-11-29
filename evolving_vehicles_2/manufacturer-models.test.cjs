@@ -250,3 +250,56 @@ test('community meshes use their decoded source geometry in Canvas without a sub
   }
   assert.equal(isolated.fallbackCalls(), 0);
 });
+
+test('G80 fenders, quarters and both models’ plate surrounds follow the factory reflection directions', () => {
+  // Factory source probes in metres. Cast from the front, back or side to
+  // sample the exposed skin, including the rounded lip and the outer returns.
+  function check(part, outward, probes, axis = 0) {
+    const horizontal = axis === 0 ? 1 : 0;
+    const v = part.vertices, indices = part.indices;
+    for (const [y, z, x, nx, ny, nz] of probes) {
+      let depth = -Infinity, alignment = 0;
+      for (let i = 0; i < indices.length; i += 3) {
+        const a = indices[i] * 8, b = indices[i + 1] * 8, c = indices[i + 2] * 8;
+        const ay = v[a+horizontal] - v[c+horizontal], az = v[a+2] - v[c+2];
+        const by = v[b+horizontal] - v[c+horizontal], bz = v[b+2] - v[c+2];
+        const det = ay * bz - az * by;
+        if (Math.abs(det) < 1e-12) continue;
+        const dy = y - v[c+horizontal], dz = z - v[c+2];
+        const u = (dy * bz - dz * by) / det, w = (ay * dz - az * dy) / det;
+        if (u < 0 || w < 0 || u + w > 1) continue;
+        const sample = k => u * v[a+k] + w * v[b+k] + (1-u-w) * v[c+k];
+        const d = outward * sample(axis);
+        if (d <= depth) continue;
+        depth = d;
+        const normal = [sample(3), sample(4), sample(5)];
+        alignment = (normal[0]*nx + normal[1]*ny + normal[2]*nz) / Math.hypot(...normal);
+      }
+      const location = part.name + ' at ' + [y, z];
+      assert.ok(Math.abs(depth - outward*x) < .0015, location + ' source surface position');
+      assert.ok(alignment > Math.cos(2*Math.PI/180), location + ' source normal within two degrees');
+    }
+  }
+  for (const side of [1, -1]) {
+    const name = side === 1 ? '71122P6000_001' : '71122P6000_002';
+    const part = registry.api.get('santafe').primitives.find(p => p.name === name);
+    check(part, 1, [
+      [.310, .520, 2.3987, .9968, .0796, -.0037], [.410, .520, 2.3885, .9914, .1305, -.0062],
+      [.510, .600, 2.3707, .9730, .2305, .0152], [.685, .635, 2.2840, .8319, .5543, .0271]
+    ].map(([y,z,x,nx,ny,nz]) => [side*y,z,x,nx,side*ny,nz]));
+  }
+  const g80 = registry.api.get('g80').primitives.find(p => p.name === 'model_body_paint');
+  check(g80, -1, [
+    [-.28,.56,-2.4599,-.9850,-.0429,.1673], [-.59,.60,-2.4506,-.9258,-.1872,.3285],
+    [-.10,.65,-2.4973,-.9701,-.0299,.2407], [.060,.65,-2.4986,-.9714,.0192,.2367],
+    [.530,.60,-2.4616,-.9634,.1591,.2157], [.740,.525,-2.3884,-.7121,.6999,-.0558]
+  ]);
+  check(g80, 1, [
+    [1.455,.927,.8156,.0970,.4085,.9076], [1.175,.896,.8898,.0237,.6996,.7141],
+    [-1.390,.910,.8964,-.0180,.4073,.9131], [-1.335,.910,.8987,-.0116,.4164,.9091]
+  ], 1);
+  check(g80, -1, [
+    [1.455,.927,-.8155,.1004,-.4358,.8944], [1.315,.927,-.8414,.0693,-.5149,.8544],
+    [-1.830,.948,-.7936,-.0933,-.8322,.5466], [-2.050,.796,-.8592,-.2100,-.9527,.2195]
+  ], 1);
+});
