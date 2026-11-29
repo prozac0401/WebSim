@@ -207,6 +207,7 @@
       this.width=900;this.height=565;this.dpr=1;this.mode='overview';this.yaw=-.42;this.pitch=.90;this.zoomLevel=1;
       this.followYaw=0;this.watch=0;this._followState=null;this._classicFollowState=null;this.markerPositions=[];this.meshCache=new Map();this.pointers=new Map();this.listeners=[];
       this.panOffset={x:0,y:0,z:0};this.interactionMode='orbit';
+      this.motionPreference = root.matchMedia?.('(prefers-reduced-motion: reduce)');
       this.canvas.style.touchAction='none';this.canvas.style.cursor='grab';
       if (root.Image) {
         this.clouds = new root.Image();
@@ -1166,12 +1167,49 @@
         this._queue({vertices:arrow.vertices,fill:guidance.fill,stroke:guidance.fill,width:.45,priority:2,topSurface:true},camera,queue);
       }
     }
-    render({watch=this.watch,mode=this.mode,showLine=false}={}){
+    _drawRoadMotionBlur(camera, car, pose) {
+      if (!this._isFollowView() || !pose || !(car.speed > 60 / 3.6) ||
+          car.finished || car.dnf || this.motionPreference?.matches) return false;
+      // Project the forward road tangent to infinity. Fading towards side views
+      // keeps a radial smear from pointing the wrong way while orbiting.
+      const yaw = camera.yaw - pose.angle;
+      const forward = Math.sin(yaw), grade = pose.grade || 0;
+      const depth = forward * camera.cosPitch - grade * camera.sinPitch;
+      if (forward < .85 || depth < .5) return false;
+      const strength = clamp((car.speed * 3.6 - 60) / 85, 0, 1) * clamp((forward - .85) / .12, 0, 1);
+      const focusX = camera.cx + Math.cos(yaw) * camera.f / depth;
+      const focusY = camera.cy - (forward * camera.sinPitch + grade * camera.cosPitch) * camera.f / depth;
+      const w = this.width, h = this.height;
+      const top = Math.ceil(Math.max(h * .50, focusY));
+      if (top >= h - 1 || strength < .03) return false;
+      // Keep both the copy and composite below the horizon. Buffer dimensions
+      // depend only on the viewport so hills never trigger a canvas reallocation.
+      const scale = Math.min(.5, 480 / w, 270 / h);
+      const bw = Math.max(1, Math.round(w * scale)), bh = Math.max(1, Math.ceil(h * .5 * scale));
+      if (!this.roadBlurCanvas) {
+        this.roadBlurCanvas = (this.canvas.ownerDocument || root.document).createElement('canvas');
+        this.roadBlurContext = this.roadBlurCanvas.getContext('2d', {alpha:false});
+      }
+      const buffer = this.roadBlurCanvas;
+      if (!this.roadBlurContext) return false;
+      if (buffer.width !== bw) buffer.width = bw;
+      if (buffer.height !== bh) buffer.height = bh;
+      const sy = Math.round(top * this.dpr);
+      this.roadBlurContext.drawImage(this.canvas, 0, sy, this.canvas.width, this.canvas.height - sy, 0, 0, bw, bh);
+      const spread = (2 + 2 * strength) / Math.max(w / 2, h - focusY, 1);
+      const ctx = this.ctx;
+      ctx.save();
+      ctx.globalAlpha = .28 * strength;
+      ctx.drawImage(buffer, -focusX * spread, top + (top - focusY) * spread, w * (1 + spread), (h - top) * (1 + spread));
+      ctx.restore();
+      return true;
+    }
+    render({watch=this.watch,mode=this.mode,showLine=false,motionBlur=false}={}){
       this.guidanceArrows=[];
-      if(!this.race){this.markerPositions=[];return;}
+      if(!this.race){this.markerPositions=[];return false;}
       if(mode!==this.mode)this.setView(mode);
       this.markerPositions=[];
-      const car=this.race.cars.find(c=>c.id===watch)||this.race.cars[0];if(!car)return;
+      const car=this.race.cars.find(c=>c.id===watch)||this.race.cars[0];if(!car)return false;
       this.watch=car.id;
       const ctx=this.ctx;ctx.setTransform(this.dpr,0,0,this.dpr,0,0);const camera=this._camera(car);this._lastCamera=camera;
       const sun=this._background(camera),queue=[];
@@ -1203,9 +1241,10 @@
       this._startLine(camera,queue);
       if(showLine&&this.mode!=='pits'&&(!car.entry||car.entry.phase==='timed'))this._queueRacingGuidance(car,camera,queue);
       const world=this._paintWorld(queue,camera,useStatic);
-      if(sun)this._drawVisibleFlare(sun,world,queue);
       const sample=root.DrivingPose?.sampleCar?.(this.race,car)||root.DrivingPose?.sample(this.race,car.distance)||this.race.sampleForCar?.(car,car.distance)||this.race.sample(car.distance);
       const position=this._displayPose(sample,car),view=this._project(point(position.x,position.y,(position.elevation??position.z)+.7),camera);
+      const blurred = motionBlur && this._drawRoadMotionBlur(camera,car,position);
+      if(sun)this._drawVisibleFlare(sun,world,queue);
       if(view&&view.x>-120&&view.x<this.width+120&&view.y>-120&&view.y<this.height+120){
         const mesh=this._mesh(car);
         this._drawVehicle({car,mesh,position},camera);
@@ -1213,6 +1252,7 @@
       }
       if(!this._isFollowView()&&this.mode!=='eau-rouge'&&this.mode!=='pits')this._inset(car);
       this._compass(camera);this._caption();
+      return blurred;
     }
     _label(car,view,mesh){
       const ctx=this.ctx,length=mesh.length*view.scale,label=(car.speed*3.6).toFixed(0)+' km/h';
