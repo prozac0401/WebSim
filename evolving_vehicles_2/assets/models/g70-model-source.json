@@ -32,15 +32,16 @@
     "mainTriangles": 316386,
     "paintTriangles": 99655,
     "fallbackTriangles": 5948,
-    "runtimeBytes": 11716084,
-    "runtimeSha256": "94857927e9dd5a5a63ac65c3c5a7daf298e89336183f05445d8a1c4088d1ef68",
-    "quality": "Main mesh preserves the original 33,915-triangle grille lattice. Exterior chrome, mirror/pillar pieces and rear exhaust/diffuser use ratio 0.25 / relative error 0.00012. Rear bumper Paint3 and trunk Paint5 use normal-aware simplification on both mesh levels, retaining the original plate recess and lid edge. The trunk recess crown is fitted to the original depth, with original vertices and perimeter folds retained. Both rear side window dividers follow their glazing. Original roof grooves define the closed front sunroof, narrow front glass and seal while the rear roof and side rails retain paint. Roof rails and glazing use normal-aware simplification, and surrounding upper-body panels are joined along shared original edges. The exterior B-pillar normals follow their original surfaces. Original lamp/wheel/glass geometry and textures are preserved. The Canvas fallback has lower grille fidelity.",
+    "runtimeBytes": 11713800,
+    "runtimeSha256": "963986013a9191200a7755a0a682f987bf8c2f15692ff07137c2fb06320407ea",
+    "quality": "Main mesh preserves the original 33,915-triangle grille lattice and separates the polished crest from the lower intakes. Exterior chrome, mirror/pillar pieces and rear exhaust/diffuser use ratio 0.25 / relative error 0.00012. Rear bumper Paint3 and trunk Paint5 use normal-aware simplification on both mesh levels, retaining the original plate recess and lid edge. The trunk recess crown is fitted to the original depth, with original vertices and perimeter folds retained. Both rear side window dividers follow their glazing. Original roof grooves define the closed front sunroof, narrow front glass and seal while the rear roof and side rails retain paint. Roof rails and glazing use normal-aware simplification, and surrounding upper-body panels are joined along shared original edges. The exterior B-pillar normals follow their original surfaces. Original lamp/wheel/glass geometry and textures are preserved. The Canvas fallback has lower grille fidelity.",
     "validation": "Source-position and normal regression tests, unchanged exterior buffers, both divider meshes and same-angle WebGL captures of the rear and both flanks.",
     "rearWindowReference": {
       "dimensionedProfile": "https://www.auto-brochures.com/makes/genesis/G70/Genesis_int%20G70_2019.pdf#page=26",
       "genesisNYIAS2018Photo26": "https://content.presspage.com/uploads/2934/3b3e1271-1c81-4393-8660-438350510b43/180328-genesispremieresthe2019g70atthenewyorkinternationalautoshow-26.jpg"
     },
-    "sunroofReference": "https://www.auto-brochures.com/makes/genesis/G70/Genesis_int%20G70_2019.pdf#page=23"
+    "sunroofReference": "https://www.auto-brochures.com/makes/genesis/G70/Genesis_int%20G70_2019.pdf#page=23",
+    "grilleReference": "https://www.genesis.com/kr/ko/support/pr-center/detail.html?seq=0000000180"
   },
   "visualReferences": {
     "purpose": "Pre-facelift identity and selective finish/detail review; independent artist geometry retained, not manufacturer CAD.",

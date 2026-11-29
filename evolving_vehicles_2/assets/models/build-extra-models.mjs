@@ -10,6 +10,8 @@ import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { preservePanelIndices } from './preserve-panel-indices.mjs';
+import { santaFeArchCladding } from './santafe-arch-cladding.mjs';
+import { refineSantaFePaintedArches } from './santafe-painted-wheel-arches.mjs';
 const require = createRequire(path.resolve('output/model-tools/package.json'));
 const { NodeIO } = await import(pathToFileURL(require.resolve('@gltf-transform/core')));
 const { ALL_EXTENSIONS } = await import(pathToFileURL(require.resolve('@gltf-transform/extensions')));
@@ -38,9 +40,15 @@ const definitions = [
     expectedLength: [4.75, 4.95], expectedHeight: [1.70, 1.88],
     // The lower fascia around the plate and the side intakes is one outer
     // sheet per side. Preserve the rounded lip and its original shading normals.
-    panels: ['71122P6000_001', '71122P6000_002'].map(node => ({
-      node, material: 'ZGE', sourceFaces: 135708, ranges: [[24030, 26537]]
-    })),
+    panels: [
+      ...['71122P6000_001', '71122P6000_002'].map(node => ({
+        node, material: 'ZGE', sourceFaces: 135708, ranges: [[24030, 26537]], paintedArches: true
+      })),
+      ...['71122P6000_001.001', '71122P6000_001.003'].map(node => ({
+        node, material: 'ZGE', paintedArches: true
+      })),
+      ...santaFeArchCladding
+    ],
     frontNode: /Headlamp_Front/, rearNode: /^rearlamp_set1_housing/
   },
   {
@@ -202,9 +210,10 @@ for (const definition of definitions.filter(d => !requested || d.id === requeste
     const panel = panels.get(primitive);
     const simplifier = panel ? {
       simplify(indices, ...options) {
-        assert.equal(indices.length, panel.sourceFaces * 3, 'Recheck source faces of ' + panel.node);
+        if(panel.sourceFaces)assert.equal(indices.length, panel.sourceFaces * 3, 'Recheck source faces of ' + panel.node);
         const [reduced, error] = MeshoptSimplifier.simplify(indices, ...options);
-        return [preservePanelIndices(indices, reduced, panel.ranges), error];
+        const retained = panel.ranges ? preservePanelIndices(indices, reduced, panel.ranges) : reduced;
+        return [panel.paintedArches ? refineSantaFePaintedArches(panel.node, primitive, indices, retained, MeshoptSimplifier) : retained, error];
       }
     } : MeshoptSimplifier;
     simplifyPrimitive(primitive, { simplifier, ratio: .3, error: .00045 });

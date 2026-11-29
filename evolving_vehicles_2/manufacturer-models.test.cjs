@@ -48,6 +48,38 @@ function readGLBJSON(relative) {
   return json;
 }
 
+function checkFactorySurface(part, outward, probes, axis = 0, depthLimit = .0015, angleLimit = 2) {
+  const horizontal = axis === 0 ? 1 : 0;
+  const v = part.vertices, indices = part.indices;
+  for (const [y, z, x, nx, ny, nz] of probes) {
+    let depth = -Infinity, alignment = 0;
+    for (let i = 0; i < indices.length; i += 3) {
+      const a = indices[i] * 8, b = indices[i + 1] * 8, c = indices[i + 2] * 8;
+      const ay = v[a+horizontal] - v[c+horizontal], az = v[a+2] - v[c+2];
+      const by = v[b+horizontal] - v[c+horizontal], bz = v[b+2] - v[c+2];
+      const det = ay * bz - az * by;
+      if (Math.abs(det) < 1e-12) continue;
+      const dy = y - v[c+horizontal], dz = z - v[c+2];
+      const u = (dy * bz - dz * by) / det, w = (ay * dz - az * dy) / det;
+      if (u < 0 || w < 0 || u + w > 1) continue;
+      const sample = k => u * v[a+k] + w * v[b+k] + (1-u-w) * v[c+k];
+      const d = outward * sample(axis);
+      if (d <= depth) continue;
+      depth = d;
+      if (x === undefined) continue;
+      const normal = [sample(3), sample(4), sample(5)];
+      alignment = (normal[0]*nx + normal[1]*ny + normal[2]*nz) / Math.hypot(...normal);
+    }
+    const location = part.name + ' at ' + [y, z];
+    if (x === undefined) {
+      assert.equal(depth, -Infinity, location + ' open door gap');
+      continue;
+    }
+    assert.ok(Math.abs(depth - outward*x) < depthLimit, location + ' source surface position');
+    assert.ok(alignment > Math.cos(angleLimit*Math.PI/180), location + ' source shading normal');
+  }
+}
+
 let registry;
 test('MX5 outer door skin retains every triangle and its true shut line on both sides',()=>{
   let raw;
@@ -58,18 +90,35 @@ test('MX5 outer door skin retains every triangle and its true shut line on both 
   for(const name of ['71122P6000_001','71122P6000_002']){
     const p=parts.find(a=>a.name===name),original=raw.primitives.find(a=>a.name===name);
     const packed=Buffer.from(original.vertices,'base64'),v=new Float32Array(packed.buffer,packed.byteOffset,packed.length/4);
-    const order=Buffer.from(original.indices,'base64'),ix=new Uint16Array(order.buffer,order.byteOffset,order.length/2);
+    const order=Buffer.from(original.indices,'base64'),Index=original.indexType===2?Uint16Array:Uint32Array;
+    const ix=new Index(order.buffer,order.byteOffset,order.length/Index.BYTES_PER_ELEMENT);
     assert.equal(p.indices.length,ix.length);assert.deepEqual(p.vertices.subarray(0,v.length),v);
-    let corrected=0;
     for(let i=0;i<ix.length;i++){
       if(ix[i]===p.indices[i])continue;
-      const a=ix[i]*8,b=p.indices[i]*8;corrected++;
+      const a=ix[i]*8,b=p.indices[i]*8;
       for(const k of [0,1,2,6,7])assert.equal(p.vertices[b+k],v[a+k]);
       assert.ok(v[a]>-.118&&v[a]<-.059&&Math.abs(v[a+1])>.85&&v[a+2]>.54&&v[a+2]<1.179);
       assert.ok(Math.abs(v[a+3])>.045&&Math.abs(p.vertices[b+3])<.015,'outer panel follows its measured longitudinal tangent');
       assert.ok(Math.abs(Math.hypot(...p.vertices.subarray(b+3,b+6))-1)<1e-5);
     }
-    assert.ok(corrected>80&&corrected<130,'only the long skin triangles beside the folded edges');
+    // Compare the bank on each door and the air gap between them with transverse
+    // sections of the full Hyundai SantaFe-2.glb, independent of triangle count.
+    const side=name==='71122P6000_001'?1:-1;
+    const sections=[
+      [-.081,.63,.942976,-.006474,.994759,-.102044], [-.076,.63],
+      [-.071,.63,.943047,-.004814,.994964,-.100115],
+      [-.086,.72,.949503,-.004992,.999953,-.008293],
+      [-.074,.72,.949563,-.072164,.997323,-.011838], [-.070,.72,.949564,-.004026,.999942,-.009982],
+      [-.091,.85,.948371,-.004241,.999494,.031537], [-.080,.85],
+      [-.078,.85,.948294,-.436731,.899513,.011918], [-.071,.85,.948374,-.002955,.999488,.031858],
+      [-.095,1.0,.937194,-.001588,.991334,.131355], [-.088,1.0],
+      [-.080,1.0,.937202,-.000274,.991153,.132727],
+      [-.109,1.14,.904985,.003957,.943243,.332081], [-.100,1.14],
+      [-.090,1.14,.904894,.005975,.941817,.336074],
+      [-.079,.694,.947773,.674881,.737004,-.036879] // rounded, inward-facing return
+    ];
+    checkFactorySurface(p,side,sections.map(([x,z,y,nx,ny,nz])=>
+      y===undefined?[x,z]:[x,z,side*y,nx,side*ny,nz]),1,.0003,.65);
   }
 });
 before(async () => {
@@ -254,42 +303,16 @@ test('community meshes use their decoded source geometry in Canvas without a sub
 test('G80 fenders, quarters and both models’ plate surrounds follow the factory reflection directions', () => {
   // Factory source probes in metres. Cast from the front, back or side to
   // sample the exposed skin, including the rounded lip and the outer returns.
-  function check(part, outward, probes, axis = 0) {
-    const horizontal = axis === 0 ? 1 : 0;
-    const v = part.vertices, indices = part.indices;
-    for (const [y, z, x, nx, ny, nz] of probes) {
-      let depth = -Infinity, alignment = 0;
-      for (let i = 0; i < indices.length; i += 3) {
-        const a = indices[i] * 8, b = indices[i + 1] * 8, c = indices[i + 2] * 8;
-        const ay = v[a+horizontal] - v[c+horizontal], az = v[a+2] - v[c+2];
-        const by = v[b+horizontal] - v[c+horizontal], bz = v[b+2] - v[c+2];
-        const det = ay * bz - az * by;
-        if (Math.abs(det) < 1e-12) continue;
-        const dy = y - v[c+horizontal], dz = z - v[c+2];
-        const u = (dy * bz - dz * by) / det, w = (ay * dz - az * dy) / det;
-        if (u < 0 || w < 0 || u + w > 1) continue;
-        const sample = k => u * v[a+k] + w * v[b+k] + (1-u-w) * v[c+k];
-        const d = outward * sample(axis);
-        if (d <= depth) continue;
-        depth = d;
-        const normal = [sample(3), sample(4), sample(5)];
-        alignment = (normal[0]*nx + normal[1]*ny + normal[2]*nz) / Math.hypot(...normal);
-      }
-      const location = part.name + ' at ' + [y, z];
-      assert.ok(Math.abs(depth - outward*x) < .0015, location + ' source surface position');
-      assert.ok(alignment > Math.cos(2*Math.PI/180), location + ' source normal within two degrees');
-    }
-  }
   for (const side of [1, -1]) {
     const name = side === 1 ? '71122P6000_001' : '71122P6000_002';
     const part = registry.api.get('santafe').primitives.find(p => p.name === name);
-    check(part, 1, [
+    checkFactorySurface(part, 1, [
       [.310, .520, 2.3987, .9968, .0796, -.0037], [.410, .520, 2.3885, .9914, .1305, -.0062],
       [.510, .600, 2.3707, .9730, .2305, .0152], [.685, .635, 2.2840, .8319, .5543, .0271]
     ].map(([y,z,x,nx,ny,nz]) => [side*y,z,x,nx,side*ny,nz]));
   }
   const g80 = registry.api.get('g80').primitives.find(p => p.name === 'model_body_paint');
-  check(g80, -1, [
+  checkFactorySurface(g80, -1, [
     // Fit a tangent plane to 20 mm patches of the full-resolution shell. The
     // stored vertex normals near the plate recess include the folded shoulder.
     [-.28,.56,-2.45993,-.96669,-.06009,.24880], [.28,.56,-2.45991,-.96726,.04812,.24918],
@@ -301,7 +324,7 @@ test('G80 fenders, quarters and both models’ plate surrounds follow the factor
     [-.10,.65,-2.4973,-.9701,-.0299,.2407], [.060,.65,-2.4986,-.9714,.0192,.2367],
     [.530,.60,-2.4616,-.9634,.1591,.2157], [.740,.525,-2.3884,-.7121,.6999,-.0558]
   ]);
-  check(g80, 1, [
+  checkFactorySurface(g80, 1, [
     [1.455,.927,.8156,.0970,.4085,.9076], [1.175,.896,.8898,.0237,.6996,.7141],
     [-1.390,.910,.8964,-.0180,.4073,.9131], [-1.335,.910,.8987,-.0116,.4164,.9091],
     // Rear door and quarter on either side of the top of the wheel opening.
@@ -309,7 +332,7 @@ test('G80 fenders, quarters and both models’ plate surrounds follow the factor
     [-1.1425,.750,.94874,.08954,.98450,.15080], [-1.125,.765,.94526,.05327,.99011,.12979],
     [-1.210,.785,.94701,.06850,.97032,.23192], [-1.300,.800,.94781,.04052,.94709,.31841]
   ], 1);
-  check(g80, -1, [
+  checkFactorySurface(g80, -1, [
     [1.455,.927,-.8155,.1004,-.4358,.8944], [1.315,.927,-.8414,.0693,-.5149,.8544],
     [-1.830,.948,-.7936,-.0933,-.8322,.5466], [-2.050,.796,-.8592,-.2100,-.9527,.2195],
     [-1.190,.750,-.95145,.01381,-.99978,.01565], [-1.210,.785,-.94714,.06691,-.97161,.22695],

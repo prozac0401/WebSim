@@ -146,3 +146,11 @@ test('black pillar lacquer follows the viewer independently of the body finish',
   assert.deepEqual(colors(matte), [sky,ground]);
   assert.ok(rgb(sky)[2] > rgb(ground)[2] + 15);
 });
+
+test('the crest chrome reflects the sky across its bevels while the grille backing stays dark', () => {
+  const panel = [{x:0,y:-1,z:0},{x:0,y:1,z:0},{x:0,y:0,z:3}];
+  const eyes = [{x:10,y:0,z:0},{x:10,y:0,z:5}];
+  const [sky, road] = eyes.map(eye => rgb(lighting.shadeVehicle('#d6dbe0','polished-chrome',panel,eye)));
+  assert(sky.every((v,i)=>v>road[i]+110));
+  for(const eye of eyes)assert.equal(lighting.shadeVehicle('#050607','trim',panel,eye),'#050607');
+});

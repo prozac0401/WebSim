@@ -18,7 +18,7 @@
       1.78095644665882
     ]
   },
-  "triangles": 326560,
+  "triangles": 353098,
   "primitives": [
     {
       "indexType": 2,
@@ -169,7 +169,7 @@
           1.714067995082587
         ]
       },
-      "triangles": 42602,
+      "triangles": 48205,
       "name": "71122P6000_001",
       "materialName": "ZGE",
       "color": [
@@ -196,7 +196,7 @@
           1.2210200424306095
         ]
       },
-      "triangles": 4651,
+      "triangles": 6484,
       "name": "71122P6000_001.001",
       "materialName": "ZGE",
       "color": [
@@ -223,7 +223,7 @@
           1.2210200424306095
         ]
       },
-      "triangles": 2567,
+      "triangles": 2872,
       "name": "71122P6000_001.003",
       "materialName": "ZGE",
       "color": [
@@ -250,7 +250,7 @@
           1.714067995082587
         ]
       },
-      "triangles": 42602,
+      "triangles": 48205,
       "name": "71122P6000_002",
       "materialName": "ZGE",
       "color": [
@@ -2680,7 +2680,7 @@
           0.57266467763111
         ]
       },
-      "triangles": 1962,
+      "triangles": 3030,
       "name": "fender_caligraphy_010",
       "materialName": "E_Cladding_Black_A_2.001",
       "color": [
@@ -2707,7 +2707,7 @@
           0.57266467763111
         ]
       },
-      "triangles": 1962,
+      "triangles": 3030,
       "name": "fender_caligraphy_014",
       "materialName": "E_Cladding_Black_A_2.001",
       "color": [
@@ -2811,11 +2811,11 @@
         ],
         "max": [
           2.408343553543091,
-          0.9509381055831909,
+          0.9512328505516052,
           0.8805515165440738
         ]
       },
-      "triangles": 8737,
+      "triangles": 14260,
       "name": "Object101",
       "materialName": "E_Cladding_Black_A_1.001",
       "color": [
@@ -2941,7 +2941,7 @@
       "bounds": {
         "min": [
           -2.420419454574585,
-          -0.9509381055831909,
+          -0.9512328505516052,
           0.28075092984363437
         ],
         "max": [
@@ -2950,7 +2950,7 @@
           0.8805515165440738
         ]
       },
-      "triangles": 8599,
+      "triangles": 14134,
       "name": "Object143",
       "materialName": "E_Cladding_Black_A_1.001",
       "color": [

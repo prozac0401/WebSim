@@ -116,6 +116,39 @@ test('G70 both roof rails, roof-side curves and glass perimeter retain source no
   }
 });
 
+test('Santa Fe front and rear wheel openings retain their factory paint crowns, door ends and fuel flap',()=>{
+  const model=parts('santafe');
+  // Lateral rays measured on Hyundai's full SantaFe-2.glb. Each row is
+  // forward X, height, outer depth (metres), then the outward unit normal.
+  const body=[
+    [1.889,.792,.935292,.080542,.996084,.036464], // bumper end
+    [1.736,.882,.940390,.063754,.935077,.348665], // fender leading press
+    [1.500,.885,.946466,.019179,.998915,.042449], // horizontal front crown
+    [1.178,.873,.950593,-.008241,.999847,.015449],
+    [1.016,.855,.939123,-.092557,.980134,.175418], // both banks of the front door gap
+    [.962,.855,.938162,.059623,.997796,.029126],
+    [-.820,.891,.934694,-.189386,.971943,-.139499], // rear door over the arch
+    [-.955,.963,.928034,.053933,.940819,.334590],
+    [-1.801,.675,.924323,.334417,.936083,-.109155] // rear bumper end
+  ];
+  const quarter=[
+    [-1.261,.900,.947729,-.015674,.997953,.062008],
+    [-1.468,.909,.942126,-.027584,.955359,.294155],
+    [-1.648,.891,.933405,-.199538,.944684,.260302]
+  ];
+  for(const side of [1,-1]){
+    const bodyName=side===1?'71122P6000_001':'71122P6000_002';
+    const quarterName=side===1?'71122P6000_001.001':'71122P6000_001.003';
+    const paint=name=>model.find(p=>p.name===name&&p.materialName==='ZGE');
+    checkSheet(paint(bodyName),body.map(row=>[side,...row]),[0,1,2],2.25,.00045);
+    checkSheet(paint(quarterName),quarter.map(row=>[side,...row]),[0,1,2],.5,.00020);
+    // The fuel flap turns inward on one side. The opposite quarter continues
+    // smoothly through the same coordinates on the original vehicle.
+    const flap=side===1?[.922123,-.056167,.767010,-.639173]:[.922702,-.039875,.916227,.398669];
+    checkSheet(paint(quarterName),[[side,-1.486,.960,...flap]],[0,1,2],1.05,.00030);
+  }
+});
+
 test('G70 Canvas uses smooth original roof normals within its lower triangle budget',()=>{
   const model=parts('g70','fallbackPrimitives'),rail=model.find(p=>p.name==='Object_24');
   // The separately reduced tires place this mesh 16.34 mm lower in model space.

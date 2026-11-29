@@ -72,6 +72,32 @@
     const v=(2*t*t*t-3*t*t+1)*a[column]+(t*t*t-2*t*t+t)*(b[0]-a[0])*m0+(-2*t*t*t+3*t*t)*b[column]+(t*t*t-t*t)*(b[0]-a[0])*m1;
     return clamp(v,Math.min(a[column],b[column]),Math.max(a[column],b[column]));
   }
+  // MX5 side elevations, in metres relative to each hub. Each row pairs the
+  // rounded opening with the corresponding point on the squared outer moulding.
+  // The first and last cross-sections meet the sill. +X points towards the nose.
+  const santaFeArchSections = [
+    [ // Front: inner X/Z, outer X/Z.
+      [-.433,-.09,-.508,-.09],[-.430,0,-.505,0],[-.416,.119,-.500,.156],
+      [-.399,.178,-.496,.223],[-.378,.236,-.486,.304],[-.344,.289,-.434,.364],
+      [-.301,.334,-.378,.420],[-.252,.374,-.316,.469],[-.224,.391,-.280,.493],
+      [-.197,.404,-.245,.502],[-.138,.424,-.164,.504],[-.077,.436,-.089,.504],
+      [-.015,.442,-.018,.504],[.046,.441,.053,.501],[.108,.434,.124,.495],
+      [.169,.419,.198,.489],[.228,.394,.277,.481],[.254,.378,.310,.468],
+      [.281,.360,.348,.445],[.328,.317,.408,.394],[.368,.267,.464,.337],
+      [.396,.211,.493,.282],[.416,.152,.506,.184],[.429,.091,.508,.100],
+      [.438,0,.510,0],[.440,-.09,.511,-.09]
+    ], [ // Rear
+      [-.437,-.09,-.509,-.09],[-.434,0,-.508,0],[-.418,.120,-.506,.156],
+      [-.403,.180,-.502,.224],[-.382,.238,-.478,.299],[-.348,.292,-.448,.376],
+      [-.305,.339,-.388,.431],[-.256,.379,-.323,.479],[-.229,.395,-.284,.502],
+      [-.199,.409,-.248,.509],[-.140,.430,-.166,.511],[-.078,.442,-.090,.512],
+      [-.016,.446,-.018,.509],[.047,.446,.053,.507],[.109,.437,.125,.502],
+      [.170,.420,.200,.496],[.228,.395,.282,.489],[.255,.379,.316,.477],
+      [.280,.359,.355,.454],[.329,.317,.416,.402],[.365,.265,.471,.342],
+      [.394,.209,.487,.259],[.412,.150,.492,.187],[.424,.090,.496,.100],
+      [.432,0,.499,0],[.435,-.09,.500,-.09]
+    ]
+  ];
   function create(id,spec={},color='#9aaeb9'){
     const m=MODELS[id]||MODELS.g80,L=(spec.lengthMm||4800)/1000,W=(spec.widthMm||m.width*1000)/1000,H=(spec.heightMm||1500)/1000,WB=(spec.wheelbaseMm||L*610)/1000;
     const paint=color,glass='#1b2a32',rubber='#171c20',trim='#283035',silver='#b9c3c9',faces=[];
@@ -147,9 +173,25 @@
       const y=bodyWidth(x)*section(f)+flare;
       return P(roundedX(x,y/bodyWidth(x),z),side*(y+offset),z);
     }
-    const squareArch=['santafe','torres','musso_ev'].includes(id);
+    const squareArch=['torres','musso_ev'].includes(id);
+    const santaFeArches=id==='santafe' ? santaFeArchSections.map((rows,i)=>{
+      const cx=i===0?frontAxle:rearAxle, r=i===0?R:Rr;
+      const point=(x,z,end)=>[cx+x*L/4.841,end?sill:r+z*H/1.781];
+      const sections=rows.map(([ix,iz,ox,oz],j)=>{
+        const end=j===0||j===rows.length-1;
+        return {inner:point(ix,iz,end),outer:point(ox,oz,end)};
+      });
+      return {sections,outline:sections.map(s=>s.outer)};
+    }) : null;
     function archRise(dx,rr){return squareArch?rr*interp([[0,.99],[.64,.99],[.88,.70],[1,0]],Math.abs(dx)/rr,1,false):Math.sqrt(Math.max(0,rr*rr-dx*dx));}
-    function arch(x){let z=sill;for(const [cx,r]of[[frontAxle,R],[rearAxle,Rr]]){const dx=x-cx,rr=r*1.085;if(Math.abs(dx)<rr)z=Math.max(z,r+archRise(dx,rr));}return z;}
+    function arch(x){
+      if(santaFeArches){
+        for(const {outline} of santaFeArches)
+          if(x>=outline[0][0] && x<=outline.at(-1)[0])return interp(outline,x,1,false);
+        return sill;
+      }
+      let z=sill;for(const [cx,r]of[[frontAxle,R],[rearAxle,Rr]]){const dx=x-cx,rr=r*1.085;if(Math.abs(dx)<rr)z=Math.max(z,r+archRise(dx,rr));}return z;
+    }
     function sideY(x,z){
       const s=shoulder(x),rz=roofZ(x,roofWidth(x)),t=clamp((z-s)/Math.max(.001,rz-s),0,1);
       const a=bodyWidth(x)*section(1),b=roofWidth(x);
@@ -192,7 +234,9 @@
     }
     currentPart='body';
     const stations=new Set([...m.profile.map(p=>p[0]),...m.wind,...m.rearGlass,m.roof[0]+.045,m.roof[1]-.045]);for(let i=0;i<=84;i++)stations.add(-.5+i/84);
-    for(const[cx,r]of[[frontAxle,R],[rearAxle,Rr]]){
+    if(santaFeArches){
+      for(const {outline} of santaFeArches)for(const [x] of outline)stations.add(x/L);
+    }else for(const[cx,r]of[[frontAxle,R],[rearAxle,Rr]]){
       for(let j=0;j<=16;j++){const x=(cx+Math.cos(Math.PI*j/16)*r*1.085)/L;if(x>-.5&&x<.5)stations.add(x);}
       if(squareArch)for(const t of[-1,-.88,-.64,0,.64,.88,1])stations.add((cx+t*r*1.085)/L);
     }
@@ -269,7 +313,34 @@
       if(upper.length>1)line(upper,'#526a76',.6);
     }
     currentPart='wheel-arches';
-    for(const[cx,r]of[[frontAxle,R],[rearAxle,Rr]])for(const side of[-1,1]){
+    if(santaFeArches){
+      for(const {sections} of santaFeArches)for(const side of [-1,1]){
+        const point=([x,z],offset)=>bodySide(x/L,z,side,offset);
+        for(let j=1;j<sections.length;j++){
+          const a=sections[j-1],b=sections[j];
+          quad(point(a.inner,.011),point(b.inner,.011),point(b.outer,0),point(a.outer,0),'#343b40');
+          quad(point(a.inner,.011),point(b.inner,.011),point(b.inner,-.06),point(a.inner,-.06),'#20262a',null,.4,'rubber');
+        }
+      }
+      // The lip turns into a dark wheelhouse. Its inboard wall sits beyond
+      // the inner tire sidewall so it closes sightlines to the opposite body.
+      currentPart='wheel-well-liners';
+      for(const {sections} of santaFeArches)for(const side of [-1,1]){
+        const innerY=side*W*.34;
+        const lip=([x,z])=>bodySide(x/L,z,side,-.06);
+        const wall=v=>P(v.x,innerY,v.z);
+        for(let j=1;j<sections.length;j++){
+          const a=lip(sections[j-1].inner),b=lip(sections[j].inner);
+          const backA=wall(a),backB=wall(b);
+          quad(a,b,backB,backA,'#1c2023',null,.4,'rubber');
+          const bottomA=P(a.x,innerY,sill),bottomB=P(b.x,innerY,sill);
+          const sidewall=[backA,backB];
+          if(b.z>sill)sidewall.push(bottomB);
+          if(a.z>sill)sidewall.push(bottomA);
+          face(sidewall,'#171b1e',null,.4,'rubber');
+        }
+      }
+    }else for(const[cx,r]of[[frontAxle,R],[rearAxle,Rr]])for(const side of[-1,1]){
       const outer=r*1.085,band=['suv','pickup'].includes(m.type)?.052:id==='ioniq5'?.040:.018;
       const samples=squareArch?[-1,-.88,-.64,0,.64,.88,1]:Array.from({length:21},(_,j)=>Math.cos(Math.PI*j/20));
       for(let j=0;j<samples.length-1;j++){

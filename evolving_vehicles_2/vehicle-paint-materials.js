@@ -19,11 +19,9 @@ function prepare(data){
   if(data.id==='g80')return p.name==='82250T1000_1'&&p.materialName==='S_GARNISH_923'?{...p,material:2.25}:p;
   if(data.id==='g70'){
    if(p.exteriorRole==='b-pillar'||p.exteriorRole==='rear-window-divider')return {...p,material:2.25};
-   // Use the neutral satin values of the G80 grille and mouldings on the
-   // separately modelled G70 brightwork. The black grille support, rubber
-   // window seals and matte intake surround keep their source materials.
-   if(p.name==='Object_33__grille-frame')return {...p,material:3.25,color:[.66,.68,.70]};
-   if(p.name==='Object_31'&&p.materialName==='chrome')return {...p,color:[.46,.47,.48]};
+   // The crest has its own polished finish. The lower intake mesh and
+   // window surrounds retain the darker finishes from the original calibration.
+   if((p.name==='Object_31__original'||p.name==='Object_31')&&p.materialName==='chrome')return {...p,color:[.46,.47,.48]};
    if(/^Object_5[4-7]__window-frame$/.test(p.name))return {...p,material:3.25,color:[.54,.56,.58]};
    // The red plastic cover is a smoked film above a separate white/clear
    // turn window. It should not glow uniformly behind the C and stop blades.

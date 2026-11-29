@@ -62,7 +62,7 @@
   }
 
   function shadeVehicle(fill, material, vertices, eye, finish) {
-    if ((material !== 'paint' && material !== 'glass' && material !== 'gloss-black') || !hex.test(fill)) return fill;
+    if ((material !== 'paint' && material !== 'glass' && material !== 'gloss-black' && material !== 'polished-chrome') || !hex.test(fill)) return fill;
     const n = normal(vertices);
     if (!n) return fill;
     let facing = incidence(n), glint = 0, transmission = 1, skyReflection = 0;
@@ -77,7 +77,14 @@
         const vds = (direction[0] * x + direction[1] * y + direction[2] * z) / length;
         const alignment = Math.min(1, Math.max(0, 2 * ndv * facing - vds));
         glint = material === 'glass' ? 56 * alignment ** 14 : 26 * alignment ** 28;
-        if (material === 'gloss-black') {
+        if (material === 'polished-chrome') {
+          const reflectedZ = 2 * ndv * n[2] - z / length;
+          const edge = Math.max(0, Math.min(1, (reflectedZ + .055) / .14));
+          const fresnel = (1 - Math.min(1, Math.abs(ndv))) ** 4;
+          transmission = .13;
+          skyReflection = (16 + 205 * edge * edge * (3 - 2 * edge)) * (.69 + .23 * fresnel);
+          glint = 185 * alignment ** 110;
+        } else if (material === 'gloss-black') {
           const reflectedZ = 2 * ndv * n[2] - z / length;
           const edge = Math.max(0, Math.min(1, (reflectedZ + .08) / .20));
           const fresnel = (1 - Math.min(1, Math.abs(ndv))) ** 4;

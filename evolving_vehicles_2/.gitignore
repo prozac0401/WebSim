@@ -80,6 +80,8 @@ assets/**
 !assets/models/reconstruct-k5.py
 !assets/models/reconstruct-ray.py
 !assets/models/santafe-runtime-summary.json
+!assets/models/santafe-painted-wheel-arches.mjs
+!assets/models/santafe-arch-cladding.mjs
 !assets/models/santafe-runtime.js
 !assets/models/santafe/SantaFe-2.glb.json
 !assets/models/santafe/config.json
