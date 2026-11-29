@@ -38,7 +38,7 @@ function check(mesh,asset){
       assert(p.z>0&&p.z<mesh.height);
       if(f.fill){
         const brightFront=f.part==='front-indicator'&&['santafe','ioniq5','carnival','k5','morning','staria'].includes(id);
-        const brightRear=id==='morning'&&f.part==='rear-indicator';
+        const brightRear=(id==='morning'||id==='k5')&&f.part==='rear-indicator';
         const tuned=!asset&&(brightFront||brightRear||id==='g80'&&f.part!==repeater);
         assert.equal(f.fill,tuned?'#ffca43':'#ffad18');
       }
