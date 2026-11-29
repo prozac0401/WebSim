@@ -48,11 +48,33 @@ function save(id,primitives,source){
  fs.writeFileSync(path.join(dir,id+'-runtime-summary.json'),JSON.stringify({...payload,primitives:primitives.map(({vertices,indices,texture,...p})=>({...p,textureBytes:texture?.length||0}))},null,2));
  console.log(id,primitives.length+' primitives',payload.triangles+' triangles',fs.statSync(path.join(dir,id+'-runtime.js')).size+' bytes',payload.bounds);
 }
+function simplifyG80Paint(primitive) {
+ const accessor=primitive.getIndices(),indices=accessor.getArray();
+ const positions=primitive.getAttribute('POSITION').getArray(),normals=primitive.getAttribute('NORMAL').getArray();
+ // The MY26 configurator packs the disconnected hood into this face range of
+ // G80_25T_Body_Paint_Draco.glb (the original file hash is in SOURCES.json).
+ if(indices.length!==409711*3)throw new Error('Recheck the G80 paint and hood assembly.');
+ const hood=indices.subarray(387774*3,409675*3),hoodVertices=new Set(hood);
+ const [body]=MeshoptSimplifier.simplify(indices,positions,3,Math.floor(indices.length*.20/3)*3,.00045);
+ const first=body.findIndex(i=>hoodVertices.has(i)),end=body.findLastIndex(i=>hoodVertices.has(i))+1;
+ if(first<0 || !body.subarray(first,end).every(i=>hoodVertices.has(i)))throw new Error('G80 hood is no longer a separate panel.');
+ // Position-only reduction spans curved longitudinal creases with broad,
+ // flat triangles. Retain the manufacturer's normal field on this sheet.
+ const [refined]=MeshoptSimplifier.simplifyWithAttributes(hood,positions,3,normals,3,[.25,.25,.25],null,
+   Math.floor(hood.length*.22/3)*3,.00045);
+ const joined=new Uint32Array(body.length-(end-first)+refined.length);
+ joined.set(body.subarray(0,first));joined.set(refined,first);joined.set(body.subarray(end),first+refined.length);
+ accessor.setArray(joined);
+ compactPrimitive(primitive);
+}
 async function g80(){
  const assembly=JSON.parse(fs.readFileSync(path.join(dir,'g80/assembly.json'))),docs=new Map(),primitives=[];
  for(const file of new Set(assembly.instances.map(i=>i.file))){
   const doc=await io.read(path.join(dir,'g80',file));
-  await doc.transform(weld(),simplify({simplifier:MeshoptSimplifier,ratio:.20,error:.00045}));docs.set(file,doc);
+  await doc.transform(weld());
+  if(file==='G80_25T_Body_Paint_Draco.glb')simplifyG80Paint(doc.getRoot().listMeshes()[0].listPrimitives()[0]);
+  else await doc.transform(simplify({simplifier:MeshoptSimplifier,ratio:.20,error:.00045}));
+  docs.set(file,doc);
  }
  const center=.07338798;
  for(const inst of assembly.instances){

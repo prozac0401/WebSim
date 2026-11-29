@@ -14,7 +14,7 @@
   // Glazing entries are actual side-window outlines in the same x / z fractions.
   const MODELS = {
     g80: { width: 1.925, type: 'sedan', belt: .665, shift: .026, wind: [.115,.225], rearGlass: [-.342,-.196], roof: [-.19,.11], grille: 'crest', lamps: 'two-line',
-      profile: [[-.5,.61,.83],[-.47,.68,.91],[-.40,.705,.91],[-.34,.765,.81],[-.27,.875,.76],[-.18,.965,.73],[-.08,.992,.73],[.02,.99,.72],[.105,.962,.73],[.16,.865,.77],[.225,.73,.86],[.31,.72,.91],[.42,.69,.9],[.485,.64,.85],[.5,.605,.79]],
+      profile: [[-.5,.61,.83],[-.47,.68,.91],[-.40,.705,.91],[-.34,.765,.81],[-.27,.875,.76],[-.18,.965,.73],[-.08,.992,.73],[.02,.99,.72],[.105,.962,.73],[.16,.865,.77],[.225,.73,.86,-.08],[.31,.72,.91,-.18],[.42,.69,.9,-.41],[.485,.64,.85,-1.45],[.5,.605,.79,-3]],
       glass: [[[-.326,.726],[-.276,.816],[-.209,.889],[-.251,.737]],[[-.241,.726],[-.195,.937],[-.066,.963],[-.047,.726]],[[-.028,.726],[-.046,.963],[.081,.94],[.197,.731]]],
       details: 'Long rearward cabin, parabolic fastback roof, long hood, Genesis crest grille and two-line lamps.' },
     k5: { width: 1.86, type: 'sedan', belt: .655, shift: .02, wind: [.10,.225], rearGlass: [-.36,-.205], roof: [-.20,.095], grille: 'tiger', lamps: 'star',
@@ -64,7 +64,11 @@
     let i=0;while(points[i+1][0]<x)i++;const a=points[i],b=points[i+1],t=(x-a[0])/(b[0]-a[0]);
     if(!smooth)return a[column]+(b[column]-a[column])*t;
     const p=points[Math.max(0,i-1)],q=points[Math.min(points.length-1,i+2)];
-    const m0=(b[column]-p[column])/(b[0]-p[0]),m1=(q[column]-a[column])/(q[0]-a[0]);
+    // The fourth profile coordinate, where supplied, is a panel's longitudinal
+    // height tangent. The hood has its own tangent at the windshield seam.
+    const panelTangents = column === 1 && a[3] !== undefined && b[3] !== undefined;
+    const m0=panelTangents?a[3]:(b[column]-p[column])/(b[0]-p[0]);
+    const m1=panelTangents?b[3]:(q[column]-a[column])/(q[0]-a[0]);
     const v=(2*t*t*t-3*t*t+1)*a[column]+(t*t*t-2*t*t+t)*(b[0]-a[0])*m0+(-2*t*t*t+3*t*t)*b[column]+(t*t*t-t*t)*(b[0]-a[0])*m1;
     return clamp(v,Math.min(a[column],b[column]),Math.max(a[column],b[column]));
   }

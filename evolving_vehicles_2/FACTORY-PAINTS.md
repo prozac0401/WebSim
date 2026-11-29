@@ -4,6 +4,8 @@
 
 HEX, 펄 입자, 반사 및 거칠기 값은 화면 표현을 위한 근사치이며 실차 도장 측색값이 아니다. 자료가 유광만 명시한 경우 펄·메탈릭 세부분류는 렌더링 추정으로 표시했다. 공식 무광은 투명 광택층을 끄고, 일반 출고색은 유광 반사를 사용한다.
 
+2026-11-29에 다시 대조한 결과, 선택 가능한 12차종의 87개 도장 옵션 중 제조사가 무광으로 표시한 색상은 5차종 9개다. 동일한 색 이름에도 마감이 다를 수 있다. G80 마칼루 그레이 NCM과 MPE, 아이오닉 5 아틀라스 화이트 SAW와 WAM, 싼타페 크리미 화이트 WW2와 WWM은 각각 앞쪽 코드가 유광이고 뒤쪽 코드가 무광이다. 수프라의 D08은 이름에 메탈릭이 들어가는 무광 도장이다. [제네시스 G80 색상표](https://www.genesisinteractive.ca/en/visualizer/my26/g80/25t-advanced-awd) · [현대 아이오닉 5 색상표](https://www.hyundai.com/eu/en/models/ioniq5/design.html) · [현대 싼타페 MY26 사양표 4쪽](https://www.hyundai.com/content/dam/hyundai/au/en/models/santa-fe-hybrid/docs/MY26_SANTA_FE_ICE__and_HEV_Specification_Sheet.pdf#page=4) · [도요타 수프라 일본 출시 색상표](https://global.toyota/en/album/images/28110994/)
+
 | 차량 | 외형·색상표 기준 | 색상 수 | 확인 자료 |
 |---|---|---:|---|
 | 제네시스 G80 | RG3 facelift / Canada MY26 | 8 | [자료 1](https://www.genesisinteractive.ca/en/visualizer/my26/g80/25t-advanced-awd) |

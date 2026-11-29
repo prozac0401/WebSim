@@ -216,7 +216,8 @@ test('approach markings follow photographed positions; close-range printing shar
   for(const kind of ['entry-camera-sign','entry-car-only','entry-access-limit','entry-auxiliary-sign','entry-reader-pad','entry-straight','entry-regulation-panel','entry-fence-notice']){
     assert(parts(kind).length,kind);
   }
-  const close=parts('entry-caption').concat(parts('entry-restriction-marks'),parts('entry-course-outline'));
+  const close=parts('entry-caption').concat(parts('entry-limit-distance'),parts('entry-noise-caption'),
+    parts('entry-restriction-marks'),parts('entry-course-outline'));
   assert(parts('entry-course-outline').length>=80,'the right-side sign shows the circuit shape');
   assert(lod.batch(close).every(b=>b.kind==='detail'),'unreadable print is culled at distance');
   assert(lod.batch(parts('entry-regulation-panel').filter(f=>!f.detail)).every(b=>b.kind==='always'),'sign silhouettes remain');
@@ -228,6 +229,31 @@ test('approach markings follow photographed positions; close-range printing shar
   const rightSign=parts('entry-straight').flatMap(f=>f.vertices).map(p=>local(p,route.gates[1])).filter(p=>p.across>0);
   assert(rightSign.length);
   assert(rightSign.every(p=>p.along>8.5&&p.along<9.5&&p.across>6.3&&p.across<6.9),'right-hand sign on the sidewalk beyond the red building');
+});
+
+test('the three ticket gates show 300 m between upright arrows and the noise caption below',()=>{
+  for(const gate of route.gates){
+    const center=-route.width/2-.12;
+    const onBoard=k=>parts(k).filter(f=>Math.abs(local(mean(f.vertices),gate).across-center)<.34);
+    const planar=faces=>faces.map(f=>f.vertices.map(v=>({x:local(v,gate).across-center,y:v.z})));
+    const ink=planar(onBoard('entry-limit-distance'));
+    const xs=ink.flat().map(p=>p.x),ys=ink.flat().map(p=>p.y);
+    const left=Math.min(...xs),right=Math.max(...xs),top=Math.max(...ys),bottom=Math.min(...ys);
+    const arrows=planar(onBoard('entry-auxiliary-sign').filter(f=>f.vertices.length===3));
+    assert.equal(arrows.length,2);
+    assert(arrows.some(a=>a.every(p=>p.x<left))&&arrows.some(a=>a.every(p=>p.x>right)));
+    assert(arrows.every(a=>a[1].y>a[0].y&&a[1].y>a[2].y));
+    const rows=Array.from({length:5},(_,y)=>Array.from({length:17},(_,x)=>{
+      const sample={x:left+(x+.5)*(right-left)/17,y:top-(y+.5)*(top-bottom)/5};
+      return ink.some(p=>inFace(sample,p))?'#':'.';
+    }).join(''));
+    assert.deepEqual(rows,[
+      '##...#...#.......','..#.#.#.#.#.##.#.','.##.#.#.#.#.#.#.#',
+      '..#.#.#.#.#.#.#.#','##...#...#..#.#.#'
+    ]);
+    const caption=planar(onBoard('entry-noise-caption')).flat();
+    assert(caption.length&&caption.every(p=>p.y<bottom&&Math.abs(p.x)<.32));
+  }
 });
 test('BTG timing stations pass under the single existing road bridge and the measured finish gantry',()=>{
   const pits=require('./pit-facilities').build(track,require('./pit-facility-data')[track.id]);

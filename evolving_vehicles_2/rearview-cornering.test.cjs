@@ -123,6 +123,6 @@ test('all eleven classic camera targets remain periodic at a flying timing seam 
   assert.ok(Math.abs(wrap(goals[2].heading-goals[0].heading))<.05,circuit.id+' periodic heading');
   car.distance=car.trackLength-.1;r.advanceCamera(0,{snap:true});const before=r._classicFollowState.heading;car.distance+=.2;r.advanceCamera(.2/30);assert.ok(Math.abs(wrap(r._classicFollowState.heading-before))<.05,circuit.id+' no seam snap');
   const next=new Race({circuit,entrants:population(),laps:3,surface:'dry'});r.setRace(next,{preserveCamera:true});r.advanceCamera(0,{snap:true});const fresh=r._classicFollowGoal(next.cars[0]);
-  assert.equal(next.cars[0].speed,0);assert.equal(next.cars[0].distance,0);assert.equal(r._classicFollowState.headingVelocity,0);assert.ok(Math.abs(wrap(r._classicFollowState.heading-fresh.heading))<1e-12,'next standing generation deliberately resets to its launch pose');
+  assert.equal(next.cars[0].speed,0);assert.equal(next.cars[0].distance,next.cars[0].entry?.layout.firstDistance ?? 0);assert.equal(r._classicFollowState.headingVelocity,0);assert.ok(Math.abs(wrap(r._classicFollowState.heading-fresh.heading))<1e-12,'next standing generation deliberately resets to its launch pose');
  }
 });

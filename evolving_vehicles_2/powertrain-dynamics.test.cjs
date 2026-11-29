@@ -64,6 +64,82 @@ test('braking downshift is rev-matched immediately without a manual neutral or t
   assert.ok(s.rpm < Profiles.resolve(car).shiftRPM);
 });
 
+test('a cruising automatic checks wheel-force reserve and holds its ratio under small load changes', () => {
+  const car = carFor('supra', 'supra-3.0t-rz', 30 / 3.6), state = car.transmission;
+  const gearing = Dynamics.describeGearing(car);
+  car.efficiency = .83;
+  const thirdGearForce = car.spec.torqueNm * gearing.totalRatios[2] * car.efficiency / gearing.effectiveRadiusM;
+  function hold(demand) {
+    for (let i = 0; i < 360; i++) Dynamics.advance(car, state, DT, { automaticPlan: 'cruise', requestedForceN: demand });
+  }
+  hold(thirdGearForce * .94);
+  assert.equal(state.gear, 2, 'third could carry this load but lacks upshift headroom');
+  hold(400);
+  assert.equal(state.gear, 3);
+  const count = state.shiftCount;
+  for (const fraction of [.94, .99, .95, .98]) hold(thirdGearForce * fraction);
+  assert.equal(state.shiftCount, count, 'small fluctuations do not undo the completed upshift');
+  hold(thirdGearForce * 1.05);
+  assert.equal(state.gear, 2, 'the lower ratio can carry the increased load');
+});
+
+test('the automatic preselects maximum usable wheel force at release for the actual tuned ratios', () => {
+  const choices = [];
+  for (const [model, variant, scale, power] of [
+    ['supra', 'supra-3.0t-rz', .72], ['supra', 'supra-3.0t-rz', 1], ['supra', 'supra-3.0t-rz', 1.45],
+    ['avante_n', 'avante-n-2.0t-dct', 1], ['porter2', 'porter-diesel-at', 1], ['supra', 'supra-3.0t-rz', 1, 120]
+  ]) {
+    const car = carFor(model, variant, 46 / 3.6);
+    car.spec = { ...car.spec, reduction: car.spec.reduction * scale };
+    car.powerPs = power ?? car.spec.powerPs;
+    car.transmission = Dynamics.create(car);
+    const state = car.transmission, gearing = Dynamics.describeGearing(car), profile = Profiles.resolve(car);
+    const speed = 60 / 3.6, wheelRPM = speed * 60 / (2 * Math.PI * gearing.effectiveRadiusM);
+    const available = gearing.totalRatios.map((ratio, i) => {
+      const rpm = wheelRPM * ratio;
+      if (rpm >= profile.maxRPM || (i + 1 < gearing.totalRatios.length && rpm >= Dynamics.upshiftRPM(gearing, i + 1))) return 0;
+      return Math.min(car.spec.torqueNm * ratio / gearing.effectiveRadiusM, car.powerPs * 735.49875 / speed);
+    });
+    const expected = available.lastIndexOf(Math.max(...available)) + 1;
+    for (let i = 0; i < 480; i++) Dynamics.advance(car, state, DT, { automaticPlan: 'cruise', requestedForceN: 350 });
+    let previous = state.gear, lastShift = -Infinity;
+    for (let i = 0; i < 390; i++) {
+      car.speed = (46 + 14 * i / 389) / 3.6;
+      Dynamics.advance(car, state, DT, { automaticPlan: 'prepareAcceleration', accelerationSpeedMps: speed });
+      assert.ok(state.rpm < profile.maxRPM);
+      if (state.gear !== previous) {
+        assert.equal(Math.abs(state.gear - previous), 1);
+        assert.ok((i - lastShift) * DT + 1e-10 >= Dynamics.MODEL.minimumDownshiftIntervalSeconds);
+        if (state.gear < previous) assert.equal(state.appliedTorqueFactor, 1, 'downshift uses the existing rev match');
+        previous = state.gear;
+        lastShift = i;
+      }
+    }
+    assert.equal(state.gear, expected);
+    choices.push(expected);
+    const shiftCount = state.shiftCount;
+    for (let i = 0; i < 120; i++) Dynamics.advance(car, state, DT, { automaticPlan: 'prepareAcceleration', accelerationSpeedMps: speed });
+    assert.equal(state.shiftCount, shiftCount, 'a light throttle before release does not undo preparation');
+  }
+  assert.deepEqual(choices.slice(0, 3), [1, 2, 3]);
+  assert(choices.at(-1) > choices[1], 'power-limited gears tie at lower power and the taller one is selected');
+});
+
+test('manual, continuously variable and single-speed drives retain their normal behavior during an automatic plan', () => {
+  for (const [model, variant] of [['avante_n', 'avante-n-2.0t-mt'], ['avante', 'avante-2.0-18'], ['ioniq5', 'ioniq5-long-rwd']]) {
+    const car = carFor(model, variant), control = carFor(model, variant);
+    for (let i = 0; i < 480; i++) {
+      car.speed = control.speed = (28 + i / 15) / 3.6;
+      const input = { accelerating: i > 240 };
+      const plan = { ...input, automaticPlan: i < 240 ? 'cruise' : 'prepareAcceleration', accelerationSpeedMps: 60 / 3.6 };
+      const actual = Dynamics.advance(car, car.transmission, DT, plan);
+      const expected = Dynamics.advance(control, control.transmission, DT, input);
+      assert.deepEqual(actual, expected);
+    }
+    assert.deepEqual(car.transmission, control.transmission);
+  }
+});
+
 test('future-speed preview is pure, advances predicted gears, and keeps EV/IVT/unknown fallbacks', () => {
   const car = carFor('supra', 'supra-3.0t-rz'), snapshot = JSON.stringify(car);
   const fast = Dynamics.preview(car, 75), slow = Dynamics.preview(car, 10);

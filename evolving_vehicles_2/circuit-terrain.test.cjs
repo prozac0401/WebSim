@@ -30,6 +30,31 @@ function fixture() {
 }
 const fixtureData = fixture(), fixtureTerrain = Terrain.build(fixtureData.track, fixtureData.edges, fixtureData.options);
 
+test('packed height queries retain edge tolerance and select the highest matching surface', () => {
+  const kinds = ['terrain-underlay', 'terrain-bank', 'context-ground', 'terrain-base', 'terrain-boundary'];
+  const heights = [1, 3, 2, 4, 5];
+  const positions = Buffer.alloc(kinds.length * 3 * 24), indices = Buffer.alloc(kinds.length * 3 * 2);
+  const triangle = [[-9.9999998, 2], [-9.9999998, 8], [-2, 5]];
+  for (let i = 0; i < kinds.length; i++) {
+    for (const [j, [x, y]] of triangle.entries()) {
+      const v = i * 3 + j;
+      positions.writeDoubleLE(x, v * 24);
+      positions.writeDoubleLE(y, v * 24 + 8);
+      positions.writeDoubleLE(heights[i], v * 24 + 16);
+      indices.writeUInt16LE(v, v * 2);
+    }
+  }
+  const packed = Terrain.unpack({version: 1, encoding: 'base64-le', vertexCount: kinds.length * 3,
+    triangleCount: kinds.length, positionsF64: positions.toString('base64'), indicesU16: indices.toString('base64'),
+    faceRuns: kinds.map(kind => ({kind, count: 1})), grid: {cell: 10}, clearanceM: .07});
+  // The first edge lies just in the adjacent grid cell; the apex admits two small negative weights.
+  for (const x of [-10 - 5e-8, -7, -2 + 12e-6]) {
+    assert.ok(Math.abs(packed.sampleHeight(x, 5) - 3) < 1e-12);
+    assert.ok(Math.abs(packed.roadHeight(x, 5) - 1.07) < 1e-12);
+  }
+  assert.equal(packed.sampleHeight(-2 + 20e-6, 5), null);
+});
+
 test('terrain module works as a script tag and rejects missing or unbounded geometry', () => {
   const sandbox = { window: {} };
   vm.runInNewContext(fs.readFileSync(require.resolve('./circuit-terrain.js'), 'utf8'), sandbox);

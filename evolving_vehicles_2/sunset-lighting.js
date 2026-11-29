@@ -32,12 +32,12 @@
     return n[0] * direction[0] + n[1] * direction[1] + n[2] * direction[2];
   }
 
-  function tint(fill, exposure, reflection = 0) {
+  function tint(fill, exposure, reflection = 0, transmission = 1, skyReflection = 0) {
     const rgb = parseInt(fill.slice(1), 16);
     const warm = Math.max(0, exposure), shade = Math.min(1, Math.max(0, -exposure));
-    const r = (rgb >> 16) * (1 + .19 * warm - .16 * shade) + 5 * warm + reflection;
-    const g = (rgb >> 8 & 255) * (1 + .046 * warm - .083 * shade) + 2 * warm + .70 * reflection;
-    const b = (rgb & 255) * (1 - .083 * warm + .013 * shade) + .43 * reflection;
+    const r = transmission * ((rgb >> 16) * (1 + .19 * warm - .16 * shade) + 5 * warm) + reflection + .88 * skyReflection;
+    const g = transmission * ((rgb >> 8 & 255) * (1 + .046 * warm - .083 * shade) + 2 * warm) + .70 * reflection + .94 * skyReflection;
+    const b = transmission * (rgb & 255) * (1 - .083 * warm + .013 * shade) + .43 * reflection + skyReflection;
     return '#' + ((byte(r) << 16) + (byte(g) << 8) + byte(b)).toString(16).padStart(6, '0');
   }
 
@@ -61,11 +61,11 @@
     return face.stroke === face.fill ? {...face, fill, stroke: fill} : {...face, fill};
   }
 
-  function shadeVehicle(fill, material, vertices, eye) {
+  function shadeVehicle(fill, material, vertices, eye, finish) {
     if ((material !== 'paint' && material !== 'glass') || !hex.test(fill)) return fill;
     const n = normal(vertices);
     if (!n) return fill;
-    let facing = incidence(n), glint = 0;
+    let facing = incidence(n), glint = 0, transmission = 1, skyReflection = 0;
     if (eye) {
       // The vector from the panel centre is independent of which corner
       // starts its ring. Its scale cancels in both dot products below.
@@ -77,10 +77,22 @@
         const vds = (direction[0] * x + direction[1] * y + direction[2] * z) / length;
         const alignment = Math.min(1, Math.max(0, 2 * ndv * facing - vds));
         glint = material === 'glass' ? 56 * alignment ** 14 : 26 * alignment ** 28;
+        if (material === 'paint' && finish && finish.finish !== 'matte' && finish.clearcoat > 0) {
+          const coat = finish.clearcoat * (1 + .25 * Math.max(0, (finish.coatReflection ?? 1) - 1));
+          const reflectedZ = 2 * ndv * n[2] - z / length;
+          const edge = Math.max(0, Math.min(1, (reflectedZ + .065) / .11));
+          const sky = edge * edge * (3 - 2 * edge);
+          const falloff = Math.max(0, Math.min(1, (reflectedZ - .045) / .275));
+          const horizonBand = sky * (1 - falloff * falloff * (3 - 2 * falloff));
+          const fresnel = (1 - Math.min(1, Math.abs(ndv))) ** 4;
+          transmission = 1 - coat * (.30 - .20 * sky);
+          skyReflection = coat * (5 + sky * (36 + 42 * fresnel) + 46 * horizonBand);
+          glint += coat * 72 * alignment ** 74;
+        }
         if (ndv < 0) facing = -facing;
       }
     }
-    return tint(fill, facing - direction[2], glint);
+    return tint(fill, facing - direction[2], glint, transmission, skyReflection);
   }
 
   const api = Object.freeze({azimuth, slope, east, south, direction, shadeFace, shadeVehicle});

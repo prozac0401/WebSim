@@ -879,12 +879,12 @@ function hudHarness(race) {
   let uiUpdates = 0;
   const sandbox = vm.createContext({ $: get, vehicles: TrackRace.VEHICLES, race,
     watching: () => race.cars[0], watch: 0, lastUI: race.time, lastFrame: 1000,
-    manual: false, fast: false, running: true, simulate: seconds => race.step(seconds),
+    manual: false, fast: false, running: true, camera: 'top', lastFrameBlurred: false, simulate: seconds => race.step(seconds),
     renderer: { advanceCamera: () => false }, draw() {}, requestAnimationFrame() {} });
   sandbox.updateUI = () => { uiUpdates++; sandbox.updatePowertrainHUD(race.cars[0]); };
   const source = fs.readFileSync(require.resolve('./evolving_vehicles_2.js'), 'utf8');
   const hud = source.slice(source.indexOf("let powertrainHUDKey='';"), source.indexOf('function simulate('));
-  const frame = source.slice(source.indexOf('function frame('), source.indexOf('async function fullscreen('));
+  const frame = source.slice(source.indexOf('function advancePlayback('), source.indexOf('async function fullscreen('));
   const advance = source.slice(source.indexOf('window.advanceTime='), source.indexOf('window.render_game_to_text='));
   sandbox.window = {};
   vm.runInContext(hud + '\n' + frame + '\n' + advance, sandbox);

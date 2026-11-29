@@ -10,7 +10,7 @@
   const finite = (n, fallback = 0) => Number.isFinite(n) ? n : fallback;
   const MODEL = Object.freeze({ minimumDownshiftIntervalSeconds: .65, downshiftFraction: .53,
     loadedDownshiftFraction: .82, loadedPreviousGearCeilingFraction: .90,
-    powerMatchedKickdownFraction: .99,
+    powerMatchedKickdownFraction: .99, cruiseUpshiftForceReserve: 1.20,
     downshift: 'instantaneous rev-matched estimate; no full torque interruption' });
 
   function describeGearing(car) {
@@ -129,6 +129,39 @@
     return state;
   }
 
+  function automaticTarget(car, state, data, input) {
+    const preparing = input.automaticPlan === 'prepareAcceleration';
+    if ((!preparing && input.automaticPlan !== 'cruise') ||
+      (state.transmissionType !== 'AT' && state.transmissionType !== 'DCT')) return null;
+    if (data.sinceShift + 1e-12 < MODEL.minimumDownshiftIntervalSeconds) return state.gear;
+    const speed = preparing ? Math.max(car.speed, finite(input.accelerationSpeedMps)) : car.speed;
+    const wheel = wheelRPM(data, speed), ratios = data.gearing.totalRatios;
+    const factor = clamp(finite(input.powerFactor, 1), 0, 1);
+    const efficiency = finite(car.efficiency, finite(car.spec?.efficiency, 1));
+    const torque = finite(car.torqueNm, car.spec?.torqueNm) * factor * efficiency / data.gearing.effectiveRadiusM;
+    const power = finite(car.activePowerPs, finite(car.powerPs, car.spec?.powerPs) * factor);
+    const powerForce = power * 735.49875 * efficiency / Math.max(4, speed);
+    const demand = Math.max(0, finite(input.requestedForceN));
+    const cruiseRPM = Math.max(data.idle * 1.65, data.shiftRPM * .25);
+    let cruising = null, strongest = state.gear, bestForce = 0;
+    for (let gear = 1; gear <= ratios.length; gear++) {
+      const rpm = wheel * ratios[gear - 1];
+      // A gear beyond its scheduled WOT shift would be abandoned as soon as
+      // normal acceleration resumes. Never select one past its hard limiter.
+      if (rpm >= data.maxRPM || (gear < ratios.length && rpm >= upshiftRPM(data.gearing, gear))) continue;
+      const force = Math.min(torque * ratios[gear - 1], powerForce);
+      // Under the engine's power cap two gears can deliver exactly equal
+      // force. Prefer the taller one, leaving more room before its next shift.
+      if (force > 0 && force >= bestForce) { strongest = gear; bestForce = force; }
+      const shiftingUp = gear > state.gear;
+      if (rpm >= cruiseRPM * (shiftingUp ? 1 : .84) &&
+        force >= demand * (shiftingUp ? MODEL.cruiseUpshiftForceReserve : 1)) cruising = gear;
+    }
+    if (preparing) return strongest;
+    // If no gear can carry the requested load, keep or shorten the ratio.
+    return cruising ?? Math.min(state.gear, strongest);
+  }
+
   function advance(car, state, dt, input = {}) {
     if (!Number.isFinite(dt) || dt < 0) throw new RangeError('transmission dt must be finite and nonnegative.');
     const data = internal.get(state);
@@ -138,14 +171,16 @@
     if (!data.stepped || dt === 0) return { forceRatio: state.totalRatio * state.torqueFactor, torqueFactor: state.torqueFactor, effectiveRadiusM: state.effectiveRadiusM };
     const rpm = wheelRPM(data, car.speed), rpmFor = gear => Math.max(data.idle, rpm * ratios[gear - 1]);
     if (!state.shifting) {
-      if (!input.braking && state.gear < ratios.length && rpmFor(state.gear) >= upshiftRPM(data.gearing, state.gear)) {
+      const target = input.automaticPlan ? automaticTarget(car, state, data, input) : null;
+      if (!input.braking && state.gear < ratios.length &&
+        (rpmFor(state.gear) >= upshiftRPM(data.gearing, state.gear) || (target !== null && target > state.gear))) {
         state.fromGear = state.gear; state.toGear = state.gear + 1;
         state.remainingSeconds = state.durationSeconds = data.duration;
         state.shifting = data.duration > 0;
         state.shiftCount++; state.upshiftCount++; data.sinceShift = 0;
         if (!state.shifting) state.gear = state.toGear;
       } else if (state.gear > 1 && data.sinceShift + 1e-12 >= MODEL.minimumDownshiftIntervalSeconds
-        && shouldDownshift(data.gearing, state.gear, rpmFor(state.gear), rpmFor(state.gear - 1), input.accelerating)) {
+        && (target === null ? shouldDownshift(data.gearing, state.gear, rpmFor(state.gear), rpmFor(state.gear - 1), input.accelerating) : target < state.gear)) {
         // Rev matching is idealised. Braking downshifts do not replay the
         // acceleration upshift's full-cut penalty.
         state.fromGear = state.gear; state.toGear = --state.gear;

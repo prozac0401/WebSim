@@ -235,16 +235,18 @@
     }
     const tinyFont={D:['110','101','101','101','110'],V:['101','101','101','101','010'],F:['111','100','110','100','100'],Y:['101','101','010','010','010'],A:['010','101','111','101','101'],T:['111','010','010','010','010'],
       E:['111','100','110','100','111'],N:['101','111','111','111','101'],I:['1','1','1','1','1'],O:['111','101','101','101','111'],
-      L:['100','100','100','100','111'],Ä:['101','010','101','111','101'],R:['110','101','110','101','101'],
-      M:['101','111','111','101','101'],S:['111','100','111','001','111'],C:['111','100','100','100','111'],
-      H:['101','101','111','101','101'],U:['101','101','101','101','111'],Z:['111','001','010','100','111']};
-    function caption(p,word,x,y,pixel,color){
+      L:['100','100','100','100','111'],R:['110','101','110','101','101'],S:['111','100','111','001','111'],
+      3:['110','001','011','001','110'],0:['010','101','101','101','010'],
+      ä:['101','000','011','101','011'],r:['110','101','100','100'],m:['11010','10101','10101','10101'],
+      s:['011','110','011','110'],c:['011','100','100','011'],h:['100','100','110','101','101'],
+      u:['101','101','101','011'],t:['010','111','010','010','011'],z:['111','001','010','111']};
+    function caption(p,word,x,y,pixel,color,kind='entry-caption',width=pixel){
       for(const c of word){
         const glyph=tinyFont[c];
         glyph.forEach((row,i)=>{
-          for(const match of row.matchAll(/1+/g))p.rect(x+match.index*pixel,y+(4-i)*pixel,match[0].length*pixel,pixel,color,'entry-caption',.017);
+          for(const match of row.matchAll(/1+/g))p.rect(x+match.index*width,y+(glyph.length-1-i)*pixel,match[0].length*width,pixel,color,kind,.017);
         });
-        x+=(glyph[0].length+1)*pixel;
+        x+=(glyph[0].length+1)*width;
       }
     }
     function straightSign(base,x,y,height){
@@ -257,7 +259,6 @@
       fixedBox(base,-.58,-.53,readerSide-.35,readerSide+.35,.97,2.75,['#d6d9d2','#b5bdb9','#929c98'],'entry-regulation-panel');
       p.rect(-.34,-.74,.68,1.76,white,'entry-regulation-panel');
       // Surveillance camera silhouette above three small slashed pictograms.
-      // Their fine print and the distance on the lower plate cannot be read.
       p.rect(-.215,.57,.43,.40,blue,'entry-camera-sign',.005);
       p.line(0,.97,0,.84,.026,white,'entry-camera-sign',.010);
       p.polygon([[-.13,.80],[.13,.86],[.16,.75],[-.10,.68]],white,'entry-camera-sign',.010);
@@ -274,13 +275,16 @@
       const digit=(coords)=>{for(let i=1;i<coords.length;i++)p.line(...coords[i-1],...coords[i],.027,ink,'entry-sign',.015);};
       digit([[-.156,.093],[-.128,.122],[-.076,.122],[-.047,.096],[-.050,.047],[-.096,.010],[-.053,-.010],[-.047,-.070],[-.073,-.104],[-.132,-.104],[-.163,-.076]]);
       digit([[.038,-.071],[.031,.089],[.058,.122],[.115,.122],[.140,.090],[.140,-.072],[.115,-.105],[.064,-.105],[.038,-.071]]);
-      p.rect(-.208,-.528,.416,.168,ink,'entry-auxiliary-sign',.005);
-      p.rect(-.197,-.518,.394,.148,white,'entry-auxiliary-sign',.010);
+      // The ticket-gate plate shows a 300 m extent between two upright
+      // arrows, with the noise-abatement caption below its black border.
+      p.rect(-.208,-.551,.416,.222,ink,'entry-auxiliary-sign',.005);
+      p.rect(-.198,-.541,.396,.202,white,'entry-auxiliary-sign',.010);
       for(const x of [-.15,.15]){
-        p.line(x,-.493,x,-.420,.015,ink,'entry-auxiliary-sign',.014);
-        p.polygon([[x-.033,-.435],[x,-.401],[x+.033,-.435]],ink,'entry-auxiliary-sign',.015);
+        p.line(x,-.492,x,-.385,.013,ink,'entry-auxiliary-sign',.014);
+        p.polygon([[x-.030,-.401],[x,-.365],[x+.030,-.401]],ink,'entry-auxiliary-sign',.015);
       }
-      caption(p,'LÄRMSCHUTZ',-.24,-.669,.012,ink);
+      caption(p,'300m',-.098,-.497,.0185,ink,'entry-limit-distance',.0115);
+      caption(p,'Lärmschutz',-.267,-.694,.017,ink,'entry-noise-caption',.013);
     }
     function reader(base){
       const p=artwork(base,-1.148,readerSide,.80);

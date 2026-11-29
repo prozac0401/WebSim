@@ -155,7 +155,7 @@
   // between adjacent unit tangents keeps the position, heading and curvature
   // continuous even where two bends overlap. Outside a bend the surveyed
   // straight is exact. The scanner and both main-road junctions stay fixed.
-  function drivingCurve(nodes, gateIndex, exit, merge) {
+  function drivingCurve(nodes, gateIndex, exit, merge, departureRadius) {
     const move = (p, d, along) => ({x: p.x + d.x * along, y: p.y + d.y * along});
     const gate = nodes[gateIndex], departure = unit(gate, nodes[gateIndex + 1]);
     // Approach the scanner on its exit tangent. The right-hand stripe tapers
@@ -174,7 +174,11 @@
     const gateU = stations[gateIndex + 1], end = stations.at(-1);
     const turns = [];
     for (let i = 1; i < nodes.length - 1; i++) {
-      const u = stations[i], radius = Math.min(9, u, end - u, Math.abs(u - gateU));
+      const u = stations[i], afterGate = u - gateU;
+      // A vehicle can begin steering before a surveyed lane-centre vertex once
+      // the ticket islands clear. Keep its wheels inside the painted feeders.
+      const rounding = afterGate > 15 && afterGate < 65 ? departureRadius : 9;
+      const radius = Math.min(rounding, u, end - u, Math.abs(afterGate));
       if (radius > 0) turns.push({u, radius, dx: directions[i].x - directions[i - 1].x,
         dy: directions[i].y - directions[i - 1].y});
     }
@@ -210,6 +214,10 @@
     const left = makeLane(track, 'left', lanePath('left'), world, exit, merge, middle.returnRoute);
     const right = makeLane(track, 'right', lanePath('right'), world, exit, merge, middle.returnRoute);
     const lanes = {left, middle, right};
+    for (const name of names) {
+      const driven = makeLane(track, name, lanePath(name), world, exit, merge, middle.returnRoute, 17);
+      Object.defineProperty(lanes[name], 'drivingPath', {value: driven});
+    }
 
     const apronEdges = {left: apronLeft.map(world), right: apronRight.map(world)};
     const bridge = {ends: bridgeAxis.map(world)}, gantry = {ends: gantryAxis.map(world)};
@@ -246,12 +254,12 @@
     return lanes[selected];
   }
 
-  function makeLane(track, lane, coordinates, world, exit, merge, middleRoad) {
+  function makeLane(track, lane, coordinates, world, exit, merge, middleRoad, departureRadius = 9) {
     const nodes = coordinates.map(world);
     nodes[0] = exit;
     nodes[nodes.length - 1] = merge;
     const gateIndex = coordinates.indexOf(gateMarks[names.indexOf(lane)]);
-    const curve = drivingCurve(nodes, gateIndex, exit, merge);
+    const curve = drivingCurve(nodes, gateIndex, exit, merge, departureRadius);
     const points = [];
     let gateDistance = 0, centerS = exit.s;
     // Integrate horizontal arc length once. Include each mapped station so

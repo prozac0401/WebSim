@@ -260,7 +260,12 @@ const ENTRY_PHASES = Object.freeze({
  outlap:'교량까지 이동', between:'BTG 구간 종료', returning:'차단기로 복귀', dnf:'주행 중단'
 });
 function entryLabel(car){
- if(car.entry?.timing.format==='T13'&&car.entry.phase==='outlap')return 'T13까지 준비 주행';
+ const entry=car.entry;
+ if(entry && (entry.phase==='released'||entry.phase==='outlap')){
+  if(entry.noiseZoneRemainingM!=null)return '소음 보호 30 km/h · '+Math.ceil(entry.noiseZoneRemainingM)+' m 남음';
+  if(entry.rollingOn)return '제한 종료 · 60 km/h까지 가속';
+  if(entry.phase==='outlap')return '본선 가속 · '+(entry.timing.format==='T13'?'T13':'교량')+'까지';
+ }
  return car.entry && ENTRY_PHASES[car.entry.phase];
 }
 function updateTurnIndicator(car){
@@ -480,7 +485,7 @@ window.render_game_to_text=()=>JSON.stringify(!race?{mode:'loading',circuit:curr
  patrolLights:renderer.getPatrolInfo?.()||[],
  brakeLights:renderer.getBrakeInfo?.()||[],
  coordinateSystem:(race.entryRoute?'Gate access and '+race.touristTiming.format+' flying timing. ':'')+'3D local metres: x east, y south, elevation AMSL. Performance-dependent per-car racing paths. Independent timed runs. Only the watched car is drawn.',
- tourist:watching().entry?{lane:watching().entry.lane,phase:watching().entry.phase,gateOpen:watching().entry.gateOpen,routeDistance:watching().entry.routeDistance,indicator:watching().entry.indicator,indicatorOn:watching().entry.indicatorOn,...watching().entry.timing,repeatMode:watching().entry.repeatMode,lapSeconds:race.lapElapsedForCar(watching()),elapsedSeconds:race.elapsedForCar(watching())}:null,
+ tourist:watching().entry?{lane:watching().entry.lane,phase:watching().entry.phase,gateOpen:watching().entry.gateOpen,routeDistance:watching().entry.routeDistance,noiseZoneRemainingM:watching().entry.noiseZoneRemainingM,rollingOn:watching().entry.rollingOn,indicator:watching().entry.indicator,indicatorOn:watching().entry.indicatorOn,...watching().entry.timing,repeatMode:watching().entry.repeatMode,lapSeconds:race.lapElapsedForCar(watching()),elapsedSeconds:race.elapsedForCar(watching())}:null,
  evaluation:{start:race.entryRoute?'tourist-access':'standing',complete:session.evaluationComplete,automaticBlocked:session.automaticBlocked},
  guidance:watching().entry&&watching().entry.phase!=='timed'?null:window.RacingGuidance?.preview(race,watching(),[watching().distance])[0],
  guidanceArrows:renderer.guidanceArrows||[],

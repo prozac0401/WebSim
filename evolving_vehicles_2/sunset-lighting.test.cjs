@@ -68,6 +68,22 @@ test('Canvas glass glints at the reflected world sun and leaves light materials 
   assert.equal(lighting.shadeVehicle(fill, 'paint', [vertices[0]], reflectedEye), fill);
 });
 
+test('the reflected horizon moves across glossy body paint and preserves factory matte and trim in Canvas', () => {
+  const paints = require('./vehicle-paints.js').get('supra');
+  const glossy = paints.find(p => p.code === 'D04'), matte = paints.find(p => p.code === 'D08');
+  const panel = [{x: 0, y: -1, z: 0}, {x: 0, y: 1, z: 0}, {x: 0, y: 0, z: 3}];
+  const sky = {x: 10, y: 0, z: 0}, ground = {x: 10, y: 0, z: 5};
+  const shaded = (eye, finish, material = 'paint') => lighting.shadeVehicle(glossy.hex, material, panel, eye, finish);
+  const bright = rgb(shaded(sky, glossy)), dark = rgb(shaded(ground, glossy));
+  assert.ok(bright.every((v, i) => v > dark[i] + 45), 'a moving sky reflection reads on the black pigment');
+  for (const eye of [sky, ground]) {
+    assert.equal(shaded(eye, matte), shaded(eye, undefined));
+    for (const material of ['glass', 'trim', 'rubber', 'light']) {
+      assert.equal(shaded(eye, glossy, material), shaded(eye, undefined, material));
+    }
+  }
+});
+
 test('the GR86 Canvas mesh lights its cabin windows while preserving headlamp and tail lens faces', () => {
   const read = name => fs.readFileSync(path.join(__dirname, name), 'utf8');
   let model;

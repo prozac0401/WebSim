@@ -3,7 +3,7 @@
  * untouched: callers pass the already transformed display track. */
 (function (root) {
   'use strict';
-  const CLEARANCE = .07, EPS = 1e-7, STITCH_EPS = 3e-6;
+  const CLEARANCE = .07, EPS = 1e-7, STITCH_EPS = 3e-6, BARYCENTRIC_EPS = 1e-6;
   const point = (x, y, z) => ({ x, y, z });
   function roadRows(a,b) {
     if (!(a.left && a.right && b.left && b.right)) return [[a.outerLeft,b.outerLeft,b.outerRight,a.outerRight]];
@@ -48,21 +48,37 @@
     return out;
   }
   function spatial(cell) {
-    const cells = new Map(), key = (x, y) => x + ',' + y;
+    const columns = new Map(), cellAt = (x, y) => columns.get(x)?.get(y);
     function visit(b, fn) {
       for (let x = Math.floor((b.minX - EPS) / cell); x <= Math.floor((b.maxX + EPS) / cell); x++)
-        for (let y = Math.floor((b.minY - EPS) / cell); y <= Math.floor((b.maxY + EPS) / cell); y++) fn(key(x, y));
+        for (let y = Math.floor((b.minY - EPS) / cell); y <= Math.floor((b.maxY + EPS) / cell); y++) fn(x, y);
     }
     return {
-      add(value, bounds) { visit(bounds, k => { if (!cells.has(k)) cells.set(k, []); cells.get(k).push(value); }); },
-      query(bounds) { const found = new Set(); visit(bounds, k => { for (const value of cells.get(k) || []) found.add(value); }); return [...found]; }
+      cellAt,
+      add(value, bounds) {
+        visit(bounds, (x, y) => {
+          let column = columns.get(x);
+          if (!column) columns.set(x, column = new Map());
+          let entries = column.get(y);
+          if (!entries) column.set(y, entries = []);
+          entries.push(value);
+        });
+      },
+      query(bounds) {
+        const found = new Set();
+        visit(bounds, (x, y) => {
+          const entries = cellAt(x, y);
+          if (entries) for (const value of entries) found.add(value);
+        });
+        return [...found];
+      }
     };
   }
   function triangleHeight(vertices, x, y) {
     const [a, b, c] = vertices, denominator = cross(a, b, c);
     if (Math.abs(denominator) < 1e-10) return null;
     const p = { x, y }, u = cross(b, c, p) / denominator, v = cross(c, a, p) / denominator, w = 1 - u - v;
-    return Math.min(u, v, w) >= -1e-6 ? u * a.z + v * b.z + w * c.z : null;
+    return Math.min(u, v, w) >= -BARYCENTRIC_EPS ? u * a.z + v * b.z + w * c.z : null;
   }
   // Paint existing top triangles, rather than drawing a separately triangulated
   // patch above them. Overlay Z is deliberately ignored: each fragment remains
@@ -400,7 +416,9 @@
     }
     const xyz=bytes(mesh.positionsF64,mesh.vertexCount*24),indices=bytes(mesh.indicesU16,mesh.triangleCount*6);
     const vertices=Array.from({length:mesh.vertexCount},(_,i)=>point(xyz.getFloat64(i*24,true),xyz.getFloat64(i*24+8,true),xyz.getFloat64(i*24+16,true)));
-    const faces=[], index=spatial(mesh.grid.cell), colors={'context-ground':'#829569','terrain-bank':'#829569','terrain-underlay':'#77845e','terrain-boundary':'#71825d','terrain-base':'#71825d'};
+    const cell = mesh.grid.cell, index = spatial(cell);
+    const sampleBounds = new Float64Array(mesh.triangleCount * 4);
+    const faces=[], colors={'context-ground':'#829569','terrain-bank':'#829569','terrain-underlay':'#77845e','terrain-boundary':'#71825d','terrain-base':'#71825d'};
     for(const run of mesh.faceRuns) {
       if(!Object.hasOwn(colors,run.kind) || !Number.isInteger(run.count) || run.count<0 || faces.length+run.count>mesh.triangleCount)
         throw new TypeError('Invalid terrain face range.');
@@ -410,16 +428,37 @@
         const center={x:(v[0].x+v[1].x+v[2].x)/3,y:(v[0].y+v[1].y+v[2].y)/3};
         const face={vertices:v,fill:colors[run.kind],kind:run.kind,priority:-3,center};
         faces.push(face);
-        if(run.kind!=='terrain-boundary' && run.kind!=='terrain-base')index.add(face,boundsOf(v));
+        if (run.kind !== 'terrain-boundary' && run.kind !== 'terrain-base') {
+          const id = faces.length - 1, b = boundsOf(v);
+          index.add(id, b);
+          // Two barycentric weights may each be slightly negative at a triangle edge.
+          const padX = (b.maxX - b.minX) * 2 * BARYCENTRIC_EPS + EPS;
+          const padY = (b.maxY - b.minY) * 2 * BARYCENTRIC_EPS + EPS;
+          sampleBounds[id * 4] = b.minX - padX;
+          sampleBounds[id * 4 + 1] = b.maxX + padX;
+          sampleBounds[id * 4 + 2] = b.minY - padY;
+          sampleBounds[id * 4 + 3] = b.maxY + padY;
+        }
       }
     }
     if(faces.length!==mesh.triangleCount)throw new RangeError('Incomplete terrain mesh.');
     function sample(x,y,roadOnly=false){
       let z=null;
-      for(const face of index.query({minX:x,maxX:x,minY:y,maxY:y})){
-        if(roadOnly && face.kind!=='terrain-underlay')continue;
-        const h=triangleHeight(face.vertices,x,y);
-        if(h!==null)z=z===null?h:Math.max(z,h);
+      const endX = Math.floor((x + EPS) / cell), endY = Math.floor((y + EPS) / cell);
+      for (let cx = Math.floor((x - EPS) / cell); cx <= endX; cx++) {
+        for (let cy = Math.floor((y - EPS) / cell); cy <= endY; cy++) {
+          const ids = index.cellAt(cx, cy);
+          if (!ids) continue;
+          for (const id of ids) {
+            const offset = id * 4;
+            if (x < sampleBounds[offset] || x > sampleBounds[offset + 1] ||
+                y < sampleBounds[offset + 2] || y > sampleBounds[offset + 3]) continue;
+            const face = faces[id];
+            if (roadOnly && face.kind !== 'terrain-underlay') continue;
+            const h = triangleHeight(face.vertices, x, y);
+            if (h !== null) z = z === null ? h : Math.max(z, h);
+          }
+        }
       }
       return roadOnly && z!==null?z+mesh.clearanceM:z;
     }
