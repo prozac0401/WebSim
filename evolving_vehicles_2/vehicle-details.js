@@ -106,8 +106,13 @@
       for(const s of[-1,1]){lens(1,mirror([[.55,.74],[.94,.70],[.99,.88],[.91,1.01],[.59,.96]],s));strip(1,mirror([[.57,.91],[.88,.94],[.985,.83],[.89,.72],[.98,.56]],s),.022);for(let j=0;j<4;j++)projector(1,s*(.63+j*.071),.83,.048,.065);
         lens(-1,mirror([[.48,.90],[.99,.90],[.96,.53],[.84,.45],[.85,.77],[.47,.80]],s));strip(-1,mirror([[.50,.86],[.94,.85],[.92,.58],[.85,.49]],s),.024,RED);
         // The LED indicator spans the trunk seam, just below the stop lamps.
-        strip(-1,mirror([[.50,.822],[.718,.815]],s),.016,'#55483b','glass',.012,'rear-indicator');
-        strip(-1,mirror([[.725,.815],[.838,.812]],s),.016,'#55483b','glass',.012,'rear-indicator');}
+        const guideStart=faces.length;
+        strip(-1,mirror([[.50,.822],[.718,.815]],s),.026,'#55483b','glass',.012,'rear-indicator');
+        strip(-1,mirror([[.725,.815],[.838,.812]],s),.026,'#55483b','glass',.012,'rear-indicator');
+        // Software depth can keep the first of two coplanar samples. Switch
+        // the resting aperture itself when the cached amber surface lights.
+        for(let i=guideStart;i<faces.length;i++)Object.assign(faces[i],{turnSide:s,turnFill:'#ffca43'});
+      }
       strip(-1,[[-.48,.865],[.48,.865]],.022,RED);plate(1,.50);plate(-1,.32);
     }else if(id==='avante'){
       const lower=[[-.76,.04],[.76,.04],[.94,.32],[.83,.57],[.55,.55],[.45,.39],[-.45,.39],[-.55,.55],[-.83,.57],[-.94,.32]];recess(1,lower,{lip:.008,frame:'#232a2e'});slats(1,lower,false,7);

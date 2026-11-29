@@ -284,7 +284,7 @@
         const sharedFront=(id==='k5'||id==='carnival')&&f.part==='lamp-signature'&&f.fill==='#cfe3ed'&&f.vertices[0].x>0;
         const part=sharedFront?'front-indicator':f.part;
         if(part!=='front-indicator'&&part!=='rear-indicator')continue;
-        const bright=part==='front-indicator'?brightFrontShells.has(id):id==='morning';
+        const bright=part==='front-indicator'?brightFrontShells.has(id):id==='morning'||id==='k5';
         covered.add(part);
         faces.push({vertices:f.vertices,fill:bright?'#ffca43':f.turnFill||'#ffad18',
           material:bright?'indicator-diffuser':'light',flat:true,part,stage:f.turnStage||0});

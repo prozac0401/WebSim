@@ -112,10 +112,10 @@
       {...data,daytimeLights:{mode:'mesh-light-guides',source:recipe.description},primitives:convert(data.primitives),...(data.fallbackPrimitives?{fallbackPrimitives:convert(data.fallbackPrimitives)}:{})};
     cache.set(data,result);cache.set(result,result);return result;
   }
-  // Trace the edges of a physical diffuser in front elevation. Only its
+  // Trace the edges of a physical diffuser in its lamp elevation. Only its
   // illuminated silhouette uses this aperture. Resting buffers and optics,
   // including the unlit projector, keep their original indexed geometry.
-  function frontAperture(p,glass,spreadY,spreadZ){
+  function lensAperture(p,glass,spreadY,spreadZ,direction=1){
     if(p.turnPositions)return p;
     const v=p.vertices,points=[],keys=new Map(),ids=[],edges=new Map();
     for(let i=0;i<v.length;i+=8){
@@ -144,7 +144,7 @@
     const bins=new Map(),V=glass?.vertices;
     if(glass)for(let i=0;i<glass.indices.length;i+=3){
       const [a,b,c]=Array.from(glass.indices.subarray(i,i+3),n=>8*n);
-      if(Math.max(V[a],V[b],V[c])<1)continue;
+      if(Math.max(direction*V[a],direction*V[b],direction*V[c])<1)continue;
       const y=V[a+1],z=V[a+2],by=V[b+1]-y,bz=V[b+2]-z,cy=V[c+1]-y,cz=V[c+2]-z,det=by*cz-bz*cy;
       if(Math.abs(det)<1e-10)continue;
       const tri={a,b,c,y,z,by,bz,cy,cz,det};
@@ -158,20 +158,21 @@
       const q=points[ids[i]],length=Math.hypot(q.dy,q.dz)||1;
       const y=q.y+spreadY*q.dy/length,z=q.z+spreadZ*q.dz/length;
       let x=v[i*8];
-      if(q.frontX===undefined){
+      if(q.coverDepth===undefined){
         let depth=-Infinity;
         for(const t of bins.get(Math.floor(y*25)+','+Math.floor(z*25))||[]){
           const u=((y-t.y)*t.cz-(z-t.z)*t.cy)/t.det,w=(t.by*(z-t.z)-t.bz*(y-t.y))/t.det;
           if(u<-.00001||w<-.00001||u+w>1.00001)continue;
           const hit=V[t.a]+u*(V[t.b]-V[t.a])+w*(V[t.c]-V[t.a]);
-          if(hit>x-.012&&hit<x+.13)depth=Math.max(hit,depth);
+          const travel=(hit-x)*direction;
+          if(travel>-.012&&travel<.13)depth=Math.max(hit*direction,depth);
         }
-        q.frontX=depth;
+        q.coverDepth=depth;
       }
-      if(Number.isFinite(q.frontX))x=q.frontX+.0008;
+      if(Number.isFinite(q.coverDepth))x=direction*(q.coverDepth+.0008);
       turnPositions.set([x,y,z],i*3);
     }
     return {...p,turnPositions};
   }
-  const api={prepare,componentMask,compact,frontAperture};root.VehicleDRL=api;if(typeof module!=='undefined'&&module.exports)module.exports=api;
+  const api={prepare,componentMask,compact,lensAperture,frontAperture:lensAperture};root.VehicleDRL=api;if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);
