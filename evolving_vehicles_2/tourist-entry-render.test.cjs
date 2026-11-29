@@ -168,6 +168,31 @@ function segmentDistance(p,a,b){
   return Math.hypot(p.x-a.x-t*x,p.y-a.y-t*y);
 }
 const distanceToLine=(p,line)=>Math.min(...line.slice(1).map((b,i)=>segmentDistance(p,line[i],b)));
+test('the cone separator opens before merging and leaves room for entering and passing vehicles',()=>{
+  const tops=parts('entry-cone-base').filter(f=>f.vertices.every(p=>p.z===f.vertices[0].z));
+  const cones=tops.map(f=>mean(f.vertices)),gate=route.gates[1];
+  assert(cones.length>=6);
+  assert(parts('entry-merge-cone').some(f=>f.fill==='#f3eee2'),'reflective bands');
+  const ahead=p=>local(p,gate).along;
+  assert(Math.abs(ahead(cones[0])-ahead(route.tracksideFence.at(-1)))<3);
+  assert(ahead(cones.at(-1))<ahead(route.points.at(-1))-15,'open merge nose');
+  for(let i=1;i<cones.length;i++){
+    const gap=ahead(cones[i])-ahead(cones[i-1]);
+    assert(gap>3.5&&gap<5,'continuous row toward the main straight');
+  }
+  const main=track.racingLine.anchors.filter(p=>Math.abs(p.centerS-route.mergeCenterS)<140);
+  for(const cone of cones)assert(distanceToLine(cone,main)>1.65,'passing racing line');
+  for(const lane of Object.values(route.lanes)){
+    for(let s=lane.gateDistance+30;s<lane.length;s+=.25){
+      const pose=lane.sample(s);
+      for(const cone of cones){
+        const {along,across}=local(cone,pose);
+        // Include a six-metre vehicle's overhang on the curve and the cone's square foot.
+        if(Math.abs(along)<3.3)assert(across < -1.48,'clear on the left of the '+lane.lane+' vehicle');
+      }
+    }
+  }
+});
 test('the entire display sits beside the mapped fence, outside every toll lane and the main road shoulder',()=>{
   const display=parts('entry-display');assert.equal(display.length,10,'one two-piece structure');
   const gate=route.gates[1],station=route.sample(route.gateDistance+7).centerS;

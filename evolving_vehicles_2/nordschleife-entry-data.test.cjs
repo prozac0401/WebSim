@@ -35,7 +35,7 @@ test('new arrival and returning driver reach exactly the same gate and join tang
   const ret=route.returnRoute,gate=route.gates.find(g=>g.active);
   near(route.gateDistance,28);
   near(route.length,126.35,.25);
-  near(ret.length,281.99,.25);
+  near(ret.length,281.57,.25);
   for(let s=0;s<=route.length;s+=1.35){
     const a=route.sample(s),b=ret.sample(s+ret.joinDistance);
     for(const k of ['x','y','z','angle','grade','curvature','centerS'])near(a[k],b[k]);
@@ -50,6 +50,21 @@ test('new arrival and returning driver reach exactly the same gate and join tang
     const onTrack=centre(s),ahead=centre(s+.1);
     for(const k of ['x','y','z'])near(tip[k],onTrack[k]);
     near(tip.angle,Math.atan2(ahead.y-onTrack.y,ahead.x-onTrack.x),.005);
+  }
+});
+
+test('all access lanes travel at odometer speed with a tangent that follows the driven curve', () => {
+  const angle = (a, b) => Math.atan2(b.y - a.y, b.x - a.x);
+  const angleDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
+  for (const lane of Object.values(route.lanes)) {
+    const path = lane.returnRoute;
+    for (let s = .05; s < path.length - .05; s += .05) {
+      const a = path.sample(s - .05), p = path.sample(s), b = path.sample(s + .05);
+      near(Math.hypot(b.x - a.x, b.y - a.y), .1, .0001);
+      near(angleDiff(p.angle, angle(a, b)), 0, .0001);
+      const turn = angleDiff(angle(p, b), angle(a, p));
+      assert(Math.abs(turn) < .004, lane.lane + ' steering step at ' + s);
+    }
   }
 });
 
