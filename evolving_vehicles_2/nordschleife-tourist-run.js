@@ -38,15 +38,29 @@
     return (lo+hi)*.5;
   }
 
-  // Short tangent-matched transitions join the mapped lane to the individual
-  // racing line. A horizontal arc table keeps speed continuous at the join.
+  // Match position, tangent and signed curvature at both ends so steering
+  // unwinds continuously between the access lane and each car's flying line.
   function join(a, b, circuitLength) {
     const scale = Math.max(1, Math.hypot(a.x-b.x, a.y-b.y));
-    const coefficients = [[a.x, b.x, Math.cos(a.angle), Math.cos(b.angle)],
-      [a.y, b.y, Math.sin(a.angle), Math.sin(b.angle)],
-      [a.z ?? a.elevation ?? 0, b.z ?? b.elevation ?? 0, a.grade || 0, b.grade || 0]]
-      .map(([from,to,da,db]) => [from, da*scale, 3*(to-from)-(2*da+db)*scale, 2*(from-to)+(da+db)*scale]);
-    function position(t) { return coefficients.map(([p,q,r,s]) => p+t*(q+t*(r+t*s))); }
+    function endpoint(p) {
+      const dx = Math.cos(p.angle), dy = Math.sin(p.angle), k = p.curvature || 0;
+      return [
+        [p.x, dx * scale, -dy * k * scale ** 2],
+        [p.y, dy * scale, dx * k * scale ** 2],
+        [p.z ?? p.elevation ?? 0, (p.grade || 0) * scale, 0]
+      ];
+    }
+    const end = endpoint(b);
+    const coefficients = endpoint(a).map(([start, velocity, accel], i) => {
+      const positionGap = end[i][0] - start - velocity - accel / 2;
+      const velocityGap = end[i][1] - velocity - accel;
+      const accelGap = end[i][2] - accel;
+      return [start, velocity, accel / 2, 10 * positionGap - 4 * velocityGap + accelGap / 2,
+        -15 * positionGap + 7 * velocityGap - accelGap, 6 * positionGap - 3 * velocityGap + accelGap / 2];
+    });
+    function position(t) {
+      return coefficients.map(([p,q,r,s,u,v]) => p+t*(q+t*(r+t*(s+t*(u+t*v)))));
+    }
     const count = Math.ceil(scale * 2), arc = [0];
     let previous = position(0);
     for (let i=1; i<=count; i++) {
@@ -64,9 +78,9 @@
       while (lo+1<hi) { const m=(lo+hi)>>1; if (arc[m]<=s) lo=m; else hi=m; }
       const t=(lo+(s-arc[lo])/(arc[hi]-arc[lo]))/count;
       const [x,y,z] = position(t);
-      const velocity=coefficients.map(([,q,r,k])=>q+t*(2*r+3*k*t));
+      const velocity=coefficients.map(([,q,r,s,u,v])=>q+t*(2*r+t*(3*s+t*(4*u+5*v*t))));
       const [dx,dy,dz]=velocity, speed=Math.hypot(dx,dy);
-      const ddx=2*coefficients[0][2]+6*t*coefficients[0][3], ddy=2*coefficients[1][2]+6*t*coefficients[1][3];
+      const [ddx,ddy]=coefficients.map(([,,r,s,u,v])=>2*r+t*(6*s+t*(12*u+20*v*t)));
       return {x,y,z,elevation:z,angle:Math.atan2(dy,dx),grade:dz/speed,curvature:(dx*ddy-dy*ddx)/speed**3,
         centerS:mod((a.centerS ?? b.centerS)+cs*t,circuitLength)};
     } };
@@ -84,10 +98,11 @@
     const start=atBeam(sample,station(timing.startCenterS),fullLap?route.t13:route.bridge);
     const finish=fullLap?start:atBeam(sample,station(timing.finishCenterS),route.gantry);
     const timedLength=fullLap?length:mod(finish-start,length);
-    const merge=station(route.mergeCenterS)+32, exit=station(route.exitCenterS)-32;
+    // Allow the car to settle onto its racing line gradually along Döttinger Höhe.
+    const merge=station(route.mergeCenterS+72), exit=station(route.exitCenterS)-32;
     const road=route.returnRoute;
-    const joinAfter=r=>join({...r.sample(r.length),centerS:route.mergeCenterS},sample(merge),circuitLength);
-    const firstTail=joinAfter(route), returnTail=joinAfter(road);
+    // Both approach paths share the same final stretch and merge.
+    const firstTail=join(route.sample(route.length),sample(merge),circuitLength), returnTail=firstTail;
     const diverge=join(sample(exit),{...road.sample(0),centerS:route.exitCenterS},circuitLength);
     const joinToStart=mod(start-merge,length);
     const firstDistance=-(route.length+firstTail.length+joinToStart);
@@ -178,7 +193,9 @@
         return Math.min(ACCESS, Math.sqrt(APPROACH**2+2*1.3*Math.max(0,gap-28)), Math.sqrt(2*1.5*Math.max(0,gap)));
       return pos.s<pos.route.gateDistance+9?APPROACH:ACCESS;
     }
-    if (pos.section==='diverge'||pos.section==='merge') return ACCESS;
+    if (pos.section==='diverge') return ACCESS;
+    // Once on the straight, build speed while easing onto the flying line.
+    if (pos.section==='merge') return Math.sqrt(ACCESS**2 + 2*1.3*pos.s);
     // Brake for the mapped access-road turn only after crossing the BTG finish.
     if (pos.section==='between' && entry.repeatMode!=='continuous') return Math.sqrt(ACCESS**2+2*2.2*Math.max(0,g.exitStart-pos.local));
     return Infinity;

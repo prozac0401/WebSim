@@ -13,10 +13,14 @@ test('tourist entry stops before the toll arm, waits for full clearance and sign
   assert.equal(car.speed,0);assert.equal(car.entry.phase,'approach');assert.ok(car.distance<0);
   assert.ok(dist(Pose.sampleCar(race,car),route.sample(0))<.001);
   assert.ok(dist(Pose.sampleCar(race,car),race.sample(0))>300);
-  const seen=new Set(), lamps=new Set();let stoppedAt, waitingSince, firstCross;
+  const seen=new Set(), lamps=new Set();let stoppedAt, waitingSince, firstCross, mergeSpeed;
   while(car.timingStartedAt===null&&race.time<100){
     race.step(1/30); const e=car.entry, p=race.sampleForCar(car,car.distance);
     seen.add(e.phase);
+    if (Tourist.locate(e,car.distance).section==='merge') {
+      if (mergeSpeed!==undefined) assert.ok(car.speed>=mergeSpeed-1e-6);
+      mergeSpeed=car.speed;
+    }
     if(e.phase==='waiting'||e.phase==='opening'){
       stoppedAt??=car.distance;waitingSince??=race.time;
       near(stoppedAt,car.distance);assert.equal(car.speed,0);
@@ -31,6 +35,7 @@ test('tourist entry stops before the toll arm, waits for full clearance and sign
     if(e.indicator==='left')lamps.add(e.indicatorOn);
     if(car.timingStartedAt===null){near(race.lapElapsedForCar(car),0);near(race.progressForCar(car),0);}
   }
+  assert.ok(mergeSpeed>45/3.6,'accelerates progressively on the straight');
   assert.ok(firstCross-waitingSince>2.5);assert.deepEqual([...lamps].sort(),[false,true]);
   assert.deepEqual([...seen],['approach','waiting','opening','released','outlap','timed']);
   assert.equal(car.entry.indicator,null);assert.ok(car.timingStartedAt>firstCross);
@@ -49,6 +54,19 @@ test('individual BTG start and finish cross the mapped bridge and gantry axes on
     const a=Pose.sampleCar(race,car,d-.001),b=Pose.sampleCar(race,car,d+.001);
     assert.ok(dist(a,b)<.003);assert.ok(Math.abs(a.z-b.z)<.002);
     assert.ok(Math.cos(a.angle-b.angle)>.9999);
+    near(a.curvature,b.curvature,1e-5);
+    near(a.grade,b.grade,1e-4);
+  }
+  for(const connector of [g.firstTail,g.diverge]){
+    // Odometer increments describe actual travel even as steering changes.
+    for(let s=.25;s<connector.length;s+=.25){
+      const a=connector.sample(s-.25),b=connector.sample(s);
+      near(dist(a,b),.25,.0005);
+      const u=b.centerS/race.track.centerlineSpacing,index=Math.floor(u);
+      const p=race.track.points[index],q=race.track.points[index+1];
+      const lateral=((q.x-p.x)*(b.y-p.y)-(q.y-p.y)*(b.x-p.x))/dist(p,q);
+      assert.ok(Math.abs(lateral)+car.spec.widthMm/2000<race.track.width/2);
+    }
   }
 });
 

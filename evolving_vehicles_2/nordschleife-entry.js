@@ -151,23 +151,52 @@
     throw new Error('Mapped BTG timing structure no longer crosses the Nordschleife centreline.');
   }
 
-  function sampleLine(points, distance) {
-    const s = clamp(distance, 0, points.at(-1).s);
-    let lo = 0, hi = points.length - 1;
-    while (hi - lo > 1) {
-      const mid = (lo + hi) >> 1;
-      if (points[mid].s <= s) lo = mid;
-      else hi = mid;
+  // Round each change of direction over metres of road. Integrating a smoothstep
+  // between adjacent unit tangents keeps the position, heading and curvature
+  // continuous even where two bends overlap. Outside a bend the surveyed
+  // straight is exact. The scanner and both main-road junctions stay fixed.
+  function drivingCurve(nodes, gateIndex, exit, merge) {
+    const move = (p, d, along) => ({x: p.x + d.x * along, y: p.y + d.y * along});
+    const gate = nodes[gateIndex], departure = unit(gate, nodes[gateIndex + 1]);
+    // Approach the scanner on its exit tangent. The right-hand stripe tapers
+    // immediately beyond the reader, so the departure must keep its bearing.
+    nodes.splice(gateIndex, 0, move(gate, departure, -1));
+    gateIndex++;
+    nodes.splice(1, 0, move(exit, exit.direction, 8));
+    nodes.splice(nodes.length - 1, 0, move(merge, merge.direction, -8));
+
+    const stations = [0], directions = [];
+    for (let i = 1; i < nodes.length; i++) {
+      const a = nodes[i - 1], b = nodes[i];
+      stations.push(stations[i - 1] + Math.hypot(b.x - a.x, b.y - a.y));
+      directions.push(unit(a, b));
     }
-    const a = points[lo], b = points[hi], t = (s - a.s) / (b.s - a.s);
-    const z = mix(a.z, b.z, t);
-    // Headings are unwrapped when the path is built, including the right-hand fork.
-    return {
-      x: mix(a.x, b.x, t), y: mix(a.y, b.y, t), z, elevation: z, s,
-      crossfall: mix(a.crossfall, b.crossfall, t),
-      angle: mix(a.angle, b.angle, t), curvature: mix(a.curvature, b.curvature, t),
-      grade: mix(a.grade, b.grade, t), centerS: mix(a.centerS, b.centerS, t)
-    };
+    const gateU = stations[gateIndex + 1], end = stations.at(-1);
+    const turns = [];
+    for (let i = 1; i < nodes.length - 1; i++) {
+      const u = stations[i], radius = Math.min(9, u, end - u, Math.abs(u - gateU));
+      if (radius > 0) turns.push({u, radius, dx: directions[i].x - directions[i - 1].x,
+        dy: directions[i].y - directions[i - 1].y});
+    }
+    const forward = directions[0], startAngle = Math.atan2(forward.y, forward.x);
+    function at(u) {
+      let x = exit.x + forward.x * u, y = exit.y + forward.y * u;
+      let dx = forward.x, dy = forward.y, ddx = 0, ddy = 0;
+      for (const turn of turns) {
+        const d = u - turn.u, r = turn.radius;
+        if (d <= -r) continue;
+        const t = clamp((d + r) / (2 * r), 0, 1);
+        const offset = d >= r ? d : r * t ** 3 * (2 - t);
+        const blend = t * t * (3 - 2 * t), rate = 3 * t * (1 - t) / r;
+        x += turn.dx * offset; y += turn.dy * offset;
+        dx += turn.dx * blend; dy += turn.dy * blend;
+        ddx += turn.dx * rate; ddy += turn.dy * rate;
+      }
+      const speed = Math.hypot(dx, dy);
+      return {x, y, speed, angle: startAngle + Math.atan2(forward.x * dy - forward.y * dx, forward.x * dx + forward.y * dy),
+        curvature: (dx * ddy - dy * ddx) / speed ** 3};
+    }
+    return {at, stations, gateU};
   }
 
   function build(track, lane = 'middle') {
@@ -175,20 +204,11 @@
     const selected = names.includes(lane) ? lane : 'middle';
     if (cache.has(track)) return cache.get(track)[selected];
     const world = coords => project(track.projection, coords);
-    const sharedNodes = access.map(world);
-    const exit = closest(track, sharedNodes[0], 19176);
-    const merge = closest(track, sharedNodes.at(-1), 19454);
-    sharedNodes[0] = exit;
-    sharedNodes[sharedNodes.length - 1] = merge;
-    // Shared OSM junction nodes keep the same approach and departure tangent
-    // when an outer lane branches from or rejoins the common roadway.
-    const shared = new Map(access.map((coords, i) => {
-      const point = sharedNodes[i];
-      return [coords, {point, direction: point.direction || unit(sharedNodes[i - 1], sharedNodes[i + 1])}];
-    }));
-    const middle = makeLane(track, 'middle', access, shared, exit, merge);
-    const left = makeLane(track, 'left', lanePath('left'), shared, exit, merge, middle.returnRoute);
-    const right = makeLane(track, 'right', lanePath('right'), shared, exit, merge, middle.returnRoute);
+    const exit = closest(track, world(access[0]), 19176);
+    const merge = closest(track, world(access.at(-1)), 19454);
+    const middle = makeLane(track, 'middle', access, world, exit, merge);
+    const left = makeLane(track, 'left', lanePath('left'), world, exit, merge, middle.returnRoute);
+    const right = makeLane(track, 'right', lanePath('right'), world, exit, merge, middle.returnRoute);
     const lanes = {left, middle, right};
 
     const apronEdges = {left: apronLeft.map(world), right: apronRight.map(world)};
@@ -226,65 +246,64 @@
     return lanes[selected];
   }
 
-  function makeLane(track, lane, coordinates, shared, exit, merge, middleRoad) {
-    const nodes = coordinates.map(q => shared.get(q)?.point || project(track.projection, q));
-    const tangents = coordinates.map((q, i) => shared.get(q)?.direction || unit(nodes[i - 1], nodes[i + 1]));
-    const gateNode = gateMarks[names.indexOf(lane)];
+  function makeLane(track, lane, coordinates, world, exit, merge, middleRoad) {
+    const nodes = coordinates.map(world);
+    nodes[0] = exit;
+    nodes[nodes.length - 1] = merge;
+    const gateIndex = coordinates.indexOf(gateMarks[names.indexOf(lane)]);
+    const curve = drivingCurve(nodes, gateIndex, exit, merge);
     const points = [];
-    let gateDistance = 0, station = exit.s;
-
-    // Cubic Hermite interpolation passes through each mapped node, matching the
-    // main circuit's heading at each junction. Distances follow the resulting road.
-    for (let i = 0; i < nodes.length - 1; i++) {
-      const a = nodes[i], b = nodes[i + 1];
-      const length = Math.hypot(b.x - a.x, b.y - a.y);
-      const count = Math.ceil(length / 2);
-      for (let j = i === 0 ? 0 : 1; j <= count; j++) {
-        const t = j / count, smooth = t * t * (3 - 2 * t);
-        const from = t * (1 - t) ** 2 * length, to = -t * t * (1 - t) * length;
-        const x = mix(a.x, b.x, smooth) + tangents[i].x * from + tangents[i + 1].x * to;
-        const y = mix(a.y, b.y, smooth) + tangents[i].y * from + tangents[i + 1].y * to;
-        const prev = points.at(-1);
-        const s = prev ? prev.s + Math.hypot(x - prev.x, y - prev.y) : 0;
-        station = closest(track, {x, y}, station).s;
-        points.push({x, y, z: mix(a.z, b.z, t), s, centerS: station});
-        if (coordinates[i + 1] === gateNode && j === count) gateDistance = s;
+    let gateDistance = 0, centerS = exit.s;
+    // Integrate horizontal arc length once. Include each mapped station so
+    // the stop line and the common portions of all three routes agree exactly.
+    for (let i = 1; i < curve.stations.length; i++) {
+      const from = curve.stations[i - 1], to = curve.stations[i], count = Math.ceil(to - from);
+      for (let j = i === 1 ? 0 : 1; j <= count; j++) {
+        const u = j === count ? to : mix(from, to, j / count);
+        const p = curve.at(u), previous = points.at(-1);
+        const s = previous ? previous.s + (u - previous.u) / 6 *
+          (previous.speed + 4 * curve.at((u + previous.u) / 2).speed + p.speed) : 0;
+        centerS = closest(track, p, centerS).s;
+        points.push({...p, u, s, centerS});
+        if (u === curve.gateU) gateDistance = s;
       }
     }
-
     const roadbed = middleRoad?.roadbed || makeRoadbed(points, track, exit, merge);
     for (const p of points) Object.assign(p, roadbed(p.x, p.y));
     for (let i = 0; i < points.length; i++) {
-      const before = points[Math.max(0, i - 1)], after = points[Math.min(i + 1, points.length - 1)];
-      points[i].angle = Math.atan2(after.y - before.y, after.x - before.x);
-      points[i].grade = (after.z - before.z) / (after.s - before.s);
+      const a = points[Math.max(0, i - 1)], b = points[Math.min(i + 1, points.length - 1)];
+      points[i].grade = (b.z - a.z) / (b.s - a.s);
     }
-    points[0].angle = Math.atan2(exit.direction.y, exit.direction.x);
-    points.at(-1).angle = Math.atan2(merge.direction.y, merge.direction.x);
-    for (let i = 1; i < points.length; i++) {
-      const previous = points[i - 1].angle, delta = points[i].angle - previous;
-      points[i].angle = previous + Math.atan2(Math.sin(delta), Math.cos(delta));
+    const length = points.at(-1).s;
+    function sample(distance) {
+      const s = clamp(distance, 0, length);
+      let lo = 0, hi = points.length - 1;
+      while (hi - lo > 1) {
+        const mid = (lo + hi) >> 1;
+        if (points[mid].s <= s) lo = mid; else hi = mid;
+      }
+      const a = points[lo], b = points[hi], ds = b.s - a.s, t = (s - a.s) / ds;
+      // Cubic Hermite inverse of the arc table has unit travel speed on
+      // both sides of every sample. Use the curve's actual tangent for yaw.
+      const u = mix(a.u, b.u, t * t * (3 - 2 * t)) +
+        ds * t * (1 - t) * ((1 - t) / a.speed - t / b.speed);
+      const {x, y, angle, curvature} = curve.at(u);
+      const z = mix(a.z, b.z, t * t * (3 - 2 * t)) +
+        ds * t * (1 - t) * ((1 - t) * a.grade - t * b.grade);
+      const grade = 6 * t * (1 - t) * (b.z - a.z) / ds +
+        (1 - t) * (1 - 3 * t) * a.grade + t * (3 * t - 2) * b.grade;
+      return {x, y, z, elevation: z, angle, curvature, grade, s,
+        crossfall: mix(a.crossfall, b.crossfall, t), centerS: mix(a.centerS, b.centerS, t)};
     }
-    for (let i = 0; i < points.length; i++) {
-      const before = points[Math.max(0, i - 1)], after = points[Math.min(i + 1, points.length - 1)];
-      points[i].curvature = (after.angle - before.angle) / (after.s - before.s);
-    }
-
-    function makeRoute(list, gateS) {
-      return {
-        lane, points: list, length: list.at(-1).s, gateDistance: gateS, mergeCenterS: merge.s,
-        width, mergeIndicator: 'left', sample: s => sampleLine(list, s)
-      };
-    }
-    const approachLength = 28;
-    const split = gateDistance - approachLength;
-    const queue = [{...sampleLine(points, split), s: 0}];
-    for (const p of points) {
-      if (p.s > split) queue.push({...p, s: p.s - split});
-    }
-    const route = makeRoute(queue, approachLength);
-    route.returnRoute = {...makeRoute(points, gateDistance), roadbed, joinDistance: split};
-    return route;
+    const approachLength = 28, split = gateDistance - approachLength;
+    const queueSample = distance => {
+      const s = clamp(distance, 0, length - split);
+      return {...sample(s + split), s};
+    };
+    const route = {lane, width, mergeCenterS: merge.s, mergeIndicator: 'left'};
+    const queue = [queueSample(0), ...points.filter(p => p.s > split).map(p => ({...p, s: p.s - split}))];
+    return {...route, points: queue, length: length - split, gateDistance: approachLength, sample: queueSample,
+      returnRoute: {...route, points, length, gateDistance, sample, roadbed, joinDistance: split}};
   }
 
   // Heights in all three lanes and the baked ground use the same surveyed

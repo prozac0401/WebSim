@@ -344,6 +344,30 @@
     // red building, with space for a car to pass on the outside toll lane.
     const sidewalk=local(active,9,6.6,0);
     straightSign({...sidewalk,angle:active.angle,z:atGround(sidewalk.x,sidewalk.y,access.sample(access.gateDistance+9).z)},0,0,2.62);
+    // Temporary cones continue the track-side separator past the toll plaza.
+    // This spacing is a simulation estimate. Leave the nose of the merge open.
+    const mergeLane=route.lanes?.left;
+    if(mergeLane){
+      for(let fromGate=36;fromGate<=68;fromGate+=4.5){
+        const s=mergeLane.gateDistance+fromGate;
+        const base={...cross(mergeLane,s,-halfWidth-.15,.012),angle:mergeLane.sample(s).angle};
+        fixedBox(base,-.21,.21,-.21,.21,0,.045,black,'entry-cone-base');
+        const ring=(radius,height)=>Array.from({length:8},(_,i)=>{
+          const angle=i*Math.PI/4;
+          return local(base,radius*Math.cos(angle),radius*Math.sin(angle),height);
+        });
+        let lower=ring(.165,.045);
+        for(const [radius,height,fill] of [[.108,.28,'#e75c21'],[.071,.44,'#f3eee2'],[.029,.62,'#ee6326']]){
+          const upper=ring(radius,height);
+          for(let i=0;i<8;i++){
+            const next=(i+1)%8;
+            face(faces,[lower[i],lower[next],upper[next],upper[i]],fill,'entry-merge-cone');
+          }
+          lower=upper;
+        }
+        face(faces,lower,'#ee6326','entry-merge-cone');
+      }
+    }
     // The fence separating the toll lanes from the straight is mapped.
     // Render the gate-side stretch; use its actual position for the sign mast.
     const fence=route.tracksideFence||[];
