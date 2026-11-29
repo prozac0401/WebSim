@@ -77,15 +77,23 @@
       recess(1,crest,{frame:CHROME,lip:.013,depth:.055,part:'genesis-crest'});mesh(1,crest,.075,'#9aa3a7',true,-.022);
       const intake=[[-.91,.04],[.91,.04],[.88,.23],[.80,.33],[.54,.33],[.28,.21],[0,.135],[-.28,.21],[-.54,.33],[-.80,.33],[-.88,.23]];
       recess(1,intake,{frame:paint,lip:.016,depth:.045,part:'g80-lower-intake'});mesh(1,intake,.07,'#38464d',true,-.026);
+      // The physical optics keep their daytime tint. The fine horizontal
+      // windows lose more area to raster sampling than the broadside fender
+      // repeater, so their on-state uses a brighter amber through each lens.
+      function indicator(end,path,width){
+        const first=faces.length,front=end>0;
+        strip(end,path,width,front?WHITE:'#777878',front?'light':'glass',.009,front?'front-indicator':'rear-indicator');
+        for(let i=first;i<faces.length;i++)faces[i].turnFill='#ffca43';
+      }
       for(const s of[-1,1]){
-        for(const v of[.87,.66]){const shape=mirror([[.68,v-.065],[.98,v-.045],[.985,v+.045],[.69,v+.048]],s);lens(1,shape,'g80-two-line-housing');strip(1,mirror([[.70,v-.025],[.965,v-.008]],s),.018,WHITE,'light',.009,'front-indicator');for(let i=0;i<6;i++)projector(1,s*(.72+i*.043),v+.018,.024,.035);}
+        for(const v of[.87,.66]){const shape=mirror([[.68,v-.065],[.98,v-.045],[.985,v+.045],[.69,v+.048]],s);lens(1,shape,'g80-two-line-housing');indicator(1,mirror([[.70,v-.025],[.965,v-.008]],s),.030);for(let i=0;i<6;i++)projector(1,s*(.72+i*.043),v+.018,.024,.035);}
         const tail=[[.39,.84],[.96,.90],[.92,.82],[.44,.77]];
         for(const dv of[0,-.18]){
           lens(-1,mirror(tail.map(([u,v])=>[u,v+dv]),s));
           strip(-1,mirror([[.43,.81+dv],[.925,.865+dv]],s),.020,RED);
-          const z=.81+dv+(dv===0?-.019:.019);
-          strip(-1,mirror([[.444,z],[.665,z+.025]],s),.014,'#777878','glass',.009,'rear-indicator');
-          strip(-1,mirror([[.677,z+.026],[.915,z+.052]],s),.014,'#777878','glass',.009,'rear-indicator');
+          const z=.81+dv+(dv===0?-.025:.025);
+          indicator(-1,mirror([[.444,z],[.665,z+.025]],s),.024);
+          indicator(-1,mirror([[.677,z+.026],[.915,z+.052]],s),.024);
         }
         lens(-1,mirror([[.58,.21],[.94,.19],[.88,.30],[.65,.31]],s));strip(-1,mirror([[.61,.23],[.91,.23]],s),.018,RED);
       }

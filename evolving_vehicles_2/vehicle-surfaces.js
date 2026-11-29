@@ -157,7 +157,10 @@ class VehicleSurfaces {
       float facing=abs(dot(normalize(vNormal),normalize(uEye-vWorld)));
       float detail=dot(texel.rgb,vec3(.2126,.7152,.0722));
       if(uBulb.w!=0.0){
-       if(uBulb.w<0.0){
+       if(uBulb.w==-1.0){
+        // Uniformly driven light guide. Its physical aperture defines the falloff.
+        gl_FragColor=vec4(uBulb.rgb*mix(.98,1.0,facing),coverage);
+       }else if(uBulb.w<0.0){
         gl_FragColor=vec4(1.0,.60+.22*facing,.13+.19*facing*facing,coverage);
        }else{
         vec3 offset=(vec3(vLocal.x,abs(vLocal.y),vLocal.z)-uBulb.xyz)*vec3(.30,1.,1.)/uBulb.w;
@@ -257,7 +260,18 @@ class VehicleSurfaces {
    const buffer=gl.createBuffer();if(!buffer)throw new Error('Vehicle WebGL vertex buffer allocation failed');allocated.push(buffer);
    gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,vertices,gl.STATIC_DRAW);this._checkResource('vertex buffer upload');
    let indexBuffer;if(indices){indexBuffer=gl.createBuffer();if(!indexBuffer)throw new Error('Vehicle WebGL index buffer allocation failed');allocated.push(indexBuffer);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,indexBuffer);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices,gl.STATIC_DRAW);this._checkResource('index buffer upload');}
-   return {p,buffer,indexBuffer,count:indices?indices.length:vertices.length/8,type:p.indexType===2?gl.UNSIGNED_SHORT:gl.UNSIGNED_INT};
+   let turnPositionBuffer;
+   if(p.turnPositions){
+    let positions=p.turnPositions;
+    if(!indices){
+     const expanded=new Float32Array(p.indices.length*3);
+     for(let i=0;i<p.indices.length;i++)expanded.set(positions.subarray(p.indices[i]*3,p.indices[i]*3+3),i*3);
+     positions=expanded;
+    }
+    turnPositionBuffer=gl.createBuffer();if(!turnPositionBuffer)throw new Error('Vehicle WebGL indicator buffer allocation failed');allocated.push(turnPositionBuffer);
+    gl.bindBuffer(gl.ARRAY_BUFFER,turnPositionBuffer);gl.bufferData(gl.ARRAY_BUFFER,positions,gl.STATIC_DRAW);this._checkResource('indicator buffer upload');
+   }
+   return {p,buffer,indexBuffer,turnPositionBuffer,count:indices?indices.length:vertices.length/8,type:p.indexType===2?gl.UNSIGNED_SHORT:gl.UNSIGNED_INT};
   }).sort((a,b)=>Number(!!a.p.brakeLight?.overlay)-Number(!!b.p.brakeLight?.overlay)||(b.p.alpha??1)-(a.p.alpha??1));
   this.assetCache.set(model,result);return result;
   }catch(error){for(const buffer of allocated)gl.deleteBuffer(buffer);throw error;}
@@ -403,6 +417,7 @@ class VehicleSurfaces {
    if(opacity<.99){gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);}else{gl.disable(gl.BLEND);gl.depthMask(true);}
    if(b.indexBuffer)gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,b.indexBuffer);
    if(turning){
+    let turnPositionsBound=false;
     for(let i=0;i<p.turnRanges.length;i++){
      const range=p.turnRanges[i],lit=range.side===turnSide&&!(range.stage>turnStage);
      // All adjacent ranges of the same appearance share one draw call. Five
@@ -414,6 +429,10 @@ class VehicleSurfaces {
       count+=next.count;i++;
      }
      if(brakeOnlyOverlay&&!brake&&!lit)continue;
+     if(b.turnPositionBuffer&&lit!==turnPositionsBound){
+      turnPositionsBound=lit;gl.bindBuffer(gl.ARRAY_BUFFER,lit?b.turnPositionBuffer:b.buffer);
+      gl.vertexAttribPointer(A.aPosition,3,gl.FLOAT,false,lit?12:32,0);
+     }
      if(brakeOnlyOverlay)gl.uniform1f(U.uOpacity,lit?alpha:opacity);
      // The lit diffuser is opaque even when the resting part is clear.
      // Stop the far side of the housing from tinting its front face again.
@@ -482,7 +501,7 @@ class VehicleSurfaces {
    }
   }
  }
- clearGeometry(){if(!this.gl)return;this.textureGeneration++;for(const b of this.cache.values())this.gl.deleteBuffer(b.buffer);for(const list of this.assetCache.values())for(const b of list){this.gl.deleteBuffer(b.buffer);if(b.indexBuffer)this.gl.deleteBuffer(b.indexBuffer);}for(const t of this.textures.values())this.gl.deleteTexture(t.texture);if(this.paintTexture)this.gl.deleteTexture(this.paintTexture);this.paintTexture=null;this.cache.clear();this.assetCache.clear();this.lodCache=new WeakMap();this.textures.clear();this.repeatTextureKeys.clear();this.photoTextures?.clear();this.photoStates=new WeakMap();}
+ clearGeometry(){if(!this.gl)return;this.textureGeneration++;for(const b of this.cache.values())this.gl.deleteBuffer(b.buffer);for(const list of this.assetCache.values())for(const b of list){this.gl.deleteBuffer(b.buffer);if(b.indexBuffer)this.gl.deleteBuffer(b.indexBuffer);if(b.turnPositionBuffer)this.gl.deleteBuffer(b.turnPositionBuffer);}for(const t of this.textures.values())this.gl.deleteTexture(t.texture);if(this.paintTexture)this.gl.deleteTexture(this.paintTexture);this.paintTexture=null;this.cache.clear();this.assetCache.clear();this.lodCache=new WeakMap();this.textures.clear();this.repeatTextureKeys.clear();this.photoTextures?.clear();this.photoStates=new WeakMap();}
  dispose(){if(!this.gl)return;this.clearGeometry();this.available=false;this.gl.deleteProgram(this.program);}
 }
 root.VehicleSurfaces=VehicleSurfaces;

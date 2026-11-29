@@ -3,13 +3,19 @@
 (function(root){
   'use strict';
   const front = 'front-indicator', rear = 'rear-indicator', side = 'side-repeater';
+  const cn7RearBowl=[-2.0615,.648,.785,.080];
+  const g80RearDiffuser=[1,.92,.22,-1];
   const optics = {
     g80: [
       {part: front, matches: p => p.materialName === 'LGT_DRL_TURN_LINE'},
+      {part: front, matches: p => p.g80TurnWindow?.part===front,
+        triangle:(x,y,z,p,i)=>i>=p.g80TurnWindow.first},
       // The Canadian model puts its red stop inserts in the two clear slots
       // used by the Korean turn lamps (item 3 in the RG3 rear diagram).
       // The surrounding red position/stop covers and the bumper stay red.
-      {part: rear, matches: p => p.name === '92401T1010_17' && p.materialName === 'LGT_STOP_CR_RED'},
+      {part: rear, bulb:g80RearDiffuser, matches: p => p.name === '92401T1010_17' && p.materialName === 'LGT_STOP_CR_RED'},
+      {part: rear, bulb:g80RearDiffuser, matches: p => p.g80TurnWindow?.part===rear,
+        triangle:(x,y,z,p,i)=>i>=p.g80TurnWindow.first},
       {part: side, matches: p => p.name === '92101T1530_75' && p.materialName === 'Glass_Light_2',
         triangle: x => x < 1.5}
     ],
@@ -71,7 +77,7 @@
       // with the reflectors. Both have the same small bulb proportions.
       {part: rear, bulb: [-2.0615, .648, .785, -.007], matches: p => /_(?:BrakeLightsGlass|Elantra_N_DRLs)$/.test(p.materialName) && !p.brakeLight && !p.drl,
         component: b => b.min[0] > -2.074 && b.max[0] < -2.050 && b.min[2] > .772 && b.max[2] < .797},
-      {part: rear, bulb: [-2.0615, .648, .785, .036], matches: p => /_Elantra_N_DRLs$/.test(p.materialName) && !p.drl,
+      {part: rear, bulb: cn7RearBowl, matches: p => /_Elantra_N_DRLs$/.test(p.materialName) && !p.drl,
         component: b => b.max[0] < -2 && b.min[0] > -2.16 && b.max[0] - b.min[0] > .09 &&
           Math.min(Math.abs(b.min[1]), Math.abs(b.max[1])) > .522 && b.min[2] > .74 && b.max[2] < .82},
       {part: side, matches: p => /_HeadLightsGlass$/.test(p.materialName),
@@ -95,6 +101,150 @@
     }
     return out;
   }
+  // Transmit the RG3 LED stripes through the patch of outer lens facing
+  // each guide. The original fender repeater already emits at its outer
+  // optical surface. Tinting only the deeply inset guides muted the other
+  // two ends of the car, especially beneath the Canadian red rear glass.
+  function g80Window(p){
+    if(p.g80TurnWindow||p.turnPositions)return p;
+    if(p.name==='92401T1010_17'&&p.materialName==='LGT_STOP_CR_RED'){
+      // The export's red stop guide sits behind a wider clear aperture. Only
+      // the amber channel fills this opening. Retain the factory brake shape.
+      const turnPositions=new Float32Array(p.vertices.length/8*3);
+      for(let i=0,k=0;i<p.vertices.length;i+=8,k+=3){
+        const z=p.vertices[i+2],center=z<.81?.7855:.8327,offset=z-center;
+        turnPositions[k]=p.vertices[i];turnPositions[k+1]=p.vertices[i+1];
+        turnPositions[k+2]=z+Math.sign(offset)*Math.min(.0065,1.9*Math.abs(offset));
+      }
+      return {...p,turnPositions};
+    }
+    const head=p.name==='92101T1530_75'&&p.materialName==='Glass_Light_2';
+    const tail=p.brakeLight?.cover&&(p.name==='92401T1010_13'||p.name==='92401T1010_21');
+    if(!head&&!tail)return p;
+    // Heights follow the centres of the two original guides in source metres.
+    // The front aperture rises around the fender. The two rear lights each
+    // have a different inboard end and a break at the edge of the trunk.
+    const bands=[];
+    for(const top of [false,true]){
+      const height=head?(top?.687:.634):(top?.833:.785);
+      const center=v=>height+(head?.048*(Math.abs(v[1])-.59):0);
+      const half=head?.010:.009;
+      const intervals=head?[[top?.596:.577,.914]]:top?[[.375,.601],[.615,.847]]:[[.406,.590],[.605,.849]];
+      for(const [lo,hi] of intervals){
+        bands.push([v=>Math.abs(v[1])-lo,v=>hi-Math.abs(v[1]),v=>v[2]-center(v)+half,
+          v=>center(v)+half-v[2],v=>head?v[0]-(top?1.975:2.003):(top?-2.010:-2.050)-v[0]]);
+      }
+    }
+    const vertices=Array.from(p.vertices),rest=[],lit=[],source=new Map(),rows=[];
+    function point(i){
+      if(!rows[i]){rows[i]=vertices.slice(i*8,i*8+8);source.set(rows[i],i);}
+      return rows[i];
+    }
+    function append(out,poly){
+      if(poly.length<3)return;
+      const face=poly.map(v=>{
+        if(!source.has(v)){source.set(v,vertices.length/8);vertices.push(...v);}
+        return source.get(v);
+      });
+      for(let j=1;j<face.length-1;j++)out.push(face[0],face[j],face[j+1]);
+    }
+    for(let at=0;at<p.indices.length;at+=3){
+      const a=p.indices[at],b=p.indices[at+1],c=p.indices[at+2];
+      // A single material contains the headlamp and both fender repeaters.
+      if(head&&p.vertices[8*a]<1.5){rest.push(a,b,c);continue;}
+      let pending=[[point(a),point(b),point(c)]];
+      for(const band of bands){
+        const next=[];
+        for(let poly of pending){
+          if(band.some(plane=>poly.every(v=>plane(v)<0))){next.push(poly);continue;}
+          for(const plane of band){
+            if(poly.length<3||poly.every(v=>plane(v)>=0))continue;
+            const outside=clipFace(poly,v=>-plane(v));
+            if(outside.length>=3)next.push(outside);
+            poly=clipFace(poly,plane);
+          }
+          append(lit,poly);
+        }
+        pending=next;
+      }
+      for(const poly of pending)append(rest,poly);
+    }
+    if(!lit.length)return p;
+    const Index=vertices.length/8>65535?Uint32Array:Uint16Array;
+    return {...p,vertices:new Float32Array(vertices),indices:new Index(rest.concat(lit)),indexType:Index.BYTES_PER_ELEMENT,
+      triangles:(rest.length+lit.length)/3,g80TurnWindow:{part:head?front:rear,first:rest.length/3}};
+  }
+  optics.g80.prepareParts=parts=>parts.map(g80Window);
+
+  // The original CN7 turns use a silver fluted bowl behind two skins of
+  // black glass. Keep the dark finish around the stops and reverse optics.
+  // Within the actual lower signal window, transmit the bulb through both
+  // glass layers, including its tapered boundary on the outer shell.
+  function cn7SignalWindow(p){
+    if(!p.materialName?.endsWith('_BrakeLightsGlass')||p.opticalCover||p.brakeLight)return [p];
+    const mask=root.VehicleDRL.componentMask;
+    const inner=mask(p,b=>b.max[0]<-2&&b.min[2]>.745&&b.max[2]<.818&&
+      Math.min(Math.abs(b.min[1]),Math.abs(b.max[1]))>.52&&b.max[1]-b.min[1]>.17);
+    if(!inner.some(Boolean))return [p];
+    const outside=mask(p,b=>b.min[0]<-2.13&&b.max[0]>-1.85&&b.min[2]<.74&&b.max[2]>.84);
+    const vertices=Array.from(p.vertices),rest=[],clear=[];
+    const vertex=i=>vertices.slice(8*i,8*i+8);
+    const volume=[];
+    for(const sign of [-1,1]){
+      // These five tangent directions follow the nearly straight molded
+      // borders: inner edge, sloping floor, angled outer edge, top and bevel.
+      // Measure every supporting plane on this side and LOD's actual lens.
+      const normals=[[-1,0],[-.145,-1],[1,-.24],[.040,1],[-1,.27]];
+      const limits=normals.map(()=>-Infinity);
+      for(let i=0;i<p.indices.length;i+=3)if(inner[i/3]){
+        for(let j=0;j<3;j++){
+          const k=p.indices[i+j]*8,y=sign*p.vertices[k+1],z=p.vertices[k+2];
+          if(y<=0)continue;
+          normals.forEach(([ny,nz],n)=>{limits[n]=Math.max(limits[n],ny*y+nz*z);});
+        }
+      }
+      if(!Number.isFinite(limits[0]))return [p];
+      volume.push(normals.map(([ny,nz],n)=>{
+        // The outer skin sits about 9 mm ahead of the fluting. Its narrow
+        // clear bevel also transmits light as seen from the rear quarter.
+        const limit=limits[n]+.006*Math.hypot(ny,nz);
+        return q=>limit-ny*sign*q[1]-nz*q[2];
+      }));
+    }
+    function append(target,poly){
+      if(poly.length<3)return;
+      const first=vertices.length/8;
+      for(const v of poly)vertices.push(...v);
+      for(let j=1;j<poly.length-1;j++)target.push(first,first+j,first+j+1);
+    }
+    for(let i=0;i<p.indices.length;i+=3){
+      const ix=[p.indices[i],p.indices[i+1],p.indices[i+2]];
+      if(inner[i/3]){clear.push(...ix);continue;}
+      if(!outside[i/3]){rest.push(...ix);continue;}
+      let poly=ix.map(vertex);
+      const planes=volume[poly[0][1]<0?0:1];
+      if(planes.some(plane=>poly.every(v=>plane(v)<0))){rest.push(...ix);continue;}
+      if(planes.every(plane=>poly.every(v=>plane(v)>=0))){clear.push(...ix);continue;}
+      for(const plane of planes){
+        if(!poly.length)break;
+        if(poly.every(v=>plane(v)>=0))continue;
+        append(rest,clipFace(poly,q=>-plane(q)));
+        poly=clipFace(poly,plane);
+      }
+      append(clear,poly);
+    }
+    const source={...p,vertices:new Float32Array(vertices)};
+    const part=indices=>root.VehicleDRL.compact(source,indices);
+    return [part(rest),{...part(clear),name:p.name+' lower turn window',opticalCover:'cn7-rear-turn-window',
+      material:1,color:[.19,.20,.205],alpha:.075,
+      // Canvas has no depth buffer. Bake the light transmitted by the bowl
+      // onto its own glass faces so the tessellated glass edge strokes do not
+      // bury a subpixel bulb. These faces retain the shell's physical depth.
+      canvasTurnEmitter:{part:rear,bulb:cn7RearBowl}}];
+  }
+  optics.avante_n.prepareParts=parts=>parts.some(p=>p.opticalCover==='cn7-rear-turn-window')
+    ?parts:parts.flatMap(cn7SignalWindow);
+
   const tilePath='assets/models/mx5-lens-prisms.webp';
   const tile=root.document?.currentScript?.src?new URL(tilePath,root.document.currentScript.src).href:tilePath;
   optics.santafe.prepareParts=function(parts){
