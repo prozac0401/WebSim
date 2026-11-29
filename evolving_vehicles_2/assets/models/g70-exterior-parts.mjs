@@ -1,6 +1,7 @@
 /* Selective material boundaries in the attributed, fixed-hash G70 source.
  * Runtime +X forward / +Y right / +Z up, metres.
  * Components are joined by quantized position to cross normal/UV seams. */
+import {refineGenesisBPillar} from './genesis-b-pillar-surfaces.mjs';
 const decode=(s,T)=>{const b=Buffer.from(s,'base64');return new T(b.buffer,b.byteOffset,b.byteLength/T.BYTES_PER_ELEMENT);};
 const encode=a=>Buffer.from(a.buffer,a.byteOffset,a.byteLength).toString('base64');
 const colors={dark:[.018,.022,.027],chrome:[.72,.73,.74],darkChrome:[.14,.16,.18]};
@@ -94,7 +95,10 @@ function splitRoof(part){
  function sealNormal(p){
   const x=p[0]+.6125,y=p[1]-.000945,edge=Math.abs(x);
   if(edge>=.125||p[2]<1.2)return p;
-  const fade=Math.min(1,(.125-edge)/.055),weight=fade*fade*(3-2*fade);
+  // The narrow side gutters turn downwards at the ends of this transverse
+  // seam. Keep their lateral normals separate from the broad upper crown.
+  const fade=Math.min(1,(.125-edge)/.055,Math.max(0,(.76-Math.abs(p[4]))/.48));
+  const weight=fade*fade*(3-2*fade);
   const dx=.05287-.21594*x+.03553*y*y,dy=2*y*(-.09187+.03553*x)+.13549*y**3;
   const len=Math.hypot(dx,dy,1),normal=[-dx/len,-dy/len,1/len];
   const n=normal.map((target,i)=>p[3+i]+weight*(target-p[3+i])),norm=Math.hypot(...n);
@@ -196,5 +200,5 @@ export function refineG70Exterior(primitives){
   if(p.materialName==='Material__319')return split(p,'mirror-pillar');
   if(p.materialName==='Material__3190')return[{...p,color:colors.dark,material:1,alpha:1,exteriorRole:'b-pillar'}];
   return[p];
- });
+ }).map(p=>refineGenesisBPillar('g70',p));
 }

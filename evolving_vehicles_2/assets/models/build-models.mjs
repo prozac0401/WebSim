@@ -9,6 +9,8 @@ import path from 'node:path';
 import {createRequire} from 'node:module';
 import {gzipSync} from 'node:zlib';
 import {pathToFileURL,fileURLToPath} from 'node:url';
+import {refineGenesisBPillar} from './genesis-b-pillar-surfaces.mjs';
+import {refineG80RearBody} from './g80-rear-body.mjs';
 import {preservePanelIndices} from './preserve-panel-indices.mjs';
 const require=createRequire(path.resolve('output/model-tools/package.json'));
 const {NodeIO}=await import(pathToFileURL(require.resolve('@gltf-transform/core')));
@@ -56,11 +58,14 @@ function simplifyG80Paint(primitive) {
  // Face ranges of separate pressings in the pinned MY26 body assembly. Each
  // extra index is the last face of that pressing in the exporter's final batch.
  const sheets=[
-  {name:'rear bumper',first:23631,end:69948,extra:409693,weight:.50,ratio:.30},
+  {name:'rear tow cover',first:20396,end:20915,extra:409698,weight:.50,ratio:1},
+  {name:'rear bumper',first:23631,end:69948,extra:409693,weight:.75,ratio:.38},
   // The fuel flap sits flush with the left quarter and carries the same reflected line.
   {name:'fuel flap',first:79551,end:84451,weight:.48,ratio:.23},
   {name:'left front fender',first:102770,end:121436,extra:409685,weight:.48,ratio:.23},
   {name:'right front fender',first:121436,end:139728,extra:409684,weight:.48,ratio:.23},
+  {name:'left rear door',first:139728,end:161029,extra:409683,weight:.55,ratio:.31},
+  {name:'right rear door',first:190059,end:211229,extra:409680,weight:.55,ratio:.31},
   {name:'right rear quarter',first:230673,end:281683,extra:409678,weight:.48,ratio:.23},
   {name:'left rear quarter',first:301149,end:355230,extra:409676,weight:.48,ratio:.23},
   {name:'hood',first:387774,end:409675,weight:.25,ratio:.22}
@@ -113,7 +118,8 @@ async function g80(){
    primitives.push({...geometry(p,inst.matrix,(v,normal)=>[-v[0]+(normal?0:center),v[2],v[1]+(normal?0:.0102)]),name:inst.name,materialName:name,color,material,paint,alpha,texture:null});
   }
  }
- save('g80',primitives,{kind:'manufacturer-mesh',label:'Genesis G80 2.5T · 공식 3D 외관',url:'https://playcanv.as/e/p/ignV6Ejt',configuration:'Public configurator active 2.5T body and wheel assembly; cosmetic trim is shared across simulated engines.'});
+ const finished=primitives.map(p=>p.name==='model_body_paint'?refineG80RearBody(p):refineGenesisBPillar('g80',p));
+ save('g80',finished,{kind:'manufacturer-mesh',label:'Genesis G80 2.5T · 공식 3D 외관',url:'https://playcanv.as/e/p/ignV6Ejt',configuration:'Public configurator active 2.5T body and wheel assembly; cosmetic trim is shared across simulated engines.'});
 }
 async function ioniq5(){
  const doc=await io.read(path.join(dir,'ioniq5/IONIQ5-7.glb'));

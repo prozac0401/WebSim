@@ -11,6 +11,7 @@ import { gzipSync } from 'node:zlib';
 import { createRequire } from 'node:module';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { refineG70Exterior } from './g70-exterior-parts.mjs';
+import { simplifyRoofSurround } from './g70-roof-surfaces.mjs';
 const require = createRequire(path.resolve('output/model-tools/package.json'));
 const { NodeIO } = await import(pathToFileURL(require.resolve('@gltf-transform/core')));
 const { weld, simplifyPrimitive, compactPrimitive, normals } = await import(pathToFileURL(require.resolve('@gltf-transform/functions')));
@@ -29,7 +30,7 @@ const source = {
   author: 'Lucas.Karlsmoen', authorUrl: 'https://sketchfab.com/Lucas.Karlsmoen',
   license: 'CC BY 4.0', licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
   configuration: 'Independent pre-facelift G70 exterior, published in 2019. Exact original trim not specified; shared exterior for simulated 2018/19 variants.',
-  changes: 'Geometry simplified; coordinates normalized; opaque cabin glazing, dark rubber and metallic wheel/brake materials adapted for the exterior renderer. Original grille mesh preserved; exterior trim and rear-skirt detail use tight simplification. Grille supports, body-painted mirror caps, glossy black B-pillars and dark-chrome window frames separated from original geometry. Rear bumper and trunk retain normal-aware triangulation and the inner trunk recess uses its fitted crown normals. A narrow divider follows both rear door windows. The authored roof grooves separate the closed dark sunroof glass and seal from the body-painted rear roof. Original lamp and wheel UV textures retained.',
+  changes: 'Geometry simplified; coordinates normalized; opaque cabin glazing, dark rubber and metallic wheel/brake materials adapted for the exterior renderer. Original grille mesh preserved; exterior trim and rear-skirt detail use tight simplification. Grille supports, body-painted mirror caps, glossy black B-pillars and dark-chrome window frames separated from original geometry. Rear bumper and trunk retain normal-aware triangulation and the inner trunk recess uses its fitted crown normals. A narrow divider follows both rear door windows. The authored roof grooves separate the closed dark sunroof glass and seal from the body-painted rear roof. Normal-aware reduction preserves the roof rails and locally rebuilds their surrounding upper body. B-pillar exterior normals follow their original surfaces. Original lamp and wheel UV textures retained.',
   redistribution: 'AllenAI Objaverse, original attribution and CC BY 4.0 license retained in the downloaded GLB.',
   downloadUrl: 'https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-067/ded2c8428fb9499ebd2bfc69c5592b02.glb',
   sha256: expectedHash
@@ -126,22 +127,34 @@ function geometry(primitive, matrix) {
 }
 async function convert(ratio, error, fallback = false) {
   const doc = await io.read(sourcePath);
-  const rearPaint = primitive => ['Paint3','Paint5'].includes(primitive.getMaterial()?.getName());
+  const retainedNormals = primitive => ['Paint','Paint8','Paint3','Paint5'].includes(primitive.getMaterial()?.getName());
+  const surround=doc.getRoot().listNodes().find(n=>n.getName()==='Object_48').getMesh().listPrimitives()[0];
   if (fallback) for (const mesh of doc.getRoot().listMeshes()) for (const p of mesh.listPrimitives()) {
-    if (rearPaint(p)) continue;
+    if (retainedNormals(p)) continue;
     for (const semantic of p.listSemantics()) if (semantic !== 'POSITION') p.setAttribute(semantic, null);
   }
   await doc.transform(weld());
   for (const mesh of doc.getRoot().listMeshes()) for (const p of mesh.listPrimitives()) {
     const name = p.getMaterial()?.getName() || '';
-    if (rearPaint(p)) {
+    if (retainedNormals(p)) {
       // Near-flat faces can occupy the same plane while carrying very different
       // normals along the bumper roll, plate recess or the trunk's trailing lip.
-      const normals=p.getAttribute('NORMAL').getArray(),weight=fallback ? .1 : .5;
+      const roof=name==='Paint'||name==='Paint8';
+      const normals=p.getAttribute('NORMAL').getArray();
+      const weight=roof ? (fallback ? .08 : .65) : (fallback ? .1 : .5);
       const normalAware={simplify:(indices,positions,stride,target,tolerance,flags)=>
         MeshoptSimplifier.simplifyWithAttributes(indices,positions,stride,normals,3,
           [weight,weight,weight],null,target,tolerance,flags)};
-      simplifyPrimitive(p,{simplifier:normalAware,ratio:fallback ? .015 : .36,error:fallback ? .075 : .001});
+      const lodRatio=name==='Paint' ? .012 : .008;
+      const target=roof ? (fallback ? lodRatio : .30) : (fallback ? .015 : .36);
+      const tolerance=roof ? (fallback ? .018 : .0008) : (fallback ? .075 : .001);
+      simplifyPrimitive(p,{simplifier:normalAware,ratio:target,error:tolerance});
+      continue;
+    }
+    if(p===surround&&!fallback){
+      const normals=p.getAttribute('NORMAL').getArray();
+      simplifyPrimitive(p,{ratio:.25,error:.00012,simplifier:{simplify:(indices,positions,stride,target,tolerance,flags)=>
+        simplifyRoofSurround(MeshoptSimplifier,indices,positions,stride,normals,target,tolerance,flags)}});
       continue;
     }
     if (fallback) {
@@ -207,7 +220,7 @@ const runtime = '/* Genesis G70 by Lucas.Karlsmoen, CC BY 4.0; see g70-model-sou
 fs.writeFileSync(path.join(folder, 'g70-runtime.js'), runtime);
 const summarize = ({ vertices, indices, ...p }) => p;
 const summary = { ...payload, sourceBounds, runtimeBytes: Buffer.byteLength(runtime), textures: textures.map(t => ({ bytes: t.length })),
-  simplification: { detailRatio: .035, detailError: .0045, externalPanelRatio: .25, externalPanelError: .00012, rearPaintRatio:.36,rearPaintNormalWeight:.5,grilleMeshPreserved:true, refinedRearMaterials:['Material__275','Material__306','Material__308'], paintTriangles: primitives.filter(p => p.paint).reduce((n, p) => n + p.triangles, 0) },
+  simplification: { detailRatio: .035, detailError: .0045, externalPanelRatio: .25, externalPanelError: .00012,roofRatio:.30,roofNormalWeight:.65,roofError:.0008, rearPaintRatio:.36,rearPaintNormalWeight:.5,grilleMeshPreserved:true, refinedRearMaterials:['Material__275','Material__306','Material__308'], paintTriangles: primitives.filter(p => p.paint).reduce((n, p) => n + p.triangles, 0) },
   validation: { finiteVertices: true, validIndices: true, groundZero: true, headlampsPositiveX: true, taillampsNegativeX: true },
   primitives: primitives.map(summarize), fallbackPrimitives: fallbackPrimitives.map(summarize) };
 fs.writeFileSync(path.join(folder, 'g70-runtime-summary.json'), JSON.stringify(summary, null, 2) + '\n');
@@ -223,7 +236,7 @@ sourceMetadata.conversion = {
   sunroofReference: 'https://www.auto-brochures.com/makes/genesis/G70/Genesis_int%20G70_2019.pdf#page=23',
   rearWindowReference: { dimensionedProfile: "https://www.auto-brochures.com/makes/genesis/G70/Genesis_int%20G70_2019.pdf#page=26", genesisNYIAS2018Photo26: "https://content.presspage.com/uploads/2934/3b3e1271-1c81-4393-8660-438350510b43/180328-genesispremieresthe2019g70atthenewyorkinternationalautoshow-26.jpg" },
   runtimeSha256: createHash('sha256').update(runtime).digest('hex'),
-  quality: 'Main mesh preserves the original 33,915-triangle grille lattice. Exterior chrome, mirror/pillar pieces and rear exhaust/diffuser use ratio 0.25 / relative error 0.00012. Rear bumper Paint3 and trunk Paint5 use normal-aware simplification on both mesh levels, retaining the original plate recess and lid edge. The trunk recess crown is fitted to the original depth, with original vertices and perimeter folds retained. Both rear side window dividers follow their glazing. Original roof grooves define the closed front sunroof, narrow front glass and seal while the rear roof and side rails retain paint. Original lamp/wheel/glass geometry and textures are preserved. The Canvas fallback has lower grille fidelity.'
+  quality: 'Main mesh preserves the original 33,915-triangle grille lattice. Exterior chrome, mirror/pillar pieces and rear exhaust/diffuser use ratio 0.25 / relative error 0.00012. Rear bumper Paint3 and trunk Paint5 use normal-aware simplification on both mesh levels, retaining the original plate recess and lid edge. The trunk recess crown is fitted to the original depth, with original vertices and perimeter folds retained. Both rear side window dividers follow their glazing. Original roof grooves define the closed front sunroof, narrow front glass and seal while the rear roof and side rails retain paint. Roof rails and glazing use normal-aware simplification, and surrounding upper-body panels are joined along shared original edges. The exterior B-pillar normals follow their original surfaces. Original lamp/wheel/glass geometry and textures are preserved. The Canvas fallback has lower grille fidelity.'
 };
 fs.writeFileSync(sourceMetadataPath, JSON.stringify(sourceMetadata, null, 2) + '\n');
 console.log(JSON.stringify({ id: 'g70', triangles, fallbackTriangles, runtimeBytes: summary.runtimeBytes, bounds }));

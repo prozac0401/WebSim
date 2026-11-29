@@ -9,7 +9,7 @@
     "license": "CC BY 4.0",
     "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
     "configuration": "Independent pre-facelift G70 exterior, published in 2019. Exact original trim not specified; shared exterior for simulated 2018/19 variants.",
-    "changes": "Geometry simplified; coordinates normalized; opaque cabin glazing, dark rubber and metallic wheel/brake materials adapted for the exterior renderer. Original grille mesh preserved; exterior trim and rear-skirt detail use tight simplification. Grille supports, body-painted mirror caps, glossy black B-pillars and dark-chrome window frames separated from original geometry. Rear bumper and trunk retain normal-aware triangulation and the inner trunk recess uses its fitted crown normals. A narrow divider follows both rear door windows. The authored roof grooves separate the closed dark sunroof glass and seal from the body-painted rear roof. Original lamp and wheel UV textures retained.",
+    "changes": "Geometry simplified; coordinates normalized; opaque cabin glazing, dark rubber and metallic wheel/brake materials adapted for the exterior renderer. Original grille mesh preserved; exterior trim and rear-skirt detail use tight simplification. Grille supports, body-painted mirror caps, glossy black B-pillars and dark-chrome window frames separated from original geometry. Rear bumper and trunk retain normal-aware triangulation and the inner trunk recess uses its fitted crown normals. A narrow divider follows both rear door windows. The authored roof grooves separate the closed dark sunroof glass and seal from the body-painted rear roof. Normal-aware reduction preserves the roof rails and locally rebuilds their surrounding upper body. B-pillar exterior normals follow their original surfaces. Original lamp and wheel UV textures retained.",
     "redistribution": "AllenAI Objaverse, original attribution and CC BY 4.0 license retained in the downloaded GLB.",
     "downloadUrl": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-067/ded2c8428fb9499ebd2bfc69c5592b02.glb",
     "sha256": "8cc0bc72c525ebc70b31b421b3a34f4ff89dda8a48b82aedd07ca774db22fcac"
@@ -26,7 +26,7 @@
       1.371120035648346
     ]
   },
-  "triangles": 312986,
+  "triangles": 316386,
   "textures": [
     {
       "bytes": 1270454
@@ -719,15 +719,15 @@
       "material": 0,
       "paint": true,
       "indexType": 2,
-      "triangles": 1983,
+      "triangles": 2380,
       "bounds": {
         "min": [
-          -1.126539945602417,
+          -1.1265499591827393,
           -0.6022650003433228,
-          1.2432300448417664
+          1.2432399988174438
         ],
         "max": [
-          0.25741001032292843,
+          0.2574200090020895,
           0.6041549444198608,
           1.3511200547218323
         ]
@@ -875,17 +875,17 @@
       "material": 0,
       "paint": true,
       "indexType": 2,
-      "triangles": 1448,
+      "triangles": 1194,
       "bounds": {
         "min": [
           -1.3095999956130981,
-          -0.4845835490556725,
+          -0.48458194315552566,
           0.9111800789833069
         ],
         "max": [
           -0.6155,
           0.819100022315979,
-          1.3620519961700448
+          1.3619833227762195
         ]
       },
       "sourcePart": "Object_30",
@@ -903,7 +903,7 @@
       "material": 2,
       "paint": false,
       "indexType": 2,
-      "triangles": 2387,
+      "triangles": 3856,
       "bounds": {
         "min": [
           -0.6155,
@@ -913,7 +913,7 @@
         "max": [
           0.2583525968579654,
           0.5414000153541565,
-          1.362444114361792
+          1.3623466893067302
         ]
       },
       "sourcePart": "Object_30",
@@ -931,16 +931,16 @@
       "material": 1,
       "paint": false,
       "indexType": 2,
-      "triangles": 845,
+      "triangles": 635,
       "bounds": {
         "min": [
           -0.6095,
-          -0.5191271573326298,
-          1.3183147781725637
+          -0.5191299972939571,
+          1.3183682382140494
         ],
         "max": [
-          0.19849410459556913,
-          0.5210266749882121,
+          0.19843762116577654,
+          0.521019255224573,
           1.3696800470352173
         ]
       },
@@ -959,17 +959,17 @@
       "material": 1,
       "paint": false,
       "indexType": 2,
-      "triangles": 1039,
+      "triangles": 1010,
       "bounds": {
         "min": [
-          0.16255061961910464,
-          -0.5351329944379029,
+          0.1625506203250057,
+          -0.5351338631934118,
           1.276969298618077
         ],
         "max": [
           0.3068000078201294,
           0.5370240849118304,
-          1.3334069699441764
+          1.3334285590308212
         ]
       },
       "sourcePart": "Object_30",
@@ -1664,7 +1664,7 @@
       "material": 0,
       "paint": true,
       "indexType": 2,
-      "triangles": 26542,
+      "triangles": 28569,
       "bounds": {
         "min": [
           -2.136509895324707,
@@ -2113,7 +2113,7 @@
       }
     }
   ],
-  "fallbackTriangles": 5707,
+  "fallbackTriangles": 5948,
   "fallbackPrimitives": [
     {
       "name": "Object_2__exhaust-interior",
@@ -2659,17 +2659,17 @@
       "material": 0,
       "paint": true,
       "indexType": 2,
-      "triangles": 23,
+      "triangles": 95,
       "bounds": {
         "min": [
-          -1.1262600421905518,
-          -0.6020750403404236,
+          -1.1265299320220947,
+          -0.6013050079345703,
           1.2268999814987183
         ],
         "max": [
-          0.2561600096523762,
-          0.6039649844169617,
-          1.3305400013923645
+          0.25632000900804996,
+          0.6041549444198608,
+          1.3346400260925293
         ]
       }
     },
@@ -2815,17 +2815,17 @@
       "material": 0,
       "paint": true,
       "indexType": 2,
-      "triangles": 31,
+      "triangles": 66,
       "bounds": {
         "min": [
           -1.3095999956130981,
-          -0.48457718228848656,
+          -0.48369243040674187,
           0.8948400616645813
         ],
         "max": [
           -0.6155,
           0.819100022315979,
-          1.3456585118881625
+          1.3456122958107024
         ]
       },
       "sourcePart": "Object_30",
@@ -2843,7 +2843,7 @@
       "material": 2,
       "paint": false,
       "indexType": 2,
-      "triangles": 66,
+      "triangles": 163,
       "bounds": {
         "min": [
           -0.6155,
@@ -2851,9 +2851,9 @@
           1.2604399919509888
         ],
         "max": [
-          0.2581267029555221,
+          0.2583173374902391,
           0.5412999987602234,
-          1.345928821261395
+          1.3461046010935143
         ]
       },
       "sourcePart": "Object_30",
@@ -2871,17 +2871,17 @@
       "material": 1,
       "paint": false,
       "indexType": 2,
-      "triangles": 20,
+      "triangles": 37,
       "bounds": {
         "min": [
-          0.16254027977249527,
-          -0.5350854544120239,
-          1.2605728399087708
+          0.16255056634820983,
+          -0.5351279946574049,
+          1.2605701274961034
         ],
         "max": [
-          0.30649998784065247,
-          0.5369850668741356,
-          1.3168629072341236
+          0.3066999912261963,
+          0.5369870900085008,
+          1.3165461154395304
         ]
       },
       "sourcePart": "Object_30",
@@ -2899,17 +2899,17 @@
       "material": 1,
       "paint": false,
       "indexType": 2,
-      "triangles": 27,
+      "triangles": 45,
       "bounds": {
         "min": [
           -0.6095,
-          -0.5192156354954668,
-          1.300337644203171
+          -0.5192086788774037,
+          1.3004782510232724
         ],
         "max": [
-          0.19844581211837703,
-          0.5211981932801656,
-          1.350040078163147
+          0.19808628283822563,
+          0.5211059443792292,
+          1.3513400554656982
         ]
       },
       "sourcePart": "Object_30",
@@ -3337,17 +3337,17 @@
       "material": 1,
       "paint": false,
       "indexType": 2,
-      "triangles": 198,
+      "triangles": 200,
       "bounds": {
         "min": [
-          -0.3598899841308594,
-          -0.8032450079917908,
-          0.9347600042819977
+          -0.35989999771118164,
+          -0.8004599809646606,
+          0.9347400069236755
         ],
         "max": [
           -0.22499999403953552,
-          0.801984965801239,
-          1.2769100069999695
+          0.8019999861717224,
+          1.2769399881362915
         ]
       },
       "exteriorRole": "b-pillar"
@@ -4007,12 +4007,15 @@
       0.7043600082397461
     ]
   },
-  "runtimeBytes": 11626736,
+  "runtimeBytes": 11716084,
   "simplification": {
     "detailRatio": 0.035,
     "detailError": 0.0045,
     "externalPanelRatio": 0.25,
     "externalPanelError": 0.00012,
+    "roofRatio": 0.3,
+    "roofNormalWeight": 0.65,
+    "roofError": 0.0008,
     "rearPaintRatio": 0.36,
     "rearPaintNormalWeight": 0.5,
     "grilleMeshPreserved": true,
@@ -4021,7 +4024,7 @@
       "Material__306",
       "Material__308"
     ],
-    "paintTriangles": 97485
+    "paintTriangles": 99655
   },
   "validation": {
     "finiteVertices": true,
