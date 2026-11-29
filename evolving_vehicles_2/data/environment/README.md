@@ -40,7 +40,9 @@
 
 포천은 `safety-wall.material:"pvc-corrugated"`의 백색 PVC 가드레일을 콘크리트 안전벽과 구분한다. `tall-grass`는 영상의 키 큰 마른 초본을 줄기·잎·이삭으로 근사하며 정확한 종·높이·밀도를 측정한 것은 아니다. `gradedShoulder`로 도로 옆 표시 지면을 가장자리 높이에 맞춰 완만하게 연결하고, `groundSceneryOnTerrain`은 그 실제 표시 면에서 식생·방호시설의 밑면을 구한다. 새 DEM이나 별도의 산·둔덕 높이를 더하지 않고 원본 도로·물리 고도를 유지하지만 도로 밖 표시 지면은 조정된다. 이는 실측 갓길·옹벽 단면이 아니다. 흙·초본밭 재질은 지형 위 마스크로 표시하며 기존 피트벽은 환경 데이터로 옮겨 중복해서 그리지 않는다.
 
-노면·연석 색과 구간은 `metadata.roadEdges`·`roadCurbColors`·`roadCurbBlockLengthM`, 기본 노면색은 `roadSurfaceColor`·`defaultGroundColor`에 기록한다. `roadMarkings`는 출처가 있는 선·체크선·열린 그리드를 기존 아스팔트 평면에 나누어 칠하며, `distanceBoards`는 판독 가능한 거리 숫자만 사용한다. 거리는 차량별 주행선이 아닌 원본 중심선 미터다. 영상으로 구분한 초봄 마른 잔디를 표시하며 자료의 계절·현재성·치수 한계는 용인 근거 문서와 JSON에 남긴다.
+노면·연석 색과 구간은 `metadata.roadEdges`·`roadCurbColors`·`roadCurbBlockLengthM`, 기본 노면색은 `roadSurfaceColor`·`defaultGroundColor`에 기록한다. `roadMarkings`는 출처가 있는 선·체크선·열린 그리드를 기존 아스팔트 평면에 나누어 칠한다. 용인의 초봄 마른 잔디는 영상에 맞춰 표시하며 자료의 계절·현재성·치수 한계는 용인 근거 문서와 JSON에 남긴다.
+
+`metadata.distanceBoards`는 사진이나 실차 영상에서 판독한 숫자와 단위 표기를 보존한다. `atM`은 원본 도로 중심선을 따른 거리(m)이며 `offset`은 중심선에서 진행 방향 왼쪽으로 갈 때 음수, 오른쪽으로 갈 때 양수다. 코너별 표기, 출처와 위치 추정 방법은 [제동 거리 표지](../../SOURCES.md#제동-거리-표지)에 기록했다.
 
 몬차의 벽면 광고는 출처가 있는 `safety-wall`의 `advertisement:{text,color,side,repeatLength}`로 지정한다. `side`는 표시할 벽면을 고르는 ±1이며, `repeatLength`는 미터다. `sourceId`·`evidence`가 있어야 영문·숫자를 일반5×7 기하 글리프로 표시하고, 도로 이격 때문에 벽이 잘린 곳에서는 단어 일부만 남기지 않는다. 광고 반복 간격·서체·비율은 근사이며, 게임과 실제 경기 사진의 시점을 구분한다. 기존 메인 피트벽을 같은 좌표로 환경 데이터에 옮겨 광고와 함께 한 번만 표시한다. 자갈·포장 런오프는 별도 지표 재질이며 도로·차량의 주행 물리를 바꾸지 않는다.
 

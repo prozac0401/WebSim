@@ -103,6 +103,18 @@
         "license": "ODbL-1.0",
         "redistributed": true
       }
+    },
+    {
+      "id": "everland-distance-central",
+      "title": "용인 중앙 직선 온보드 · 2023",
+      "url": "https://www.youtube.com/watch?v=l4SqvpMkvYc&t=95s",
+      "evidence": "Driver-left raised white panels with dark bare numerals. At 01:35.1, 01:36.35 and 01:37.3 the faces read 150, 100 and 50. Minimap fit uncertainty about ±30 m. Mounted to the existing audited blue/white wall with one estimated outer bracket (fixing obscured). Exact sign coordinates, dimensions and verge setbacks are visual estimates."
+    },
+    {
+      "id": "everland-distance-main",
+      "title": "용인 메인 직선 온보드 · 2023",
+      "url": "https://www.youtube.com/watch?v=l4SqvpMkvYc&t=142s",
+      "evidence": "Driver-left low white panels on two thin legs with navy bare numerals at 02:22.75, 02:23.75 and 02:25.0. Use the signed intervals before the audited 50 board; chainage uncertainty about ±30 m. Exact sign coordinates, dimensions and verge setbacks are visual estimates."
     }
   ],
   "metadata": {
@@ -635,31 +647,115 @@
     ],
     "distanceBoards": [
       {
+        "id": "everland-central-left-150",
+        "corner": "중앙 직선",
+        "atM": 180,
+        "offset": -11.4,
+        "label": "150",
+        "sourceId": "everland-distance-central",
+        "evidence": "Driver-left raised white panels with dark bare numerals. At 01:35.1, 01:36.35 and 01:37.3 the faces read 150, 100 and 50. Minimap fit uncertainty about ±30 m. Mounted to the existing audited blue/white wall with one estimated outer bracket (fixing obscured).",
+        "width": 1.1,
+        "height": 2.05,
+        "panelHeight": 0.55,
+        "panelColor": "#f2f0e8",
+        "inkColor": "#202425",
+        "postWidth": 0.06,
+        "postOffsets": [
+          -0.5
+        ]
+      },
+      {
+        "id": "everland-central-left-100",
+        "corner": "중앙 직선",
+        "atM": 230,
+        "offset": -11.4,
+        "label": "100",
+        "sourceId": "everland-distance-central",
+        "evidence": "Driver-left raised white panels with dark bare numerals. At 01:35.1, 01:36.35 and 01:37.3 the faces read 150, 100 and 50. Minimap fit uncertainty about ±30 m. Mounted to the existing audited blue/white wall with one estimated outer bracket (fixing obscured).",
+        "width": 1.1,
+        "height": 2.05,
+        "panelHeight": 0.55,
+        "panelColor": "#f2f0e8",
+        "inkColor": "#202425",
+        "postWidth": 0.06,
+        "postOffsets": [
+          -0.5
+        ]
+      },
+      {
+        "id": "everland-central-left-50",
+        "corner": "중앙 직선",
+        "atM": 280,
+        "offset": -11.4,
+        "label": "50",
+        "sourceId": "everland-distance-central",
+        "evidence": "Driver-left raised white panels with dark bare numerals. At 01:35.1, 01:36.35 and 01:37.3 the faces read 150, 100 and 50. Minimap fit uncertainty about ±30 m. Mounted to the existing audited blue/white wall with one estimated outer bracket (fixing obscured).",
+        "width": 1.1,
+        "height": 2.05,
+        "panelHeight": 0.55,
+        "panelColor": "#f2f0e8",
+        "inkColor": "#202425",
+        "postWidth": 0.06,
+        "postOffsets": [
+          -0.5
+        ]
+      },
+      {
+        "id": "everland-main-left-150",
+        "corner": "메인 직선 끝",
+        "atM": 1645,
+        "offset": -8.5,
+        "label": "150",
+        "sourceId": "everland-distance-main",
+        "evidence": "Driver-left low white panels on two thin legs with navy bare numerals at 02:22.75, 02:23.75 and 02:25.0. Use the signed intervals before the audited 50 board; chainage uncertainty about ±30 m.",
+        "width": 1.1,
+        "height": 0.95,
+        "panelHeight": 0.55,
+        "panelColor": "#f2f0e8",
+        "inkColor": "#183c62",
+        "postWidth": 0.055,
+        "postOffsets": [
+          -0.35,
+          0.35
+        ]
+      },
+      {
+        "id": "everland-main-left-100",
+        "corner": "메인 직선 끝",
+        "atM": 1695,
+        "offset": -8.5,
+        "label": "100",
+        "sourceId": "everland-distance-main",
+        "evidence": "Driver-left low white panels on two thin legs with navy bare numerals at 02:22.75, 02:23.75 and 02:25.0. Use the signed intervals before the audited 50 board; chainage uncertainty about ±30 m.",
+        "width": 1.1,
+        "height": 0.95,
+        "panelHeight": 0.55,
+        "panelColor": "#f2f0e8",
+        "inkColor": "#183c62",
+        "postWidth": 0.055,
+        "postOffsets": [
+          -0.35,
+          0.35
+        ]
+      },
+      {
+        "id": "everland-main-left-50",
+        "corner": "메인 직선 끝",
         "atM": 1745,
         "offset": -8.5,
         "label": "50",
-        "sourceId": "everland-user-onboard-2023",
-        "evidence": "Readable brake-distance board in onboard02:25(50) or01:35(150/100); position relative to the matched camera frame is visually estimated ±30m.",
+        "sourceId": "everland-distance-main",
+        "evidence": "Driver-left low white panels on two thin legs with navy bare numerals at 02:22.75, 02:23.75 and 02:25.0. Use the signed intervals before the audited 50 board; chainage uncertainty about ±30 m.",
         "width": 1.1,
-        "height": 1.25
-      },
-      {
-        "atM": 180,
-        "offset": -10,
-        "label": "150",
-        "sourceId": "everland-user-onboard-2023",
-        "evidence": "Readable brake-distance board in onboard02:25(50) or01:35(150/100); position relative to the matched camera frame is visually estimated ±30m.",
-        "width": 1.1,
-        "height": 1.25
-      },
-      {
-        "atM": 230,
-        "offset": -10,
-        "label": "100",
-        "sourceId": "everland-user-onboard-2023",
-        "evidence": "Readable brake-distance board in onboard02:25(50) or01:35(150/100); position relative to the matched camera frame is visually estimated ±30m.",
-        "width": 1.1,
-        "height": 1.25
+        "height": 0.95,
+        "panelHeight": 0.55,
+        "panelColor": "#f2f0e8",
+        "inkColor": "#183c62",
+        "postWidth": 0.055,
+        "postOffsets": [
+          -0.35,
+          0.35
+        ]
       }
     ]
   },

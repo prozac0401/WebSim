@@ -17,13 +17,63 @@
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const REAR_LENSES = {
     follow: { baseFov: 32, fastFov: 42 },
-    'follow-classic': { baseFov: 58, fastFov: 72 }
+    'follow-classic': { baseFov: 58, fastFov: 64 }
   };
   const focalPixels = (height, verticalFov) => height / (2 * Math.tan(verticalFov * Math.PI / 360));
-  function speedLensAmount(speed) {
-    const speedKmh = Number.isFinite(speed) ? speed * 3.6 : 0;
-    const t = clamp((speedKmh - 20) / (170 - 20), 0, 1);
+  function smoothRange(value, from, to) {
+    const t = clamp((value - from) / (to - from), 0, 1);
     return t * t * (3 - 2 * t);
+  }
+  function followPreview(sample, distance, speed, heading, elevationScale) {
+    const range = Math.min(90, speed * 1.6);
+    if (range < .1) return {lookAheadM:0, side:0, rise:0};
+    const origin = sample(distance), step = range / 12;
+    let last = origin, previousHeading = origin.angle ?? heading;
+    let left = 0, right = 0, visibility = 1, lookAheadM = 0;
+    for (let i = 1; i <= 12; i++) {
+      const next = sample(distance + i * step);
+      const bearing = Math.atan2(next.y - last.y, next.x - last.x);
+      const turn = Math.atan2(Math.sin(bearing - previousHeading), Math.cos(bearing - previousHeading));
+      right += Math.max(0, turn);
+      left += Math.max(0, -turn);
+      const bend = Math.max(left, right);
+      // Fade the horizon at the first bend's exit, a reversal, or a return leg.
+      // Partial steps avoid switching the aim abruptly between sampled points.
+      const exit = smoothRange(bend, .12, .40) * (1 - smoothRange(Math.abs(turn) / step, .0015, .008));
+      visibility *= Math.exp(-step * exit / 9);
+      visibility = Math.min(visibility, 1 - smoothRange(bend, .72, 1.25),
+        1 - smoothRange(Math.min(left, right), .035, .14));
+      lookAheadM += step * visibility;
+      if (visibility < .001) break;
+      previousHeading = bearing;
+      last = next;
+    }
+    const focus = sample(distance + lookAheadM), dx = focus.x - origin.x, dy = focus.y - origin.y;
+    const forward = Math.max(0, dx * Math.cos(heading) + dy * Math.sin(heading));
+    const side = -dx * Math.sin(heading) + dy * Math.cos(heading);
+    const rise = (focus.elevation ?? focus.z ?? 0) - (origin.elevation ?? origin.z ?? 0);
+    const gain = smoothRange(speed, 0, 25);
+    return {lookAheadM, side:gain * side / (10 + forward), rise:gain * (.075 + rise * elevationScale / (10 + forward))};
+  }
+  // Screen-space extents about the unpanned rig anchor. A long chassis viewed
+  // from behind needs much less vertical or lateral space than a bounding sphere.
+  function rearBodyBounds(spec, pose, camera) {
+    const body=pose.body, yaw=(body.angle??pose.heading)-camera.yaw, sy=Math.sin(yaw), cy=Math.cos(yaw);
+    const slope=Math.atan(body.grade||0), sp=Math.sin(slope), cp=Math.cos(slope);
+    const halfLength=(spec?.lengthMm||4800)/2000, width=(spec?.widthMm||1850)/1000, height=(spec?.heightMm||1600)/1000;
+    // Enclose both the level and banked body, including small roof/trim offsets.
+    const bank=Math.abs(Math.sin(body.roll||0)), halfWidth=width/2+height*bank+.04;
+    const zPadding=width/2*bank+.04, ground=(body.elevation??body.z??0)+.055-pose.z;
+    let minX=Infinity,maxX=-Infinity,minY=Infinity,maxY=-Infinity;
+    for(const x of [-halfLength,halfLength])for(const y of [-halfWidth,halfWidth])for(const z of [-zPadding,height+zPadding]){
+      const along=x*cp-z*sp, dz=x*sp+z*cp+ground;
+      const right=cy*along-sy*y, ahead=-sy*along-cy*y;
+      const depth=camera.distance+ahead*camera.cosPitch-dz*camera.sinPitch;
+      if(depth<=.3)return null;
+      const sx=right*camera.f/depth, syScreen=(-ahead*camera.sinPitch-dz*camera.cosPitch)*camera.f/depth;
+      minX=Math.min(minX,sx); maxX=Math.max(maxX,sx);minY=Math.min(minY,syScreen);maxY=Math.max(maxY,syScreen);
+    }
+    return {minX,maxX,minY,maxY};
   }
   const MODELS = {
     ray: { width: 1.595, type: 'box', roof: [-.43, .24], cabin: [-.47, .36], lamps: 'vertical', grille: 'small' },
@@ -512,7 +562,7 @@
     }
     _followAnchor(car){
       const p=this._followSample(car,car.distance),trail=this._followDistance(car),eyeDistance=car.distance-trail;
-      return {id:car.id,x:p.x,y:p.y,z:(p.elevation??p.z??0)+.65,distance:car.distance,trail,eyeDistance,goalEyeDistance:eyeDistance,eyeVelocity:0};
+      return {id:car.id,x:p.x,y:p.y,z:(p.elevation??p.z??0)+.65,body:p,distance:car.distance,trail,eyeDistance,goalEyeDistance:eyeDistance,eyeVelocity:0};
     }
     _followGoal(car){return this._followEye(car,this._followAnchor(car));}
     // The original 58-degree rear view retains its own angular spring state.
@@ -548,7 +598,7 @@
       // Degenerate loops must never put the chase camera in front of the car.
       const filteredHeading=Math.hypot(dx,dy)>.001&&dx*Math.cos(tangent)+dy*Math.sin(tangent)>0?Math.atan2(dy,dx):tangent;
       const heading=tangent+wrap(filteredHeading-tangent)*(root.DrivingPose?.startBlend?.(car)??1);
-      return {id:car.id,x:p.x,y:p.y,z:(p.elevation??p.z??0)+.8,heading,distance:car.distance};
+      return {id:car.id,x:p.x,y:p.y,z:(p.elevation??p.z??0)+.8,body:p,heading,distance:car.distance};
     }
     _classicFollowPose(car){
       if(!this._classicFollowState||this._classicFollowState.id!==car.id){const goal=this._classicFollowGoal(car);this._classicFollowState={...goal,goalHeading:goal.heading,headingVelocity:0};}
@@ -567,7 +617,7 @@
       const pose=this._classicFollowState,before={...pose};
       // Follow the shared car anchor exactly: independent XY/height filters
       // make the car slide across the frame and can cut across hairpins.
-      pose.x=goal.x;pose.y=goal.y;pose.z=goal.z;
+      pose.x=goal.x;pose.y=goal.y;pose.z=goal.z;pose.body=goal.body;
       const travel=Math.abs(goal.distance-pose.distance)/dt,physicalSpeed=Math.max(0,Number(car.speed)||0);
       const playback=physicalSpeed>.5?travel/physicalSpeed:1,omega=9.5*Math.sqrt(clamp(playback,1,16));
       const wrap=angle=>Math.atan2(Math.sin(angle),Math.cos(angle));
@@ -653,26 +703,37 @@
       if(!this._followState||this._followState.id!==car.id)this._followState=this._followGoal(car);
       return this._followState;
     }
-    _rearLens(car){
-      if(!this._speedLens||this._speedLens.id!==car.id){
-        this._speedLens={id:car.id,amount:this.motionPreference?.matches?0:speedLensAmount(car.speed)};
+    _rearLens(car,heading){
+      const speed=this.motionPreference?.matches || !Number.isFinite(car.speed) ? 0 : Math.max(0,car.speed);
+      const lens=this._speedLens || (this._speedLens={});
+      const changedCar=lens.id!==car.id;
+      if(changedCar || lens.previewRace!==this.race || lens.distance!==car.distance || lens.speed!==speed || lens.heading!==heading){
+        // The path spline already accounts for the watched car and tourist entry.
+        // Forecasting needs no wheel contact solves or GPU geometry lookups.
+        const sample=distance=>root.DrivingPose?.sampleCar?.(this.race,car,distance)||root.DrivingPose?.sample?.(this.race,distance)||this.race.sampleForCar?.(car,distance)||this.race.sample(distance);
+        lens.goal=followPreview(sample,car.distance,speed,heading,this.elevationScale);
+        lens.goal.amount=smoothRange(speed*3.6,80,160);
+        if(changedCar){lens.amount=lens.goal.amount;lens.side=lens.goal.side;lens.rise=lens.goal.rise;}
+        Object.assign(lens,{id:car.id,previewRace:this.race,distance:car.distance,speed,heading});
       }
-      return this._speedLens;
+      return lens;
     }
     advanceCamera(seconds,{watch=this.watch,snap=false}={}){
       if(!this._isFollowView()||!this.race)return false;
       const car=this.race.cars.find(c=>c.id===watch)||this.race.cars[0];if(!car)return false;
-      const lens=this._rearLens(car),previous=lens.amount;
-      const target=this.motionPreference?.matches?0:speedLensAmount(car.speed);
+      let moved=this.mode==='follow-classic'?this._advanceClassicCamera(car,seconds,snap):this._advancePathCamera(car,seconds,snap);
+      const pose=this.mode==='follow-classic'?this._classicFollowState:this._followState;
+      const lens=this._rearLens(car,pose.heading);
       const dt=Number.isFinite(seconds)?clamp(seconds,0,.25):0;
-      // Filter the lens in display time, including when replay skips physics ticks.
-      if(snap||this.motionPreference?.matches)lens.amount=target;
-      else if(dt&&target!==previous){
-        lens.amount+=(target-previous)*(-Math.expm1(-dt/.4));
-        if(Math.abs(target-lens.amount)<.0001)lens.amount=target;
+      // The lens and exit framing ease in display time, independent of playback.
+      const blend=snap||this.motionPreference?.matches?1:-Math.expm1(-dt/.22);
+      for(const key of ['amount','side','rise']){
+        const previous=lens[key], delta=lens.goal[key]-previous;
+        if(!delta || !blend)continue;
+        lens[key]=Math.abs(delta)<.00001?lens.goal[key]:previous+delta*blend;
+        moved=true;
       }
-      const moved=this.mode==='follow-classic'?this._advanceClassicCamera(car,seconds,snap):this._advancePathCamera(car,seconds,snap);
-      return moved||lens.amount!==previous;
+      return moved;
     }
     _advancePathCamera(car,seconds,snap){
       if(!this._followState||this._followState.id!==car.id){this._followState=this._followGoal(car);return true;}
@@ -695,7 +756,7 @@
       // elapsed time, not frame count, determines the trailing motion.
       pose.eyeDistance=pose.eyeDistance-error+targetStep+(error+j*dt)*decay;
       pose.eyeVelocity=targetRate+(velocity-omega*j*dt)*decay;
-      for(const key of ['x','y','z','distance','trail','goalEyeDistance'])pose[key]=goal[key];
+      for(const key of ['x','y','z','body','distance','trail','goalEyeDistance'])pose[key]=goal[key];
       if(Math.abs(pose.eyeDistance-goal.goalEyeDistance)<1e-6&&Math.abs(pose.eyeVelocity)<1e-5){pose.eyeDistance=goal.goalEyeDistance;pose.eyeVelocity=0;}
       this._followEye(car,pose);
       return ['x','y','z','eyeX','eyeY','eyeZ','eyeVelocity'].some(key=>Math.abs(pose[key]-before[key])>1e-10);
@@ -714,7 +775,8 @@
       if(!this._isFollowView()||!this.race)return null;
       const classic=this.mode==='follow-classic',camera=this._interactionCamera(),pose=classic?this._classicFollowState:this._followState;if(!camera||!pose)return null;
       return {positionMode:classic?'heading-orbit':'past-driven-path',verticalFovDegrees:2*Math.atan(this.height/(2*camera.f))*180/Math.PI,distanceM:camera.distance,trailDistanceM:classic?camera.distance*camera.cosPitch:pose.distance-pose.sampleDistance,eyeSafetyLiftM:classic?0:pose.eyeSafetyLiftM,
-        pitchDegrees:camera.pitch*180/Math.PI,eye:{x:camera.target.x-camera.sinYaw*camera.distance*camera.cosPitch,y:camera.target.y+camera.cosYaw*camera.distance*camera.cosPitch,z:camera.target.z+camera.distance*camera.sinPitch},target:{...camera.target}};
+        pitchDegrees:camera.pitch*180/Math.PI,lookAheadM:this._speedLens.goal.lookAheadM,centerX:camera.cx/this.width,centerY:camera.cy/this.height,
+        eye:{x:camera.target.x-camera.sinYaw*camera.distance*camera.cosPitch,y:camera.target.y+camera.cosYaw*camera.distance*camera.cosPitch,z:camera.target.z+camera.distance*camera.sinPitch},target:{...camera.target}};
     }
     getModelInfo(){
       const car=this.race?.cars.find(c=>c.id===this.watch)||this.race?.cars[0],asset=car&&root.ManufacturerModels?.get(car.vehicleId);
@@ -853,9 +915,27 @@
       if(this.mode==='eau-rouge'&&this.landmark){target={...this.landmark.target};distance=this.landmark.distance;}
       if(this.mode==='pits'&&this.pits?.focus){target={...this.pits.focus.target};distance=this.pits.focus.distance*Math.max(1,this.height/this.width*1.25);}
       target.x+=this.panOffset.x;target.y+=this.panOffset.y;target.z+=this.panOffset.z;
-      const amount=lens?this._rearLens(watch).amount:0;
-      const f=amount&&!this.motionPreference?.matches?focalPixels(this.height,lens.baseFov+(lens.fastFov-lens.baseFov)*amount):baseF;
-      return this._createCamera(target,distance/this.zoomLevel,yaw,pitch,f,this.width/2,this.height*(this._isFollowView()?.64:.49));
+      const camera=this._createCamera(target,distance/this.zoomLevel,yaw,pitch,baseF,this.width/2,this.height*(lens ? .64 : .49));
+      if(lens){
+        const pose=classic?this._classicFollowState:this._followState;
+        const focus=this._rearLens(watch,pose.heading);
+        if(!this.motionPreference?.matches){
+          camera.f=focalPixels(this.height,lens.baseFov+(lens.fastFov-lens.baseFov)*focus.amount);
+          // Keep the eye on the rig and give the exit side more of the frame.
+          const weight=Math.max(0,Math.cos(this.followYaw))**4*Math.cos(pitch);
+          if(weight>0 && pose.body && (focus.side || focus.rise)){
+            const box=rearBodyBounds(watch.spec,pose,camera);
+            if(box){
+              const lateralRoom=focus.side>0?camera.cx+box.minX:this.width-camera.cx-box.maxX;
+              const verticalRoom=focus.rise>0?this.height-camera.cy-box.maxY:camera.cy+box.minY;
+              const lateralLimit=Math.min(this.width*.16,lateralRoom-12),verticalLimit=Math.min(this.height*.09,verticalRoom-12);
+              if(lateralLimit>0)camera.cx-=lateralLimit*Math.tanh(focus.side*camera.f*weight/lateralLimit);
+              if(verticalLimit>0)camera.cy+=verticalLimit*Math.tanh(focus.rise*camera.f*weight/verticalLimit);
+            }
+          }
+        }
+      }
+      return camera;
     }
     _createCamera(target,distance,yaw,pitch,f,cx,cy){return {target,distance,yaw,pitch,f,cx,cy,cosYaw:Math.cos(yaw),sinYaw:Math.sin(yaw),cosPitch:Math.cos(pitch),sinPitch:Math.sin(pitch)};}
     _project(p,camera){

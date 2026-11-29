@@ -240,6 +240,78 @@
         "sourceId": "spa-schouten-onboard-2023",
         "evidence": "Bus Stop exit Onboard seconds 138. Endpoint approximately45m uncertain."
       }
+    ],
+    "distanceBoards": [
+      {
+        "id": "spa-t18-left-150",
+        "corner": "T18 Bus Stop",
+        "atM": 6442.67,
+        "offset": -9.12,
+        "label": "150",
+        "sourceId": "spa-distance-t18",
+        "evidence": "FIA F3 event notes v1, §10.4/19, printed pages 3/5, PDF pages 4/6. Readable ground panels: 150 and 100 on both sides; 50 on the right. The 200 is a left fence sign, not a ground board.",
+        "width": 1.55,
+        "height": 0.76,
+        "panelHeight": 0.76,
+        "panelColor": "#f3f4ef",
+        "inkColor": "#181a1c"
+      },
+      {
+        "id": "spa-t18-left-100",
+        "corner": "T18 Bus Stop",
+        "atM": 6492.67,
+        "offset": -9.12,
+        "label": "100",
+        "sourceId": "spa-distance-t18",
+        "evidence": "FIA F3 event notes v1, §10.4/19, printed pages 3/5, PDF pages 4/6. Readable ground panels: 150 and 100 on both sides; 50 on the right. The 200 is a left fence sign, not a ground board.",
+        "width": 1.55,
+        "height": 0.76,
+        "panelHeight": 0.76,
+        "panelColor": "#18588d",
+        "inkColor": "#ffffff"
+      },
+      {
+        "id": "spa-t18-right-150",
+        "corner": "T18 Bus Stop",
+        "atM": 6442.67,
+        "offset": 9.13,
+        "label": "150",
+        "sourceId": "spa-distance-t18",
+        "evidence": "FIA F3 event notes v1, §10.4/19, printed pages 3/5, PDF pages 4/6. Readable ground panels: 150 and 100 on both sides; 50 on the right. The 200 is a left fence sign, not a ground board.",
+        "width": 1.55,
+        "height": 0.76,
+        "panelHeight": 0.76,
+        "panelColor": "#f3f4ef",
+        "inkColor": "#181a1c"
+      },
+      {
+        "id": "spa-t18-right-100",
+        "corner": "T18 Bus Stop",
+        "atM": 6492.67,
+        "offset": 9.13,
+        "label": "100",
+        "sourceId": "spa-distance-t18",
+        "evidence": "FIA F3 event notes v1, §10.4/19, printed pages 3/5, PDF pages 4/6. Readable ground panels: 150 and 100 on both sides; 50 on the right. The 200 is a left fence sign, not a ground board.",
+        "width": 1.55,
+        "height": 0.76,
+        "panelHeight": 0.76,
+        "panelColor": "#18588d",
+        "inkColor": "#ffffff"
+      },
+      {
+        "id": "spa-t18-right-50",
+        "corner": "T18 Bus Stop",
+        "atM": 6542.67,
+        "offset": 9.13,
+        "label": "50",
+        "sourceId": "spa-distance-t18",
+        "evidence": "FIA F3 event notes v1, §10.4/19, printed pages 3/5, PDF pages 4/6. Readable ground panels: 150 and 100 on both sides; 50 on the right. The 200 is a left fence sign, not a ground board.",
+        "width": 1.55,
+        "height": 0.76,
+        "panelHeight": 0.76,
+        "panelColor": "#f3f4ef",
+        "inkColor": "#181a1c"
+      }
     ]
   },
   "sources": [
@@ -471,6 +543,18 @@
         "January2022 announcement describes intended work; later FIA August2022 notes and actual2023video take precedence",
         "Image thumbnails on this ELMS page were not independently downloaded/inspected"
       ]
+    },
+    {
+      "id": "spa-distance-t18",
+      "title": "스파 T18 FIA F3 경기 지침 §10.4 · 2025",
+      "url": "https://www.fia.com/system/files/decision-document/2025_spa_francorchamps_event_-_f3_spa-francorchamps_event_notes_2025_v1.pdf#page=4",
+      "evidence": "FIA F3 event notes v1, §10.4/19, printed pages 3/5, PDF pages 4/6. Readable ground panels: 150 and 100 on both sides; 50 on the right. The 200 is a left fence sign, not a ground board. Exact sign coordinates, dimensions and verge setbacks are visual estimates.",
+      "cornerEntryLonLat": [
+        5.966432,
+        50.441404
+      ],
+      "stationMethod": "Project the estimated corner-entry point onto the canonical EV2 centerline; subtract the distance on each board before the turn. Coordinates are not a survey of sign locations.",
+      "circuitMapUrl": "https://www.fia.com/system/files/decision-document/2025_spa_francorchamps_event_-_circuit_map_-_spa_2025.pdf"
     }
   ],
   "features": [

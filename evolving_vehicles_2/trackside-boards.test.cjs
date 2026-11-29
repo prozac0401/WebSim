@@ -84,3 +84,38 @@ test('browser global exports same build API and output is deterministic', () => 
   const data={distanceBoards:[datum('100',{evidence:['video95s','official2024photo']})]};
   assert.equal(JSON.stringify(sandbox.window.TracksideBoards.build(straight,data,options)),JSON.stringify(Boards.build(straight,data,options)));
 });
+
+test('seven sourced layouts build all 31 photographed boards with real circuit clearance', () => {
+  const circuits = require('./circuits.js'), Race = require('./race-engine.js');
+  const Road = require('./circuit-road.js'), Environment = require('./track-environment.js');
+  const bundled = require('./track-environment-data.js');
+  const counts = {everland:6, inje:3, yeongam:5, 'yeongam-permanent':3, monza:6, silverstone:3, spa:5};
+  for (const [id, count] of Object.entries(counts)) {
+    const track = Race.buildTrack(circuits.find(c => c.id === id));
+    const road = Road.build(track), data = bundled[id];
+    // Exercise the production nearest-road index with every real road leg.
+    // The surrounding scenery meshes play no part in footprint clearance.
+    const environment = Environment.build({...track, points:road.points}, id,
+      {...data, features:[]}, {backgroundVegetation:false});
+    const result = Boards.build({...road, length:track.centerlineLength}, data.metadata, {
+      groundHeight:environment.groundHeight, roadDistance:environment.roadDistance, roadClearance:environment.clearanceM
+    });
+    assert.equal(result.stats.requested, count, id);
+    assert.equal(result.stats.rejectedClearance, 0, id);
+    assert.equal(result.stats.boards, count, id);
+    assert.equal(new Set(result.stats.placements.map(p => p.featureId)).size, count, id);
+    for (const record of data.metadata.distanceBoards) {
+      const source = data.sources.find(s => s.id === record.sourceId);
+      assert.equal(new URL(source.url).protocol, 'https:');
+      const faces = result.faces.filter(f => f.featureId === record.id);
+      const isKic = id.startsWith('yeongam');
+      const blue = ['spa','monza'].includes(id) && record.label === '100';
+      assert.equal(record.label.endsWith('m'), isKic);
+      assert.equal(faces.find(f => f.boardPart === 'front').fill, blue ? '#18588d' : record.panelColor);
+      assert.ok(faces.filter(f => f.boardPart === 'digit').every(f => f.fill === (blue ? '#ffffff' : record.inkColor)));
+      const supports = id === 'everland' ? (record.corner === '중앙 직선' ? 1 : 2) : 0;
+      assert.equal(faces.filter(f => f.boardPart === 'post').length, supports * 6);
+      if (isKic) assert.ok(faces.some(f => f.boardPart === 'digit' && f.digit === record.label.length - 1 && f.column === 4));
+    }
+  }
+});

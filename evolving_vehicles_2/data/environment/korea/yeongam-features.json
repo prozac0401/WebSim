@@ -147,6 +147,28 @@
         "redistributed": false,
         "license": "No redistribution licence identified. Reference video and frames are not included in the application."
       }
+    },
+    {
+      "id": "yeongam-distance-t1",
+      "title": "영암 GP T1 래디컬 SR10 온보드 · 2025",
+      "url": "https://www.youtube.com/watch?v=qsxSQ-H7Eus&t=6s",
+      "evidence": "At 00:06.4 and 00:07.6 the driver-left grass displays white 100m and 50m panels. Preceding panel not legible. Exact sign coordinates, dimensions and verge setbacks are visual estimates.",
+      "cornerEntryLonLat": [
+        126.4205914,
+        34.7299796
+      ],
+      "stationMethod": "Project the estimated corner-entry point onto the canonical EV2 centerline; subtract the distance on each board before the turn. Coordinates are not a survey of sign locations."
+    },
+    {
+      "id": "yeongam-distance-t4",
+      "title": "영암 GP T4 래디컬 SR10 온보드 · 2025",
+      "url": "https://www.youtube.com/watch?v=qsxSQ-H7Eus&t=46s",
+      "evidence": "At 00:46.4, 00:47.4 and 00:48.4 the driver-left verge of the GP T4 approach shows the three low boards; this is the T1 straight of the permanent layout. Exact sign coordinates, dimensions and verge setbacks are visual estimates.",
+      "cornerEntryLonLat": [
+        126.4187597,
+        34.7388377
+      ],
+      "stationMethod": "Project the estimated corner-entry point onto the canonical EV2 centerline; subtract the distance on each board before the turn. Coordinates are not a survey of sign locations."
     }
   ],
   "metadata": {
@@ -242,6 +264,78 @@
         ],
         "sourceId": "fia-2013-map",
         "evidence": "FIA2013 road-marker centre linked to the checker flag registers at canonical1955.3m. Position uncertainty5–10m; 1m stripe depth is a symbolic display estimate. Separate start arrow approximately2025m; simulation timing origin is unchanged."
+      }
+    ],
+    "distanceBoards": [
+      {
+        "id": "yeongam-t1-left-100m",
+        "corner": "T1",
+        "atM": 2297.49,
+        "offset": -9.77,
+        "label": "100m",
+        "sourceId": "yeongam-distance-t1",
+        "evidence": "At 00:06.4 and 00:07.6 the driver-left grass displays white 100m and 50m panels. Preceding panel not legible.",
+        "width": 1.55,
+        "height": 0.65,
+        "panelHeight": 0.65,
+        "panelColor": "#f4f2e9",
+        "inkColor": "#232323"
+      },
+      {
+        "id": "yeongam-t1-left-50m",
+        "corner": "T1",
+        "atM": 2347.49,
+        "offset": -9.77,
+        "label": "50m",
+        "sourceId": "yeongam-distance-t1",
+        "evidence": "At 00:06.4 and 00:07.6 the driver-left grass displays white 100m and 50m panels. Preceding panel not legible.",
+        "width": 1.55,
+        "height": 0.65,
+        "panelHeight": 0.65,
+        "panelColor": "#f4f2e9",
+        "inkColor": "#232323"
+      },
+      {
+        "id": "yeongam-t4-left-150m",
+        "corner": "T4",
+        "atM": 4262.01,
+        "offset": -9.77,
+        "label": "150m",
+        "sourceId": "yeongam-distance-t4",
+        "evidence": "At 00:46.4, 00:47.4 and 00:48.4 the driver-left verge of the GP T4 approach shows the three low boards; this is the T1 straight of the permanent layout.",
+        "width": 1.55,
+        "height": 0.65,
+        "panelHeight": 0.65,
+        "panelColor": "#f4f2e9",
+        "inkColor": "#232323"
+      },
+      {
+        "id": "yeongam-t4-left-100m",
+        "corner": "T4",
+        "atM": 4312.01,
+        "offset": -9.77,
+        "label": "100m",
+        "sourceId": "yeongam-distance-t4",
+        "evidence": "At 00:46.4, 00:47.4 and 00:48.4 the driver-left verge of the GP T4 approach shows the three low boards; this is the T1 straight of the permanent layout.",
+        "width": 1.55,
+        "height": 0.65,
+        "panelHeight": 0.65,
+        "panelColor": "#f4f2e9",
+        "inkColor": "#232323"
+      },
+      {
+        "id": "yeongam-t4-left-50m",
+        "corner": "T4",
+        "atM": 4362.01,
+        "offset": -9.77,
+        "label": "50m",
+        "sourceId": "yeongam-distance-t4",
+        "evidence": "At 00:46.4, 00:47.4 and 00:48.4 the driver-left verge of the GP T4 approach shows the three low boards; this is the T1 straight of the permanent layout.",
+        "width": 1.55,
+        "height": 0.65,
+        "panelHeight": 0.65,
+        "panelColor": "#f4f2e9",
+        "inkColor": "#232323"
       }
     ]
   },

@@ -1,11 +1,11 @@
 (async () => {
 'use strict';
-const DEFAULT_VEHICLE='supra',DEFAULT_CIRCUIT='inje';
+const DEFAULT_VEHICLE='supra',DEFAULT_CIRCUIT='inje',DEFAULT_CAMERA='follow';
 // Temporarily hide inaccurate exteriors from the picker. Keep the original
 // model registrations and powertrain presets so an acquired mesh can restore them.
 const HIDDEN_VEHICLES=new Set(['grandeur','avante','ray','musso_ev','porter2']);
 const $=id=>document.getElementById(id),E=window.TuningEvolution,vehicles=TrackRace.VEHICLES.filter(v=>!HIDDEN_VEHICLES.has(v.id)),circuits=[...RaceCircuits].sort((a,b)=>Number(b.id===DEFAULT_CIRCUIT)-Number(a.id===DEFAULT_CIRCUIT)),canvas=$('canvas');
-let population=[],race,session,generation=1,history=[],watch=0,camera='follow-classic',running=false,manual=false,fast=false,recorded=false,lastFrame=null,lastUI=-1,imageId='',inspectorKey='';
+let population=[],race,session,generation=1,history=[],watch=0,camera=DEFAULT_CAMERA,running=false,manual=false,fast=false,recorded=false,lastFrame=null,lastUI=-1,imageId='',inspectorKey='';
 let paidPopulationSize=Number($('population-size').value),autoEvolution=true,autoStockRepeat=true,stockRun=1;
 let indicatorClockMs=0;
 let cleanFrameMs=1000/60, recentFrameMs=cleanFrameMs, lastFrameBlurred=false, retryBlurAt=0;
@@ -96,6 +96,13 @@ function prepareRace(note,keepWatch=false,continuation=false){
  const env=window.TrackEnvironmentData?.[c.id];
  $('environment-note').replaceChildren(document.createTextNode(c.id==='de-20832'?'도로와 산비탈 높이는 라인란트팔츠 주정부의 1 m 지형 자료를 사용합니다. 숲·초지와 시설은 지도 및 항공사진을 참고했으며 개별 수목 배치는 추정입니다. ':env?.features?.length?'주변 환경: 사진·지도에서 확인한 구역과 기본 잔디·추정 배경 수목을 함께 표시합니다. 사진 밖의 식생 배치와 지형 높이는 시각적 추정입니다. ':'주변 환경: 기본 잔디와 추정 배경 수목을 표시합니다. 실제 식생 위치와 지형 높이를 측량한 자료는 아닙니다. '));
  const sourceLink=document.createElement('a');sourceLink.href='data/environment/README.md';sourceLink.textContent='사진 출처·재현 범위 ↗';$('environment-note').append(sourceLink);
+ const boardSources=new Map((env?.metadata?.distanceBoards||[]).map(board=>[board.corner,board.sourceId]));
+ for(const [corner,sourceId] of boardSources){
+  const source=env.sources.find(item=>item.id===sourceId);
+  if(!source?.url)continue;
+  const link=document.createElement('a');link.href=source.url;link.textContent=corner+' 거리표 자료 ↗';
+  $('environment-note').append(' · ',link);
+ }
  $('pits').hidden=!renderer.pits?.focus;
  $('pit-note').replaceChildren(document.createTextNode(renderer.pits?.stats.features?'피트·서비스 시설: 실제 사진과 배치도를 참고한 근사 재구성입니다. 건물 높이와 세부 형태는 추정이며, 드라이빙센터의 대기·정비 구역은 레이스 피트와 구분합니다. ':'피트·서비스 시설: 위치가 확인된 자료가 충분하지 않아 시설을 임의로 배치하지 않았습니다. '));
  const pitLink=document.createElement('a');pitLink.href='data/pits/README.md';pitLink.textContent='피트 사진·시설별 출처 ↗';$('pit-note').append(pitLink);
@@ -424,7 +431,8 @@ $('paint-color').addEventListener('change',()=>{renderer.setPaint(watching(),$('
 $('evaluate').addEventListener('click',()=>{if(race.finished)return;running=false;fast=true;lastFrame=null;updateUI();});
 $('next-generation').addEventListener('click',()=>nextGeneration(false));$('auto-evolve').addEventListener('change',()=>{const enabled=$('auto-evolve').checked;if(stockMode())autoStockRepeat=enabled;else autoEvolution=enabled;});
 $('population-size').addEventListener('change',()=>{if(!stockMode()){paidPopulationSize=Number($('population-size').value);experiment();}});
-for(const id of ['vehicle-model','budget','seed','circuit','laps','surface','tourist-lane','tourist-repeat'])$(id).addEventListener('change',()=>experiment());
+$('vehicle-model').addEventListener('change',()=>{camera=DEFAULT_CAMERA;experiment();});
+for(const id of ['budget','seed','circuit','laps','surface','tourist-lane','tourist-repeat'])$(id).addEventListener('change',()=>experiment());
 $('circuit-quick').addEventListener('change',()=>{$('circuit').value=$('circuit-quick').value;experiment('서킷을 바꾸어 새 실험을 시작합니다.');});
 $('reroll').addEventListener('click',()=>{$('seed').value=(seedValue()+104729)%2147483646||1;experiment('새 시드로 출고 사양과 튜닝 조합을 추첨했습니다.');});
 ['overview','follow','follow-classic','top','eau-rouge','pits'].forEach(id=>$(id).addEventListener('click',()=>setCamera(id)));

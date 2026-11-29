@@ -6,9 +6,10 @@
   const FONT = {
     '0': ['111', '101', '101', '101', '111'],
     '1': ['010', '110', '010', '010', '111'],
-    '5': ['111', '100', '111', '001', '111']
+    '5': ['111', '100', '111', '001', '111'],
+    'm': ['00000', '00000', '11010', '10101', '10101']
   };
-  const LABELS = new Set(['50', '100', '150']), MAX_BOARDS = 128;
+  const LABELS = new Set(['50', '100', '150', '50m', '100m', '150m']), MAX_BOARDS = 128;
   const mod = (x, n) => ((x % n) + n) % n;
   const finite = Number.isFinite;
   const text = value => typeof value === 'string' && value.trim().length > 0;
@@ -26,8 +27,15 @@
       const board = inputs[index];
       if (!board || !text(board.sourceId) || !evidence(board.evidence)) { stats.rejectedUnsourced++; continue; }
       const width = board.width ?? 1, height = board.height ?? 1.2;
+      const panelHeight = board.panelHeight ?? Math.min(.6, width * .6, height * .46);
+      const postWidth = board.postWidth ?? .075, postOffsets = board.postOffsets ?? [0];
+      const panelColor = board.panelColor ?? '#f1f2eb', inkColor = board.inkColor ?? '#111416';
       if (!LABELS.has(board.label) || !finite(board.atM) || !finite(board.offset) ||
-          !finite(width) || width < .3 || width > 4 || !finite(height) || height < .5 || height > 4) {
+          !finite(width) || width < .3 || width > 4 || !finite(height) || height < .5 || height > 4 ||
+          !finite(panelHeight) || panelHeight <= 0 || panelHeight > height || !finite(postWidth) || postWidth <= 0 ||
+          !Array.isArray(postOffsets) || postOffsets.length > 2 ||
+          postOffsets.some(offset => !finite(offset) || Math.abs(offset) + postWidth / 2 > width / 2) ||
+          ![panelColor, inkColor].every(color => typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color))) {
         stats.rejectedInvalid++; continue;
       }
       // Fail closed when a caller cannot test the entire road, including a
@@ -60,35 +68,37 @@
       const ground = finite(sampledGround) ? sampledGround : pose.z;
       if (!finite(ground)) { stats.rejectedInvalid++; continue; }
       const featureId = text(board.id) ? board.id : 'distance-board-' + index + '-' + board.label;
-      const panelHeight = Math.min(.6, width * .6, height * .46), bottom = ground + height - panelHeight, top = ground + height;
+      const bottom = ground + (height - panelHeight), top = ground + height;
       const point = (u, v, z) => ({ ...xy(u, v), z });
       const add = (vertices, fill, boardPart, extra) => faces.push({ vertices, fill,
         kind: 'distance-board', featureId, boardPart, ...extra });
-      function box(w, depth, low, high, front, rest, part) {
-        const a = w / 2, b = depth / 2;
+      function box(w, depth, low, high, front, rest, part, offset = 0) {
+        const left = offset - w / 2, right = offset + w / 2, b = depth / 2;
         // Front winding normal is -tangent, facing approaching traffic.
-        add([point(-a,-b,low),point(-a,-b,high),point(a,-b,high),point(a,-b,low)],front,part || 'front');
-        add([point(-a,b,low),point(a,b,low),point(a,b,high),point(-a,b,high)],rest,part || 'back');
-        add([point(-a,-b,low),point(-a,b,low),point(-a,b,high),point(-a,-b,high)],rest,part || 'edge');
-        add([point(a,-b,low),point(a,-b,high),point(a,b,high),point(a,b,low)],rest,part || 'edge');
-        add([point(-a,-b,high),point(-a,b,high),point(a,b,high),point(a,-b,high)],rest,part || 'edge');
-        add([point(-a,-b,low),point(a,-b,low),point(a,b,low),point(-a,b,low)],rest,part || 'edge');
+        add([point(left,-b,low),point(left,-b,high),point(right,-b,high),point(right,-b,low)],front,part || 'front');
+        add([point(left,b,low),point(right,b,low),point(right,b,high),point(left,b,high)],rest,part || 'back');
+        add([point(left,-b,low),point(left,b,low),point(left,b,high),point(left,-b,high)],rest,part || 'edge');
+        add([point(right,-b,low),point(right,-b,high),point(right,b,high),point(right,b,low)],rest,part || 'edge');
+        add([point(left,-b,high),point(left,b,high),point(right,b,high),point(right,-b,high)],rest,part || 'edge');
+        add([point(left,-b,low),point(right,-b,low),point(right,b,low),point(left,b,low)],rest,part || 'edge');
       }
-      box(.075,.075,ground,bottom+.02,'#7d8587','#727b7d','post');
-      box(width,.07,bottom,top,'#f1f2eb','#969f9f');
-      const glyphColumns = board.label.length * 4 - 1;
+      if (height > panelHeight) for (const offset of postOffsets)
+        box(postWidth,.075,ground,bottom+.02,'#7d8587','#727b7d','post',offset);
+      box(width,.07,bottom,top,panelColor,'#969f9f');
+      const glyphs = Array.from(board.label, char => FONT[char]);
+      const glyphColumns = glyphs.reduce((n, glyph) => n + glyph[0].length + 1, -1);
       const cell = Math.min(width * .78 / glyphColumns, panelHeight * .70 / 5);
       const left = -glyphColumns * cell / 2, textTop = (bottom + top) / 2 + 2.5 * cell;
-      let digitCells = 0;
-      for (let digit = 0; digit < board.label.length; digit++) {
-        const glyph = FONT[board.label[digit]];
-        for (let row = 0; row < 5; row++) for (let column = 0; column < 3; column++) if (glyph[row][column] === '1') {
-          const a = left + (digit * 4 + column) * cell, b = a + cell;
+      let digitCells = 0, startColumn = 0;
+      for (const [digit, glyph] of glyphs.entries()) {
+        for (let row = 0; row < 5; row++) for (let column = 0; column < glyph[row].length; column++) if (glyph[row][column] === '1') {
+          const a = left + (startColumn + column) * cell, b = a + cell;
           const high = textTop - row * cell, low = high - cell;
           add([point(a,-.041,low),point(a,-.041,high),point(b,-.041,high),point(b,-.041,low)],
-            '#111416','digit',{ digit, row, column });
+            inkColor,'digit',{ digit, row, column });
           digitCells++;
         }
+        startColumn += glyph[0].length + 1;
       }
       stats.boards++; stats.digitCells += digitCells;
       stats.placements.push({ featureId, label: board.label, atM, offset: board.offset, x, y, ground,
