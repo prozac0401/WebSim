@@ -34,8 +34,8 @@ test('BTG boundaries lie on both mapped transverse structures, with entry betwee
 test('new arrival and returning driver reach exactly the same gate and join tangentially',()=>{
   const ret=route.returnRoute,gate=route.gates.find(g=>g.active);
   near(route.gateDistance,28);
-  near(route.length,127,.25);
-  near(ret.length,283,.25);
+  near(route.length,126.35,.25);
+  near(ret.length,281.99,.25);
   for(let s=0;s<=route.length;s+=1.35){
     const a=route.sample(s),b=ret.sample(s+ret.joinDistance);
     for(const k of ['x','y','z','angle','grade','curvature','centerS'])near(a[k],b[k]);
@@ -94,6 +94,22 @@ test('the selected route crosses only its own mapped gate on the first arrival a
     }
     for (const k of ['exitCenterS', 'mergeCenterS', 'timingStartCenterS', 'timingFinishCenterS']) {
       near(entry[k], route[k]);
+    }
+  }
+});
+
+test('cars stay between the photographed exit stripes until the lanes open up', () => {
+  const gate = route.gates[1], c = Math.cos(gate.angle), s = Math.sin(gate.angle);
+  const gateside = p => -(p.x - gate.x) * s + (p.y - gate.y) * c;
+  for (const [lane, left, right] of [['left', -5.75, -1.9], ['middle', -1.75, 2.0], ['right', 2.1, 5.1]]) {
+    const path = route.lanes[lane];
+    for (let d = 10; d <= 25; d += .5) {
+      const pose = path.sample(path.gateDistance + d);
+      // Allow the full body of a 2.2 m-wide, 5 m-long vehicle as its yaw changes.
+      const yaw = pose.angle - gate.angle;
+      const half = 1.1 * Math.abs(Math.cos(yaw)) + 2.5 * Math.abs(Math.sin(yaw));
+      const center = gateside(pose);
+      assert(center - half > left && center + half < right, lane + ' crosses an exit stripe at ' + d);
     }
   }
 });

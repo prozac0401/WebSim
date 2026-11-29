@@ -21,6 +21,72 @@ function inFace(p,vertices){
 const mean=v=>v.reduce((p,q)=>({x:p.x+q.x/v.length,y:p.y+q.y/v.length,z:p.z+q.z/v.length}),{x:0,y:0,z:0});
 const local=(p,b)=>({along:(p.x-b.x)*Math.cos(b.angle)+(p.y-b.y)*Math.sin(b.angle),across:-(p.x-b.x)*Math.sin(b.angle)+(p.y-b.y)*Math.cos(b.angle)});
 const parts=kind=>scene.faces.filter(f=>f.kind===kind);
+// Intersect horizontal plan-view cross sections with the actual painted mesh.
+function paintAt(station,base=route.gates[1]){
+  const bands=[];
+  for(const f of parts('entry-edge')){
+    const v=f.vertices.map(p=>local(p,base)),intersects=[];
+    for(let i=0;i<v.length;i++){
+      const a=v[i],b=v[(i+1)%v.length];
+      if((a.along>station)===(b.along>station))continue;
+      const t=(station-a.along)/(b.along-a.along);
+      intersects.push(a.across+(b.across-a.across)*t);
+    }
+    if(intersects.length)bands.push([Math.min(...intersects),Math.max(...intersects)]);
+  }
+  const result=[];
+  for(const [left,right] of bands.sort((a,b)=>a[0]-b[0])){
+    const prev=result.at(-1);
+    if(prev&&left<=prev[1]+1e-6)prev[1]=Math.max(prev[1],right);
+    else result.push([left,right]);
+  }
+  return result;
+}
+test('plaza paint follows the observed transverse sections, both ends of the ticket islands and the exit merge',()=>{
+  const centres=s=>paintAt(s).map(([a,b])=>(a+b)/2);
+  const near=(value,want,tolerance=.2)=>Math.abs(value-want)<tolerance;
+  for(const [s,expected] of [[-32,[-1.6,2.4,5.4]],[-14,[-1.8,2.3,5.4]],[10,[-1.9,2.1,5.1]],[22,[-1.8,2]],[23,[-1.8,2,5.1]],[26,[-1.8,5.1]],[31,[]]]){
+    const lines=centres(s);
+    assert.equal(lines.length,expected.length,'number of stripes at '+s);
+    lines.forEach((c,i)=>assert(near(c,expected[i]),'paint station '+s+' offset '+c));
+  }
+  const side=-route.width/2-.12;
+  for(const [i,gate] of route.gates.entries()){
+    const island=parts('entry-island').filter(f=>f.vertices.length===4&&
+      f.vertices.every(p=>Math.abs(local(p,gate).across-side)<.6));
+    const curb=island.flatMap(f=>f.vertices.map(p=>local(p,gate)));
+    const min=Math.min(...curb.map(p=>p.across)),max=Math.max(...curb.map(p=>p.across));
+    const front=Math.min(...curb.map(p=>p.along)),back=Math.max(...curb.map(p=>p.along));
+    for(const s of [front-.01,back+.01]){
+      const lines=paintAt(s,gate).filter(([a,b])=>a>side-.75&&b<side+.75);
+      assert.equal(lines.length,i===0?1:2,'only the two dividers fork');
+      if(i!==0)assert(near(lines[0][1],min,.012),'left leg touches curb');
+      assert(near(lines.at(-1)[0],max,.012),'right leg touches curb');
+    }
+    for(const s of [front+.2,0,back-.2]){
+      assert(paintAt(s,gate).every(([a,b])=>b<min||a>max),'no continuous stripe under an island');
+    }
+  }
+  for(const [s,y] of [[-8,-1.8],[-8,2.2],[7,-1.7],[7,2.2]]){
+    for(const shift of [-.001,.001]){
+      const bands=paintAt(s+shift).filter(([a,b])=>a>y-.1&&b<y+.1);
+      const width=bands.reduce((total,[a,b])=>total+b-a,0);
+      assert(near(width,.11,.002),'fork joins one stripe at '+s);
+    }
+  }
+});
+test('the three driving paths keep a 2.2 m clear cross section between the painted edges through the plaza',()=>{
+  const gate=route.gates[1];
+  const lines=Object.values(route.lanes).map(lane=>lane.returnRoute.points.map(p=>local(p,gate)));
+  for(let s=-35;s<=31;s+=.25){
+    const paint=paintAt(s);
+    for(const line of lines){
+      const i=line.findIndex(p=>p.along>=s),a=line[i-1],b=line[i];
+      const y=a.across+(b.across-a.across)*(s-a.along)/(b.along-a.along);
+      assert(paint.every(([left,right])=>y+1.1<left||y-1.1>right),'body clearance at '+s);
+    }
+  }
+});
 test('every ticket island and every lane sits on the paved fan; the parking apron is also paved',()=>{
   const paved=parts('asphalt'),covered=p=>paved.some(f=>inFace(p,f.vertices));
   for(const gate of route.gates){
@@ -101,6 +167,9 @@ test('approach markings follow photographed positions; close-range printing shar
     assert(distanceToLine(p,route.apronEdges.right)>.75+.5,'board clears the outside tarmac edge');
     assert(local(p,route.gates[1]).across>4);
   }
+  const rightSign=parts('entry-straight').flatMap(f=>f.vertices).map(p=>local(p,route.gates[1])).filter(p=>p.across>0);
+  assert(rightSign.length);
+  assert(rightSign.every(p=>p.along>8.5&&p.along<9.5&&p.across>6.3&&p.across<6.9),'right-hand sign on the sidewalk beyond the red building');
 });
 test('BTG timing stations pass under the single existing road bridge and the measured finish gantry',()=>{
   const pits=require('./pit-facilities').build(track,require('./pit-facility-data')[track.id]);

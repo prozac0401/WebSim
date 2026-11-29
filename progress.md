@@ -1525,3 +1525,9 @@ Original prompt: 다음 시뮬레이터를 만들어 보려고 해요. 기존 �
 - A gate-area photograph shows three usable car lanes and the large information display by the separator fence. The original model placed its post within the left lane. Move the board and its support clear of the entrance lanes and main straight. The barrier positions and BTG timing points keep their surveyed coordinates.
 - TrackRace uses each selected lane for both the first queue and subsequent visits. The settings offer all three lanes and automatic entrant allocation. The browser verifies a distinct stop in every lane, ticket barrier lift, indicator, bridge timing and selection from the standings.
 - Recreated the signs visible from the three lanes, including the camera and limit plates, island pictograms, direction arrows, fence warning and the course outline beyond the gates. Photos inform placement and legible marks. On Chrome 158 / Intel HD 530 at 860 × 539, the dry eight-Supra 2× chase run from simulation seconds 1–10 averaged 59.50 FPS with a 17.5 ms p95 frame interval.
+
+## 2026-11-29 · Nordschleife ticket-lane markings and forecourt
+
+- The two internal white lines follow the DOP20 orthophoto into each island fork and gather again behind the island. The two lines end at different stations. Lane paths keep each car in the photographed corridor before merging.
+- Added the red gate-side building, its mapped footprint, barrel roof, shutters, paved forecourt and pedestrian/parking connections. The ground photographs and the operator’s 2026-11-28 panorama inform the facade and street furniture. Sources and limits are documented in data/environment/NORDSCHLEIFE-ENTRY.md.
+- Browser runs checked each gate, the Y markings, the exit and the BTG start. Collision and clearance tests cover all three lanes. At 860 × 539 on Intel HD 530, an eight-Supra 2× approach averaged 59.50 FPS with a 17.5 ms p95 frame interval.

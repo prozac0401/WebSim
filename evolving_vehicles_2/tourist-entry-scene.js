@@ -4,10 +4,10 @@
 (function(root) {
   'use strict';
   const point=(x,y,z)=>({x,y,z});
-  function build(route,terrainHeight,roadEdge,circuitPoints) {
+  function build(route,terrainHeight,roadEdge,circuitPoints,plaza) {
     if(!route)return null;
     route=route.lanes?.middle||route;
-    const faces=[], gate=route.sample(route.gateDistance);
+    const faces=plaza ? plaza.faces.slice() : [], gate=route.sample(route.gateDistance);
     const atGround=(x,y,z)=>(terrainHeight?.(x,y) ?? z)+.065;
     const surface=(x,y,z)=>point(x,y,atGround(x,y,z));
     const face=(list,vertices,fill,kind,extra={})=>list.push({vertices,fill,kind,...extra});
@@ -73,14 +73,21 @@
         a=c;b=d;
       }
     }
-    function lane(branch,end) {
-      if(!branch || !(end>0))return;
-      const half=branch.width/2;
-      strip(branch,0,end,-half,half,pavement,'asphalt');
-      for(const side of [-1,1])strip(branch,0,end,side*(half-.15),side*(half-.04),paint,'entry-edge',.018);
+    const access=route.returnRoute||route,halfWidth=route.width/2;
+    strip(access,0,access.length,-halfWidth,halfWidth,pavement,'asphalt');
+    const plazaPaint=edgeLines&&route.gates?.length===3;
+    // Only the common access road has two edges derived from a single
+    // centreline. The paint inside the ticket plaza is surveyed separately.
+    for(const side of [-1,1]){
+      const a=side*(halfWidth-.15),b=side*(halfWidth-.04);
+      if(!plazaPaint){strip(access,0,access.length,a,b,paint,'entry-edge',.018);continue;}
+      const station=p=>(p.x-gate.x)*Math.cos(gate.angle)+(p.y-gate.y)*Math.sin(gate.angle);
+      const boundary=side<0?edgeLines.left:edgeLines.right;
+      const before=access.points.findLast(p=>station(p)<station(boundary[0]));
+      const after=access.points.find(p=>station(p)>station(boundary.at(-1)));
+      if(before)strip(access,0,before.s,a,b,paint,'entry-edge',.018);
+      if(after)strip(access,after.s,access.length,a,b,paint,'entry-edge',.018);
     }
-    lane(route,route.length);
-    if(route.returnRoute)lane(route.returnRoute,route.returnRoute.joinDistance);
     // Ear-clip the measured (potentially concave) apron, then drape a fine
     // grid of triangles over the same rendered terrain supporting the wheels.
     function paveTriangle(a,b,c,span=3) {
@@ -111,22 +118,79 @@
     }
     paveApron(apron);
     if(route.parkingApron)paveApron(route.parkingApron,5);
-    function boundaryStrips(line,side){
-      const cord=parallel(line,side*.15),edge=parallel(line,side*.03);
-      for(let i=1;i<line.length;i++){
-        const a=edge[i-1],b=edge[i],c=cord[i-1],d=cord[i],n=Math.ceil(Math.hypot(a.x-b.x,a.y-b.y)/2);
-        const along=(u,v,t)=>{
-          const x=u.x+(v.x-u.x)*t,y=u.y+(v.y-u.y)*t;
-          return point(x,y,atGround(x,y,u.z+(v.z-u.z)*t)+.015);
-        };
-        for(let j=0;j<n;j++)face(faces,[along(a,b,j/n),along(a,b,(j+1)/n),along(c,d,(j+1)/n),along(c,d,j/n)],paint,'entry-edge',roadParts);
-      }
-    }
-    if(edgeLines){boundaryStrips(edgeLines.left,-1);boundaryStrips(edgeLines.right,1);}
-
     const gates=(route.gates || [gate]).map(q=>({...q,z:atGround(q.x,q.y,q.z),angle:q.angle??gate.angle}));
     const active=gates.reduce((best,g)=>Math.hypot(g.x-gate.x,g.y-gate.y)<Math.hypot(best.x-gate.x,best.y-gate.y)?g:best);
-    const halfWidth=route.width/2, readerSide=-halfWidth-.12;
+    const readerSide=-halfWidth-.12;
+    const station=p=>(p.x-active.x)*Math.cos(active.angle)+(p.y-active.y)*Math.sin(active.angle);
+    const lateral=p=>-(p.x-active.x)*Math.sin(active.angle)+(p.y-active.y)*Math.cos(active.angle);
+    // DOP20 paint readings are longitudinal/lateral metres in the central
+    // gate frame. Interpolate both edges of each stroke on the terrain.
+    const lineWidth=.11;
+    const stroke=(x,y)=>[x,y-lineWidth/2,y+lineWidth/2];
+    function ribbon(rows){
+      function vertices([s,left,right]){
+        const z=access.sample(access.gateDistance+s).z;
+        return [left,right].map(y=>{
+          const p=local(active,s,y,0);
+          return point(p.x,p.y,atGround(p.x,p.y,z)+.018);
+        });
+      }
+      let end=vertices(rows[0]);
+      for(let i=1;i<rows.length;i++){
+        const a=rows[i-1],b=rows[i],steps=Math.max(1,Math.ceil((b[0]-a[0])/1.5));
+        for(let j=1;j<=steps;j++){
+          const next=vertices(a.map((v,k)=>v+(b[k]-v)*j/steps));
+          face(faces,[end[0],next[0],next[1],end[1]],paint,'entry-edge',roadParts);
+          end=next;
+        }
+      }
+    }
+    // The white fork splits at one painted cross-section, skirts the raised
+    // island and rejoins behind it. No independent divider runs through it.
+    const islandFront=-3.2,islandBack=3.25,islandHalf=.42;
+    function besideIsland(base,along,side){
+      const inner=local(base,along,readerSide+side*islandHalf,0);
+      const y=lateral(inner);
+      return [station(inner),Math.min(y,y+side*lineWidth),Math.max(y,y+side*lineWidth)];
+    }
+    function island(base){
+      const corners=[[islandFront,-1],[islandBack,-1],[islandBack,1],[islandFront,1]];
+      const lower=corners.map(([along,side])=>{
+        const p=local(base,along,readerSide+side*islandHalf,0);
+        const z=access.sample(access.gateDistance+station(p)).z;
+        return point(p.x,p.y,atGround(p.x,p.y,z)+.006);
+      });
+      const upper=lower.map(p=>point(p.x,p.y,p.z+.12));
+      face(faces,upper,'#777a71','entry-island');
+      for(let i=0;i<4;i++){
+        const j=(i+1)%4;
+        face(faces,[lower[i],lower[j],upper[j],upper[i]],i%2?'#63645f':'#525752','entry-island');
+      }
+    }
+    function divider(base,approach,exit){
+      const front=approach.map(([x,y])=>stroke(x,y)),back=exit.map(([x,y])=>stroke(x,y));
+      ribbon(front);ribbon(back);
+      for(const side of [-1,1]){
+        const half=([x,a,b])=>[x,side<0?a:(a+b)/2,side<0?(a+b)/2:b];
+        ribbon([half(front.at(-1)),besideIsland(base,islandFront,side)]);
+        ribbon([besideIsland(base,islandBack,side),half(back[0])]);
+      }
+    }
+    if(plazaPaint){
+      const [outside,middle,right]=gates;
+      divider(middle,[[-35.3,-1.60],[-25,-1.70],[-15,-1.80],[-8,-1.80]],
+        [[7,-1.70],[10,-1.90],[25,-1.80],[27.7,-1.80]]);
+      divider(right,[[-33,2.40],[-25,2.30],[-15,2.30],[-8,2.20]],
+        [[7,2.20],[10,2.10],[25.5,2.00]]);
+      // Against the fence the first island has a single lane-facing edge.
+      const near=besideIsland(outside,islandFront,1),far=besideIsland(outside,islandBack,1);
+      ribbon([stroke(-8,near[1]-.16),near]);
+      ribbon([far,stroke(7,far[1]-.16)]);
+      ribbon([[-35.5,5.40],[-15,5.40],[0,5.30],[4,5.20],[15.8,5.10]].map(([x,y])=>stroke(x,y)));
+      // The outside line breaks across the mouth of the parking access.
+      for(const [start,end] of [[17.3,18.7],[20,21.3],[22.5,24],[25,26.5],[27.5,29]])
+        ribbon([stroke(start,5.1),stroke(end,5.1)]);
+    }
     const white='#f1f0e5',blue='#165584',red='#ae2733',ink='#252b2c';
     // Coordinates are metres in the sign plane, positive right/up as seen
     // by the approaching driver. A few millimetres separate printed layers.
@@ -243,14 +307,10 @@
       for(const f of list)f.lane=base.lane;
       return list;
     }
-    const lateral=p=>-(p.x-active.x)*Math.sin(active.angle)+(p.y-active.y)*Math.cos(active.angle);
     const leftmost=gates.reduce((a,b)=>lateral(a)<lateral(b)?a:b);
     for(const base of gates){
       const side=readerSide;
-      // Tapered white island noses divide the approaching toll lanes.
-      const stripe=(x,y)=>{const q=local(base,x,side+y,0);return surface(q.x,q.y,q.z);};
-      for(const sign of [-1,1])face(faces,[stripe(-5.7,0),stripe(-2.7,sign*.46),stripe(-2.7,sign*.28)].map(q=>point(q.x,q.y,q.z+.019)),paint,'entry-edge',roadParts);
-      fixedBox(base,-2.8,.85,side-.25,side+.25,.01,.12,['#777a71','#525752','#63645f'],'entry-island');
+      island(base);
       fixedBox(base,-.22,.18,side-.17,side+.14,.12,1.11,metal,'entry-actuator');
       fixedBox(base,-1.14,-.80,side-.14,side+.15,.12,1.1,black,'entry-reader');
       reader(base);
@@ -258,12 +318,12 @@
       islandDirections(base,base===leftmost?[1]:[-1,1]);
       if(base===leftmost)straightSign(base,-.51,side,3.04);
     }
-    const outer=gates.reduce((a,b)=>lateral(a)>lateral(b)?a:b);
-    const sidewalk=local(outer,1.55,halfWidth+1.5,0);
-    straightSign({...sidewalk,angle:outer.angle,z:atGround(sidewalk.x,sidewalk.y,outer.z)},0,0,2.62);
+    // The separate straight-ahead sign stands on the pavement beyond the
+    // red building, with space for a car to pass on the outside toll lane.
+    const sidewalk=local(active,9,6.6,0);
+    straightSign({...sidewalk,angle:active.angle,z:atGround(sidewalk.x,sidewalk.y,access.sample(access.gateDistance+9).z)},0,0,2.62);
     // The fence separating the toll lanes from the straight is mapped.
     // Render the gate-side stretch; use its actual position for the sign mast.
-    const station=p=>(p.x-active.x)*Math.cos(active.angle)+(p.y-active.y)*Math.sin(active.angle);
     const fence=route.tracksideFence||[];
     for(let j=1;j<fence.length;j++){
         const from=fence[j-1],to=fence[j],s0=station(from),s1=station(to);
@@ -298,7 +358,7 @@
           art.line(-.405,.017,-.405,-.086,.028,ink,'entry-fence-notice',.015);art.circle(-.405,-.133,.016,ink,'entry-fence-notice',.015);
         }
         if(clippedStart<=7&&7<clippedEnd){
-          const q=at(7),board=local({...q,angle},0,.24,0);
+          const q=at(7),board=local({...q,angle},0,-.04,0);
           const screen={...board,angle:active.angle,z:atGround(board.x,board.y,board.z)};
           fixedBox(screen,-.12,.12,-.12,.12,0,4.1,metal,'entry-display');
           fixedBox(screen,-.12,.14,-1.28,1.28,3.45,4.8,black,'entry-display');
@@ -392,6 +452,7 @@
     const branch=route.returnRoute||route,points=branch.points||[],bounds={minX:Infinity,minY:Infinity,maxX:-Infinity,maxY:-Infinity};
     for(const q of [...points,...apron,...parking]){bounds.minX=Math.min(bounds.minX,q.x);bounds.maxX=Math.max(bounds.maxX,q.x);bounds.minY=Math.min(bounds.minY,q.y);bounds.maxY=Math.max(bounds.maxY,q.y);}
     function contains(x,y,r=0){
+      if(plaza?.contains(x,y,r))return true;
       const margin=r+branch.width/2+1;
       if(x<bounds.minX-margin||x>bounds.maxX+margin||y<bounds.minY-margin||y>bounds.maxY+margin)return false;
       if(inRing({x,y},apron)||inRing({x,y},parking))return true;
