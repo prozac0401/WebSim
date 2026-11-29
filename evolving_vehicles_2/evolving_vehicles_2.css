@@ -32,9 +32,11 @@
 .map-controls{display:none;bottom:max(55px,calc(var(--powertrain-hud-height,52px) + 21px));left:13px;max-width:calc(100% - 26px);width:270px;box-sizing:border-box;padding:8px;gap:5px;grid-template-columns:repeat(3,minmax(0,1fr));background:rgba(245,249,237,.98);border:1px solid #cadabb;border-radius:8px;box-shadow:0 4px 18px #10241a33;z-index:4}
 .map-controls.is-open{display:grid}.map-controls button{min-height:32px}
 @media(max-width:520px){
- .powertrain-hud{bottom:9px;right:9px;width:188px;padding:4px 7px;border-radius:6px;box-shadow:none}
  .circuit-app .view-menu-toggle{display:block;position:absolute;bottom:9px;left:8px;min-height:32px;padding:5px 10px;font-size:10px;background:rgba(255,255,255,.95);z-index:3}
  .map-controls{left:8px;max-width:calc(100% - 16px)}
+}
+@media(max-width:520px), (orientation:landscape) and (max-width:1050px) and (max-height:500px){
+ .powertrain-hud{bottom:9px;right:9px;width:188px;padding:4px 7px;border-radius:6px;box-shadow:none}
  .powertrain-heading{position:absolute;top:4px;right:2px;line-height:1}
  .powertrain-heading>span{display:none}.powertrain-heading>a{display:grid;place-items:center;width:24px;height:24px;font-size:0}.powertrain-heading>a:after{content:'ⓘ';font-size:12px}
  .powertrain-status{margin:0 18px 3px 0;font-size:9px}
