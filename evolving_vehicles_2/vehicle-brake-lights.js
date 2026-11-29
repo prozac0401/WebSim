@@ -254,6 +254,25 @@
       overlays.push(tag({name:p.name+'-stop-lens',materialName:'projected-original-stop-guide',vertices:new Float32Array(vertices),indices:new I(indices),indexType:I.BYTES_PER_ELEMENT,triangles:indices.length/3,color:position?[.72,.036,.055]:[1,.03,.015],material:4,paint:false,alpha:1,texture:null},
         {role:p.brakeLight.role,overlay:true,...(position?{position:true}:{}),source:'original stop-guide silhouette fitted to its own rear lens; 0.7 mm display offset'},id));
     }
+    if(id==='morning'){
+      // The GT-line's three lower reflector flutes shine through the same
+      // rear cover. Fit their lit image to that lens using the very same
+      // intersections as the red stop optics. Their chrome stays recessed
+      // when unlit; the three optical windows stay separate.
+      parts=parts.map(p=>{
+        if(p.name!=='Ext_GTL_taillights_chrome__squares001'||p.turnPositions)return p;
+        const turnPositions=new Float32Array(p.vertices.length/8*3);
+        for(let i=0,k=0;i<p.vertices.length;i+=8,k+=3){
+          const y=p.vertices[i+1],z=p.vertices[i+2],absY=Math.abs(y);
+          // Light fills the bevel on each side of the narrow chrome facets.
+          // Their measured centres are 13 mm apart; retain a dark groove.
+          const center=absY<.655?.648:absY<.667?.661:.674;
+          const windowY=y+Math.sign(y)*(absY-center)*.48;
+          turnPositions[k]=project(windowY,z)??p.vertices[i];turnPositions[k+1]=windowY;turnPositions[k+2]=z;
+        }
+        return {...p,turnReflector:true,turnPositions};
+      });
+    }
     return [...parts,...overlays];
   }
   function split(parts,recipe,id){

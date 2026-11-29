@@ -36,7 +36,12 @@ function check(mesh,asset){
       else if(f.part==='front-indicator')assert(p.x>mesh.length*.24);
       else assert(p.y*sign>mesh.width*.32,id+' side lens on flank');
       assert(p.z>0&&p.z<mesh.height);
-      if(f.fill)assert.equal(f.fill,!asset&&id==='g80'&&f.part!==repeater?'#ffca43':'#ffad18');
+      if(f.fill){
+        const brightFront=f.part==='front-indicator'&&['santafe','ioniq5','carnival','k5','morning','staria'].includes(id);
+        const brightRear=id==='morning'&&f.part==='rear-indicator';
+        const tuned=!asset&&(brightFront||brightRear||id==='g80'&&f.part!==repeater);
+        assert.equal(f.fill,tuned?'#ffca43':'#ffad18');
+      }
     }
     car.entry.indicatorOn=false;assert.equal(lights.create(car,mesh,asset),null);
     car.entry.indicatorOn=true;assert.strictEqual(lights.create(car,mesh,asset),lit,'reuse GPU overlay across blinks');
@@ -154,6 +159,25 @@ test('every selectable native body puts the three lamps on the selected side in 
       const bands=[[.64,.654],[.655,.667],[.668,.680]];
       assert(bands.every(([lo,hi])=>rear.some(p=>Math.abs(p.y)>lo&&Math.abs(p.y)<hi)),'all three rear reflector flutes');
       assert(rear.every(p=>bands.some(([lo,hi])=>Math.abs(p.y)>lo&&Math.abs(p.y)<hi)&&p.z>.75&&p.z<.89),'lower flutes only, with two dark gaps');
+      const flutes=mesh.manufacturer.primitives.find(p=>p.name==='Ext_GTL_taillights_chrome__squares001');
+      const rearCover=mesh.manufacturer.primitives.find(p=>p.name==='Ext_GTL_taillights_glassclear1001');
+      for(let i=0,k=0;i<flutes.vertices.length;i+=8,k+=3){
+        const [x,sourceY,z]=flutes.vertices.subarray(i,i+3),y=flutes.turnPositions[k+1];
+        const center=Math.abs(sourceY)<.655?.648:Math.abs(sourceY)<.667?.661:.674;
+        assert(Math.abs(y-sourceY)<.0021&&Math.abs(Math.abs(y)-center)<.0062,'the lit bevel remains within its own flute');
+        assert.equal(flutes.turnPositions[k+2],z);
+        let outer=Infinity;
+        for(let t=0;t<rearCover.indices.length;t+=3){
+          const [a,b,c]=Array.from(rearCover.indices.subarray(t,t+3),j=>rearCover.vertices.subarray(j*8,j*8+3));
+          const by=b[1]-a[1],bz=b[2]-a[2],cy=c[1]-a[1],cz=c[2]-a[2],det=by*cz-bz*cy;
+          if(Math.abs(det)<1e-12)continue;
+          const u=((y-a[1])*cz-(z-a[2])*cy)/det,v=(by*(z-a[2])-bz*(y-a[1]))/det;
+          if(u>=-1e-5&&v>=-1e-5&&u+v<=1.00001)outer=Math.min(outer,a[0]+u*(b[0]-a[0])+v*(c[0]-a[0]));
+        }
+        assert(Math.abs(outer-flutes.turnPositions[k]-.0007)<.00002,'the active flute reaches its own curved window');
+        assert(x>outer+.002&&x<outer+.014,'the resting reflector sits inside the sealed lamp');
+      }
+      assert(!flutes.brakeLight&&!rearCover.turnRanges,'the red lamp and casing remain independent');
     }
     if(id==='bmw_m2'){
       assert(lamps('front-indicator').every(p=>Math.abs(p.y)>.70&&Math.abs(p.y)<.83&&p.z>.60&&p.z<.77),'outside the corona rings');
@@ -189,13 +213,57 @@ test('every selectable native body puts the three lamps on the selected side in 
       assert(Math.max(...wedge.map(v=>v.z))-Math.min(...wedge.map(v=>v.z))>.045,'full-height tapered turn wedge');
     }
     if(id==='g70')assert(lamps('front-indicator').every(p=>p.z<.51),'bumper lamp below headlight');
+    if(id==='santafe'||id==='ioniq5'||id==='staria'){
+      const tint={staria:[1,.84,.17,-1],santafe:[1,.77,.095,-1],ioniq5:[1,.855,.055,-1]}[id];
+      for(const p of mesh.manufacturer.primitives)for(const r of p.turnRanges||[]){
+        if(r.part==='front-indicator'){
+          assert.deepEqual(Array.from(r.bulb),tint,id+' calibrated amber only during its active range');
+          if(id!=='staria'){
+            assert.ok(p.drl,id+' selects the original white LED face');
+            assert.deepEqual(Array.from(p.color),[.93,.965,1],id+' normal running signature stays white');
+          }
+        }else if(r.side)assert.equal(r.bulb,undefined,id+' keeps rear and mirror emission');
+      }
+    }
+    if(id==='ioniq5'||id==='santafe'){
+      const windows=mesh.manufacturer.primitives.filter(p=>p.turnPositions);
+      const names=id==='ioniq5'?['STOCK_LIGHTS']:['Box016','Box040','Object014','Object140'];
+      assert.deepEqual(Array.from(windows,p=>p.name).sort(),names,'only the original front apertures widen during their active blink');
+      for(const p of windows){
+        let spread=0,mounted=0;
+        for(let i=0,j=0;i<p.vertices.length;i+=8,j+=3){
+          const dx=p.turnPositions[j]-p.vertices[i];
+          const dy=Math.abs(p.turnPositions[j+1]-p.vertices[i+1]),dz=Math.abs(p.turnPositions[j+2]-p.vertices[i+2]);
+          assert.ok(dy<=.003501&&dz<=.003501,'the aperture edges stay within 3.5 mm of the source light');
+          spread=Math.max(spread,dy,dz);
+          if(id==='ioniq5')assert.equal(dx,0,'both U banks retain their different projector recesses');
+          else if(dx>.002)mounted++;
+        }
+        assert.ok(spread>.002);
+        if(id==='santafe')assert.ok(mounted>p.turnPositions.length/6,'most active H vertices are seated at the headlamp glazing');
+      }
+    }
     if(id==='staria'){
       assert(lamps('front-indicator').every(p=>p.z<.84),'headlight bank beneath upper running light');
       const cups=mesh.manufacturer.primitives.find(p=>p.turnRanges?.some(r=>r.part==='front-indicator'));
-      assert.equal(cups.materialName,'Chrome','only the opaque internal optical cups emit');
+      assert.equal(cups.materialName,'Chrome','both original upper reflector cups emit');
       assert.equal(cups.alpha,1);
       assert.deepEqual(Array.from(cups.turnRanges).filter(r=>r.side).map(r=>r.count/3),[94,96],'both complete source reflectors on either side');
-      for(const p of mesh.manufacturer.primitives.filter(p=>p.name.startsWith('VARIANTGROUP_HYBRID_')&&p.materialName==='Glass'))assert(!p.turnRanges,'outer covers and cell lenses stay clear');
+      const cell=mesh.manufacturer.primitives.find(p=>p.name===cups.name&&p.materialName==='Glass');
+      assert(cell.alpha>0&&cell.alpha<.3,'white/off uses the clear source domes');
+      assert.deepEqual(Array.from(cell.turnRanges,r=>r.side),[-1,0,1]);
+      for(const range of cell.turnRanges.filter(r=>r.side)){
+        const spans=[[],[]];
+        for(const i of cell.indices.subarray(range.first,range.first+range.count)){
+          const y=cell.vertices[i*8+1],z=cell.vertices[i*8+2];
+          assert.equal(Math.sign(y),range.side);
+          assert(z>.731&&z<.80,'lower headlight cells never flash');
+          spans[Math.abs(y)<.738?0:1].push(Math.abs(y));
+        }
+        assert(spans.every(ys=>Math.max(...ys)-Math.min(...ys)>.06),'each original upper dome fills across its lens');
+      }
+      const cover=mesh.manufacturer.primitives.find(p=>p.name==='VARIANTGROUP_HYBRID_BODYKIT'&&p.materialName==='Glass');
+      assert(cover&&!cover.turnRanges,'shared outer glazing remains clear');
       const pixels=mesh.manufacturer.primitives.find(p=>p.turnRanges?.some(r=>r.part==='rear-indicator'));
       for(const side of [-1,1]){
         const ranges=pixels.turnRanges.filter(r=>r.side===side&&r.part==='rear-indicator');

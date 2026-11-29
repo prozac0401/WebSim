@@ -5,6 +5,8 @@
   const front = 'front-indicator', rear = 'rear-indicator', side = 'side-repeater';
   const cn7RearBowl=[-2.0615,.648,.785,.080];
   const g80RearDiffuser=[1,.92,.22,-1];
+  const mx5HeadDiffuser=[1,.77,.095,-1],ne1PixelDiffuser=[1,.855,.055,-1];
+  const stariaCellDiffuser=[1,.84,.17,-1];
   const optics = {
     g80: [
       {part: front, matches: p => p.materialName === 'LGT_DRL_TURN_LINE'},
@@ -34,7 +36,7 @@
     ioniq5: [
       // NE1 LED type B: 4 (DRL) and 5 (turn) share both pixel outlines on
       // each side. VehicleDRL has already separated those from the projectors.
-      {part: front, matches: p => !!p.drl && p.name === 'STOCK_LIGHTS' && p.materialName === 'REFRACT'},
+      {part: front, bulb:ne1PixelDiffuser, matches: p => !!p.drl && p.name === 'STOCK_LIGHTS' && p.materialName === 'REFRACT'},
       // The low row of the upper arrays spans both the liftgate and quarter.
       // This overlay already maps the original individual pixel faces to the
       // outside of the lens. Adjacent rows retain their stop/position function.
@@ -43,15 +45,18 @@
       {part: side, matches: p => p.name === 'STOCK_MIRROR' && p.materialName === 'CLEARGLASS'}
     ],
     santafe: [
-      {part: front, matches: p => p.drl?.vehicle === 'santafe'},
+      {part: front, bulb:mx5HeadDiffuser, matches: p => p.drl?.vehicle === 'santafe'},
       {part: rear, matches: p => p.fittedTurnLens === 'mx5-kr'},
       {part: side, matches: p => /^87610_P6000_0(?:11|44)$/.test(p.name) && p.materialName === 'L_lamp_Grass'}
     ],
     staria: [
-      // US4 type C lamp 1: the two upper optical cups inside the headlight.
-      // Leave both their domed clear lenses and the common glazing transparent.
-      {part: front, matches: p => p.name === 'VARIANTGROUP_HYBRID_HEADLIGHTS' && p.materialName === 'Chrome',
+      // The two upper cells have individual domed diffusers inside the bank.
+      // Transmit their recessed emitters through those domes while the common
+      // cover and the lower headlight cells keep their factory transparency.
+      {part: front, bulb:stariaCellDiffuser, matches: p => p.name === 'VARIANTGROUP_HYBRID_HEADLIGHTS' && p.materialName === 'Chrome',
         component: b => b.min[2] > .74 && b.max[2] < .78 && b.max[0]-b.min[0] < .02},
+      {part: front, bulb:stariaCellDiffuser, matches: p => p.name === 'VARIANTGROUP_HYBRID_HEADLIGHTS' && p.materialName === 'Glass',
+        component: b => b.min[2] > .731 && b.max[2] < .80},
       {part: rear, matches: p => p.name === 'BODYTYPE_PREMIUM' && p.materialName === 'CheckerWhite',
           triangle: (x, y, z) => z > .925 && z < 1.071,
           stage: (x, y, z) => {
@@ -245,9 +250,24 @@
   optics.avante_n.prepareParts=parts=>parts.some(p=>p.opticalCover==='cn7-rear-turn-window')
     ?parts:parts.flatMap(cn7SignalWindow);
 
+  // Each NE1 pixel bank has its own recessed U-shaped guide. Its molded
+  // prism cells extend a few millimetres past the white emitter. Keep both
+  // unequal recess depths and the projector opening inside each U.
+  optics.ioniq5.prepareParts=parts=>parts.map(p=>p.drl&&p.name==='STOCK_LIGHTS'&&p.materialName==='REFRACT'
+    ?root.VehicleDRL.frontAperture(p,null,.00275,.0035):p);
+
   const tilePath='assets/models/mx5-lens-prisms.webp';
   const tile=root.document?.currentScript?.src?new URL(tilePath,root.document.currentScript.src).href:tilePath;
   optics.santafe.prepareParts=function(parts){
+    // The four rectangles and crossbar have their own five molded openings.
+    // Fill these small windows of the source glazing symmetrically; the white
+    // cores and their decorative perimeter guides stay in the lamp housing.
+    const frontGlass=parts.filter(p=>/^3DX_Headlamp_Front_SharedParts_3xf__file__1(?:19|20)$/.test(p.name));
+    if(frontGlass.length===2)parts=parts.map(p=>{
+      if(!p.drl||!['Box016','Box040','Object014','Object140'].includes(p.name))return p;
+      const glass=frontGlass.find(g=>Math.sign(g.bounds.min[1])===Math.sign(p.bounds.min[1]));
+      return root.VehicleDRL.frontAperture(p,glass,.0035,.003);
+    });
     if(parts.some(p=>p.fittedTurnLens==='mx5-kr'))return parts;
     const inserts=parts.filter(p=>/^reardirect_set1_innerglass(?:003)?$/.test(p.name)&&p.materialName==='L_Rear_pattern_Grass_white.001');
     const covers=parts.filter(p=>/^reardirect_set1_coverglass(?:003)?$/.test(p.name)&&p.materialName==='L_Rear_pattern_Grass_red_B.001');

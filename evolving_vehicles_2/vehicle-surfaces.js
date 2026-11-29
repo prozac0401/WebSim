@@ -8,7 +8,7 @@ const rgb=hex=>{
  const s=String(hex||'#899ba7').replace('#','');const t=s.length===3?s.split('').map(c=>c+c).join(''):s;
  const n=parseInt(t,16);return Number.isFinite(n)?[(n>>16&255)/255,(n>>8&255)/255,(n&255)/255]:[.5,.6,.65];
 };
-const materials={paint:0,glass:1,rubber:2,chrome:3,light:4,interior:2,plastic:2};
+const materials={'indicator-diffuser':-1,paint:0,glass:1,rubber:2,chrome:3,light:4,interior:2,plastic:2};
 const defaultBrakeTint=[1,.18,.06];
 class VehicleSurfaces {
  constructor(onUpdate, sunsetLighting, worldSurface) {
@@ -156,6 +156,9 @@ class VehicleSurfaces {
       // prism relief and vary the amber core gently with viewing angle.
       float facing=abs(dot(normalize(vNormal),normalize(uEye-vWorld)));
       float detail=dot(texel.rgb,vec3(.2126,.7152,.0722));
+      // Authored replacement bodies carry their calibrated on-color in the
+      // cached lens vertices, so both rendering paths use the same diffuser.
+      if(vMaterial<-.5){gl_FragColor=vec4(vColor*mix(.98,1.0,facing),coverage);return;}
       if(uBulb.w!=0.0){
        if(uBulb.w==-1.0){
         // Uniformly driven light guide. Its physical aperture defines the falloff.

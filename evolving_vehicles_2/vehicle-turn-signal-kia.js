@@ -2,7 +2,7 @@
  * are metres, before each car's handedness and body scale are applied. */
 (function(root){
   'use strict';
-  const frontGuide = {part:'front-indicator', matches:p=>!!p.drl};
+  const frontGuide = {part:'front-indicator', matches:p=>!!p.drl, bulb:[1,.80,.10,-1]};
   const optics = {
     k5:[
       frontGuide,
@@ -21,11 +21,21 @@
       }
     ],
     carnival:[
-      frontGuide,
+      {...frontGuide,bulb:[1,.89,.085,-1]},
       {part:'rear-indicator', matches:p=>p.name==='RL signal' && p.materialName==='rl emergency'},
       {part:'side-repeater', matches:p=>/^side signal [12]$/.test(p.name) && p.materialName==='side lamp'}
     ]
   };
+  for(const id of ['k5','carnival']){
+    optics[id].prepareParts=parts=>{
+      // The KA4 includes the molded surround of its long upright and upper
+      // diffuser in a second material of the very same inner lens.
+      const cover=id==='k5'?parts.find(p=>p.name==='lights glass_glasss2222_0'):
+        parts.find(p=>p.name==='HL_INNER LENS_SIGNAL'&&p.materialName==='Material #5402');
+      return parts.map(p=>p.drl?(id==='k5'?root.VehicleDRL.frontAperture(p,cover,.006,.007):
+        root.VehicleDRL.frontAperture(p,cover,.009,.010)):p);
+    };
+  }
   root.KiaTurnSignalOptics=optics;
   if(typeof module!=='undefined' && module.exports)module.exports=optics;
 })(typeof window!=='undefined'?window:globalThis);

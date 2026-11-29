@@ -4,6 +4,7 @@
 (function(root){
   'use strict';
   const cache=new WeakMap();
+  const brightFrontShells=new Set(['santafe','ioniq5','carnival','k5','morning','staria']);
   const front=(w,...line)=>({part:'front-indicator',w,line});
   const rear=(w,...line)=>({part:'rear-indicator',w,line});
   const mirror=(w,...line)=>({part:'mirror-indicator',w,line});
@@ -283,7 +284,10 @@
         const sharedFront=(id==='k5'||id==='carnival')&&f.part==='lamp-signature'&&f.fill==='#cfe3ed'&&f.vertices[0].x>0;
         const part=sharedFront?'front-indicator':f.part;
         if(part!=='front-indicator'&&part!=='rear-indicator')continue;
-        covered.add(part);faces.push({vertices:f.vertices,fill:f.turnFill||'#ffad18',material:'light',flat:true,part,stage:f.turnStage||0});
+        const bright=part==='front-indicator'?brightFrontShells.has(id):id==='morning';
+        covered.add(part);
+        faces.push({vertices:f.vertices,fill:bright?'#ffca43':f.turnFill||'#ffad18',
+          material:bright?'indicator-diffuser':'light',flat:true,part,stage:f.turnStage||0});
       }
     }
     for(const guide of profile.lamps){
