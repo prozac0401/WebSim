@@ -20,12 +20,40 @@
   }
   function refine(triangles,size,height){const out=[];function split(t,depth=0){const lengths=t.map((a,i)=>distance(a,t[(i+1)%3])),longest=Math.max(...lengths);if(longest>size&&depth<15){const i=lengths.indexOf(longest),a=t[i],b=t[(i+1)%3],c=t[(i+2)%3],m=point((a.x+b.x)/2,(a.y+b.y)/2);split([a,m,c],depth+1);split([m,b,c],depth+1);}else out.push({vertices:t});}triangles.forEach(t=>split(t));return terrainMesh.conformTerrain(out,height).faces.map(f=>f.vertices);}
   function lineInfo(line){const cumulative=[0];for(let i=1;i<line.length;i++)cumulative.push(cumulative.at(-1)+distance(line[i-1],line[i]));return{length:cumulative.at(-1),at(s){s=clamp(s,0,cumulative.at(-1));let i=1;while(i<line.length-1&&cumulative[i]<s)i++;const a=line[i-1],b=line[i],d=cumulative[i]-cumulative[i-1],t=d>EPS?(s-cumulative[i-1])/d:0;return{x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,dx:(b.x-a.x)/(d||1),dy:(b.y-a.y)/(d||1)};}};}
-  function build(track,data){
+  function build(track,data,terrainHeight){
     data=data||{features:[],sources:[]};const projection=track.projection,geographic=(data.coordinateSystem||'wgs84')==='wgs84';
     const project=c=>{if(!Array.isArray(c)||!Number.isFinite(c[0])||!Number.isFinite(c[1]))throw Error('Invalid pit coordinate');if(!geographic)return point(c[0],c[1]);if(!projection)throw Error('Pit data needs geographic projection');return point(((c[0]-projection.origin[0])*projection.metresPerDegree*Math.cos(projection.latitudeRad)-projection.offset.x)*projection.scale,(-(c[1]-projection.origin[1])*projection.metresPerDegree-projection.offset.y)*projection.scale);};
     const faces=[],groups=new Map(),occupied=[],focusPoints=[],buildings=[],laneLines=[],heightCache=new Map();
     const stats={features:0,buildings:0,garages:0,lanes:0,boxes:0,grandstands:0,gantries:0,rooftopEquipment:0,faces:0,rejected:0,estimatedHeights:true},sourceIds=new Set((data.sources||[]).map(s=>s.id));
-    const heightAt=(x,y)=>{const key=x.toFixed(5)+','+y.toFixed(5);if(heightCache.has(key))return heightCache.get(key);let nearest=null;const p=point(x,y);for(let i=0;i<track.points.length;i++){const q=closest(track.points[i],track.points[(i+1)%track.points.length],p);if(!nearest||q.distance<nearest.distance)nearest=q;}heightCache.set(key,nearest.z);return nearest.z;};
+    function heightAt(x,y){
+      const key=x.toFixed(5)+','+y.toFixed(5);
+      if(heightCache.has(key))return heightCache.get(key);
+      let z=terrainHeight?.(x,y);
+      if(!Number.isFinite(z)){
+        let nearest=null;
+        const p=point(x,y);
+        for(let i=0;i<track.points.length;i++){
+          const q=closest(track.points[i],track.points[(i+1)%track.points.length],p);
+          if(!nearest||q.distance<nearest.distance)nearest=q;
+        }
+        z=nearest.z;
+      }
+      heightCache.set(key,z);return z;
+    }
+    // Bottoms of solid walls extend below the lowest ground along the entire
+    // perimeter. A corner-only base leaves openings over dips in the hillside.
+    function foundationBottom(ring){
+      if(!terrainHeight)return null;
+      let lowest=Infinity;
+      for(let i=0;i<ring.length;i++){
+        const a=ring[i],b=ring[(i+1)%ring.length],steps=Math.max(1,Math.ceil(distance(a,b)));
+        for(let j=0;j<steps;j++){
+          const t=j/steps;
+          lowest=Math.min(lowest,heightAt(a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t));
+        }
+      }
+      return lowest-.15;
+    }
     // Segments of one photographed building share a level roof datum even
     // where the surrounding ground slopes. Foundations still reach the ground.
     const buildingBases=new Map();
@@ -72,6 +100,7 @@
       if(depth<3||local.some(q=>q.v<-.01)||turns.some(v=>v*turns[0]<0))return false;
       const h=clamp(Number(p.height)||13,p.canopy===false?3:8,32),rows=clamp(Math.round(Number(p.rows)||14),4,24);
       const foundationDepth=clamp(Number(p.foundationDepth)||0,0,5);
+      const footing=foundationBottom(ring);
       const groundAt=u=>{const q=f.at(u,0);return heightAt(q.x,q.y);},umin=Math.min(...local.map(q=>q.u)),umax=Math.max(...local.map(q=>q.u));
       const sections=Math.max(1,Math.ceil((umax-umin)/48)),cuts=Array.from({length:sections+1},(_,i)=>umin+(umax-umin)*i/sections);
       const clipU=(polygon,lo,hi)=>clipBand(polygon.map(q=>({u:q.v,v:q.u})),lo,hi).map(q=>({u:q.v,v:q.u}));
@@ -83,7 +112,10 @@
           const clipped=clipU(band,cuts[section],cuts[section+1]);if(clipped.length<3)continue;
           // Extend only the existing ground-level walls into the terrain.
           // Seats, concourse tops, roof and the original front datum stay put.
-          const lo=clipped.map(q=>f.at(q.u,q.v,groundAt(q.u)+bottom-(bottom===0?foundationDepth:0))),hi=clipped.map(q=>f.at(q.u,q.v,groundAt(q.u)+top));
+          const lo=clipped.map(q=>{
+            const z=groundAt(q.u)+bottom;
+            return f.at(q.u,q.v,bottom===0?Math.min(z-foundationDepth,footing??Infinity):z);
+          }),hi=clipped.map(q=>f.at(q.u,q.v,groundAt(q.u)+top));
           face(hi,fill,kind,id);
           for(let i=0;i<clipped.length;i++){
             const a=clipped[i],b=clipped[(i+1)%clipped.length];
@@ -270,6 +302,8 @@
       stats.roofedBridges=(stats.roofedBridges||0)+1;return true;
     }
     function building(ring,p,id){
+      const footing=foundationBottom(ring);
+      const wallBottom=(x,y)=>footing??heightAt(x,y);
       const h=clamp(Number(p.height)||7,2.5,36),base=buildingBases.get(p.baseGroup)??Math.max(...ring.map(q=>heightAt(q.x,q.y))),roof=base+h,wall=color(p.wallColor,'#d3d1c5'),roofColor=color(p.roofColor,'#8c969b');
       const edge=clamp(Math.round(Number(p.garageEdge)||0),0,ring.length-1),a=ring[edge],b=ring[(edge+1)%ring.length],length=distance(a,b)||1,ux=(b.x-a.x)/length,uy=(b.y-a.y)/length;
       const center=ring.reduce((c,q)=>point(c.x+q.x/ring.length,c.y+q.y/ring.length),point(0,0));let nx=-uy,ny=ux;if((center.x-a.x)*nx+(center.y-a.y)*ny>0){nx=-nx;ny=-ny;}
@@ -279,7 +313,7 @@
       const extents=ring.map(q=>({u:(q.x-a.x)*ux+(q.y-a.y)*uy,v:-(q.x-a.x)*nx-(q.y-a.y)*ny})),umin=Math.min(...extents.map(q=>q.u)),umax=Math.max(...extents.map(q=>q.u)),vmin=Math.min(...extents.map(q=>q.v)),vmax=Math.max(...extents.map(q=>q.v));
       const rise=clamp(Number(p.roofRise)||0,0,12),style=p.roofStyle||'flat';
       function roofHeight(x,y){const u=clamp(((x-a.x)*ux+(y-a.y)*uy-umin)/Math.max(1,umax-umin),0,1),v=clamp((-(x-a.x)*nx-(y-a.y)*ny-vmin)/Math.max(1,vmax-vmin),0,1);let factor=0;if(style==='pitched')factor=1-Math.abs(v*2-1);else if(style==='sawtooth'||style==='wing'){const t=u*Math.max(1,Math.min(8,Number(p.roofSections)||3)),wave=1-Math.abs((t-Math.floor(t))*2-1);factor=style==='wing'?(.25+.75*wave)*(1-v*.45):wave;}return roof+rise*factor;}
-      for(let i=0;i<ring.length;i++){if(i===edge)continue;const q=ring[i],r=ring[(i+1)%ring.length],steps=Math.max(1,Math.ceil(distance(q,r)/8));for(let j=0;j<steps;j++){const v=point(q.x+(r.x-q.x)*j/steps,q.y+(r.y-q.y)*j/steps),w=point(q.x+(r.x-q.x)*(j+1)/steps,q.y+(r.y-q.y)*(j+1)/steps);face([point(v.x,v.y,heightAt(v.x,v.y)),point(w.x,w.y,heightAt(w.x,w.y)),point(w.x,w.y,roofHeight(w.x,w.y)),point(v.x,v.y,roofHeight(v.x,v.y))],color(p.sideColor,wall),'pit-building',id,wallNormalSign);}}
+      for(let i=0;i<ring.length;i++){if(i===edge)continue;const q=ring[i],r=ring[(i+1)%ring.length],steps=Math.max(1,Math.ceil(distance(q,r)/8));for(let j=0;j<steps;j++){const v=point(q.x+(r.x-q.x)*j/steps,q.y+(r.y-q.y)*j/steps),w=point(q.x+(r.x-q.x)*(j+1)/steps,q.y+(r.y-q.y)*(j+1)/steps);face([point(v.x,v.y,wallBottom(v.x,v.y)),point(w.x,w.y,wallBottom(w.x,w.y)),point(w.x,w.y,roofHeight(w.x,w.y)),point(v.x,v.y,roofHeight(v.x,v.y))],color(p.sideColor,wall),'pit-building',id,wallNormalSign);}}
       for(const t of refine(triangulate(ring),style==='flat'?24:6,roofHeight))face(t,roofColor,'pit-roof',id);
       const onFront=(u,z,offset=0)=>point(a.x+ux*u+nx*offset,a.y+uy*u+ny*offset,z),openings=[];
       const bays=Math.min(80,Math.max(0,Math.round(Number(p.garageCount)||0))),doorHeight=Math.min(4,h*.62);
@@ -299,7 +333,7 @@
       // Partition the facade around its openings instead of layering glass and
       // doors over a long coplanar wall, which a painter's depth sort can hide.
       const cuts=[...new Set([0,length,...Array.from({length:panels+1},(_,i)=>length*i/panels),...openings.flatMap(o=>[o.left,o.right])])].sort((x,y)=>x-y);
-      for(let i=1;i<cuts.length;i++){const left=cuts[i-1],right=cuts[i];if(right-left<EPS)continue;const l=onFront(left,0),r=onFront(right,0),low=[heightAt(l.x,l.y),heightAt(r.x,r.y)],high=[roofHeight(l.x,l.y),roofHeight(r.x,r.y)];let bottom=low;
+      for(let i=1;i<cuts.length;i++){const left=cuts[i-1],right=cuts[i];if(right-left<EPS)continue;const l=onFront(left,0),r=onFront(right,0),low=[wallBottom(l.x,l.y),wallBottom(r.x,r.y)],high=[roofHeight(l.x,l.y),roofHeight(r.x,r.y)];let bottom=low;
         const panel=(from,to,fill,kind)=>{if(to.some((z,j)=>z>from[j]+EPS))face([onFront(left,from[0]),onFront(right,from[1]),onFront(right,to[1]),onFront(left,to[0])],fill,kind,id,wallNormalSign);};
         for(const o of openings.filter(o=>o.left<=(left+right)/2&&o.right>=(left+right)/2).sort((x,y)=>x.bottom-y.bottom)){const lo=bottom.map((z,j)=>clamp(o.bottom,z,high[j])),hi=lo.map((z,j)=>clamp(o.top,z,high[j]));panel(bottom,lo,wall,'pit-building');panel(lo,hi,o.fill,o.kind);bottom=hi;}
         panel(bottom,high,wall,'pit-building');

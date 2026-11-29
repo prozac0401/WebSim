@@ -39,7 +39,7 @@
     ],
     g70:[{part:p=>p.name==='Object_15'&&p.materialName==='Material__290',point:(x,y,z)=>x<-1.7&&z>.77,info:outer('upper red stop lens; lower clear/amber strip and bumper reflectors excluded')}],
     supra:[
-      {part:p=>p.materialName==='tailight'||p.materialName==='tailight.003',info:outer('original rear red optical guides; lower bumper reflectors and amber material excluded')},
+      {part:p=>p.materialName==='tailight',info:outer('original outer red guides; the separate ECE turn wedge inside the horseshoe stays independent')},
       {part:p=>p.materialName==='tailight.004',info:high('original central rear-window stop strip')}
     ],
     bmw_m2:[

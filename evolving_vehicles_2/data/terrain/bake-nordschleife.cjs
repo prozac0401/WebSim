@@ -53,6 +53,68 @@ for(let i=0;i<road.length;i++) {
   indexRoadTriangle(a[0],b[0],b[1]); indexRoadTriangle(a[0],b[1],a[1]);
 }
 
+// Grade the tourist return road through the roadside bank. Its survey lives in
+// the same metric frame as the driving route. The existing main-road kerb is
+// fixed; the added samples join the surrounding relief outside the paved fan.
+const tourist=require('../../nordschleife-entry.js').build(track);
+const access=tourist.returnRoute;
+const leftLimit=[],rightLimit=[];
+function localSection(p) {
+  let bestDistance=Infinity,best;
+  for(let i=1;i<access.points.length;i++){
+    const a=access.points[i-1],b=access.points[i],dx=b.x-a.x,dy=b.y-a.y,len=b.s-a.s;
+    const t=Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.y-a.y)*dy)/(len*len)));
+    const x=p.x-(a.x+t*dx),y=p.y-(a.y+t*dy),d=x*x+y*y;
+    if(d>=bestDistance)continue;
+    bestDistance=d;best={s:a.s+t*len,offset:(-x*dy+y*dx)/len};
+  }
+  return best;
+}
+for(const p of tourist.apronEdges.left)leftLimit.push(localSection(p));
+for(const p of tourist.apronEdges.right)rightLimit.push(localSection(p));
+function gradedEdge(list,s,side) {
+  const first=list[0],last=list.at(-1),base=side*(access.width*.5+.55);
+  if(s<first.s||s>last.s)return base;
+  const i=list.findIndex(p=>p.s>=s),a=list[Math.max(0,i-1)],b=list[i];
+  const t=(s-a.s)/(b.s-a.s||1),edge=a.offset+(b.offset-a.offset)*t+.55*side;
+  return side*Math.max(base*side,edge*side);
+}
+const accessBounds={minX:Math.min(...access.points.map(p=>p.x))-16,maxX:Math.max(...access.points.map(p=>p.x))+16,
+  minY:Math.min(...access.points.map(p=>p.y))-16,maxY:Math.max(...access.points.map(p=>p.y))+16};
+function roadbedHeight(p,x,y){
+  const main=roadGeometry.sample(p.centerS);
+  const dx=x-main.x,dy=y-main.y,sn=Math.sin(main.angle),cs=Math.cos(main.angle);
+  const d=-dx*sn+dy*cs-track.width/2-Math.min(1.1,track.width*.065);
+  const mainZ=main.z+(dx*cs+dy*sn)*main.grade;
+  const t=Math.max(0,Math.min(1,d/3)),blend=t*t*(3-2*t);
+  return mainZ+(access.roadbed(x,y).z-mainZ)*blend-clearanceM;
+}
+function accessGroundHeight(x,y,original){
+  if(x<accessBounds.minX||x>accessBounds.maxX||y<accessBounds.minY||y>accessBounds.maxY)return original;
+  const {s,offset}=localSection({x,y}),edge=offset<0?gradedEdge(leftLimit,s,-1):gradedEdge(rightLimit,s,1);
+  const outside=Math.max(0,Math.abs(offset)-Math.abs(edge));
+  if(outside>=2.5)return original;
+  const q=access.sample(s),t=outside/2.5,blend=t*t*(3-2*t);
+  const bed=roadbedHeight(q,x,y);
+  return bed+(original-bed)*blend;
+}
+// Boundary chains on both sides prevent outside terrain triangles from crossing
+// the driving surface. Omit samples inside the already constrained main road.
+const previous=[null,null,null,null,null],nSections=Math.ceil(access.length/3);
+for(let i=0;i<=nSections;i++){
+  const s=i/nSections*access.length,p=access.sample(s);
+  const left=gradedEdge(leftLimit,s,-1), right=gradedEdge(rightLimit,s,1);
+  const offsets=[left,left < -3.5 ? left/2 : null,0,right > 3.5 ? right/2 : null,right];
+  for(const [side,offset] of offsets.entries()){
+    if(offset===null){previous[side]=null;continue;}
+    const x=p.x-Math.sin(p.angle)*offset,y=p.y+Math.cos(p.angle)*offset;
+    if(inRoad(x,y)){previous[side]=null;continue;}
+    const id=vertex(x,y,roadbedHeight(p,x,y));
+    if(previous[side]!==null)constraints.push([previous[side],id]);
+    previous[side]=id;
+  }
+}
+
 const cloud = new Map();
 function addFieldPoint(x,y) {
   if(inRoad(x,y))return;
@@ -60,7 +122,7 @@ function addFieldPoint(x,y) {
   // Keep the first sample of each 20 cm cell, without moving any road vertex.
   const k=key(Math.floor(x*5),Math.floor(y*5));
   if(cloud.has(k))return;
-  cloud.set(k,true);vertex(x,y,field.sample(x,y));
+  cloud.set(k,true);vertex(x,y,accessGroundHeight(x,y,field.sample(x,y)));
 }
 const minX=grid.minX,minY=grid.minY,maxX=minX+(grid.columns-1)*grid.spacingM,maxY=minY+(grid.rows-1)*grid.spacingM;
 for(let j=0;j<grid.rows;j++)for(let i=0;i<grid.columns;i++)addFieldPoint(minX+i*grid.spacingM,minY+j*grid.spacingM);

@@ -50,7 +50,7 @@
   }
   function build(scene) {
     const grid=scene.terrainGrid, cell=grid?.cell||48, size=cell*PATCH, ox=grid?.minX||0, oy=grid?.minY||0;
-    const chunks=new Map(), membership=new Map();
+    const chunks=new Map(), membership=new Map(), foundationTiles=new Set();
     for (const f of scene.faces) {
       if (!f.vertices?.length) continue;
       let loX=Infinity, loY=Infinity, loZ=Infinity, hiX=-Infinity, hiY=-Infinity, hiZ=-Infinity;
@@ -59,6 +59,12 @@
         hiX=Math.max(hiX,p.x); hiY=Math.max(hiY,p.y); hiZ=Math.max(hiZ,p.z);
       }
       const i=Math.floor(((loX+hiX)/2-ox)/size),j=Math.floor(((loY+hiY)/2-oy)/size),key=i+','+j;
+      if(grid && (f.kind==='pit-building'||f.kind==='grandstand-slab'||f.plazaPart==='white-kiosk')){
+        // A flat roof may span two tiles. Preserve the measured hillside
+        // beneath the full wall, including the tile opposite its midpoint.
+        for(let col=Math.floor((loX-ox)/size);col<=Math.floor((hiX-ox)/size);col++)
+          for(let row=Math.floor((loY-oy)/size);row<=Math.floor((hiY-oy)/size);row++)foundationTiles.add(col+','+row);
+      }
       let g=chunks.get(key);
       if(!g) {g={i,j,loX,loY,loZ,hiX,hiY,hiZ,ground:[],visible:true};chunks.set(key,g);}
       g.loX=Math.min(g.loX,loX);g.loY=Math.min(g.loY,loY);g.loZ=Math.min(g.loZ,loZ);
@@ -69,7 +75,7 @@
     for (const g of chunks.values()) {
       g.x=(g.loX+g.hiX)/2;g.y=(g.loY+g.hiY)/2;g.z=(g.loZ+g.hiZ)/2;
       g.ex=(g.hiX-g.loX)/2;g.ey=(g.hiY-g.loY)/2;g.ez=(g.hiZ-g.loZ)/2;
-      g.coarse=simplifyGround(g.ground,ox+g.i*size,oy+g.j*size,cell);
+      g.coarse=foundationTiles.has(g.i+','+g.j)?null:simplifyGround(g.ground,ox+g.i*size,oy+g.j*size,cell);
       delete g.ground;
     }
     function batch(list, includeCoarse=false) {

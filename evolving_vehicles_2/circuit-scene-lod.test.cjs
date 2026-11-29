@@ -44,3 +44,14 @@ test('frustum uses the entire bounds of a spanning face, even when its centre is
   lod.update(camera(80),640,360);
   assert(Lod.active(batch));
 });
+
+test('distant hills under both ends of a building retain the terrain used by its foundations',()=>{
+  const ground=Array.from({length:3},(_,tile)=>patch().map(f=>face(f.kind,
+    f.vertices.map(p=>point(p.x+60*tile,p.y,p.z))))).flat();
+  const wall=face('pit-building',[point(57,20),point(63,20),point(63,20,18),point(57,20,18)]);
+  const lod=Lod.build({faces:[...ground,wall],terrainGrid:{cell:10,minX:0,minY:0}});
+  const batches=lod.batch(ground,true);
+  lod.update(camera(1800),640,360);
+  assert.deepEqual(batches.filter(b=>b.kind==='coarse'&&Lod.active(b)).map(b=>b.chunk.i),[2]);
+  assert.equal(batches.filter(b=>b.kind==='always'&&Lod.active(b)).flatMap(b=>b.faces).length,144);
+});

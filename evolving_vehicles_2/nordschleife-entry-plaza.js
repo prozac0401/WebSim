@@ -187,10 +187,22 @@
       const q=[point(x0,y0,z0),point(x1,y0,z0),point(x1,y1,z0),point(x0,y1,z0)];
       for(let i=0;i<4;i++){const j=(i+1)%4;face([q[i],q[j],p[j],p[i]],fill,part,kind,detail);}
     }
+    function groundedBox(point,x0,x1,y0,y1,top,fill,part,kind){
+      const corners=[[x0,y0],[x1,y0],[x1,y1],[x0,y1]];
+      let bottom=Infinity;
+      for(let i=0;i<4;i++){
+        const [a,b]=corners[i],[x,y]=corners[(i+1)%4],steps=Math.ceil(Math.hypot(x-a,y-b));
+        for(let j=0;j<steps;j++){
+          const p=point(a+(x-a)*j/steps,b+(y-b)*j/steps,0);
+          bottom=Math.min(bottom,terrain(p.x,p.y)-p.z);
+        }
+      }
+      solidBox(point,x0,x1,y0,y1,bottom-.15,top,fill,part,kind);
+    }
     // The pale metal barrel roof overhangs the walls. Photos show a shallow
     // curved end fascia, grey plinth, red render, gutter and service windows.
     const over=.32,base=.28,eave=3.05,wall='#a13635',shadowWall='#973232';
-    solidBox(cabin,over,len-over,over,width-over,-1.1,base,'#92928c','plinth','road-concrete');
+    groundedBox(cabin,over,len-over,over,width-over,base,'#92928c','plinth','road-concrete');
     const sides=[[over,over,len-over,over],[len-over,over,len-over,width-over],[len-over,width-over,over,width-over],[over,width-over,over,over]];
     for(const [a,b,x,y] of sides)face([cabin(a,b,base),cabin(x,y,base),cabin(x,y,eave),cabin(a,b,eave)],
       b===y?shadowWall:wall,'facade','pit-building');
@@ -269,12 +281,12 @@
       solidBox(p,-.18,.18,-.85,-.45,5.32,5.47,'#90958b','lamp-head');
     }
     const cabinet=fixedAt(-17.1,13.5);
-    solidBox(cabinet,-.55,.55,-.64,.64,.19,2.38,'#ac4637','red-cabinet');
+    groundedBox(cabinet,-.55,.55,-.64,.64,2.38,'#ac4637','red-cabinet');
     solidBox(cabinet,-.57,-.554,-.50,.49,.29,2.19,'#b8bbb0','cabinet-panel','entry-plaza',1);
     solidBox(cabinet,-.61,-.575,-.52,-.46,1.03,1.17,'#6a706a','cabinet-panel','entry-plaza',1);
     solidBox(cabinet,-.64,.64,-.73,.73,2.39,2.50,'#807d71','cabinet-cap');
     const kiosk=fixedAt(-22.3,24.2);
-    solidBox(kiosk,-1.48,1.48,-1.02,1.02,.10,2.38,'#d3d4c6','white-kiosk');
+    groundedBox(kiosk,-1.48,1.48,-1.02,1.02,2.38,'#d3d4c6','white-kiosk');
     solidBox(kiosk,-1.54,1.54,-1.09,1.09,2.38,2.66,'#9c3d42','kiosk-fascia');
     solidBox(kiosk,-1.48,-1.43,-.96,.96,.29,2.20,'#b2b5aa','kiosk-shutter');
     for(let h=.38;h<2.20;h+=.14)solidBox(kiosk,-1.49,-1.48,-.93,.93,h,h+.012,'#989d94','kiosk-shutter','entry-plaza',1);

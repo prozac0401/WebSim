@@ -1,6 +1,6 @@
-# 노르트슐라이페 관광 주행 진입로와 BTG
+# 노르트슐라이페 진입로와 T13·BTG 계측
 
-검토일은 2026-11-29이다. 실제 관광 주행장은 L93 회전교차로에서 전용 차로를 따라 고정 차단기로 진입한다. 다음 회차에는 이동식 차단기나 고정 차단기를 다시 통과할 수 있다. EV2는 고정 차단기를 쓰는 동선을 구현한다. 2025년 추가된 공도 방면 출구는 주행을 마치는 차량용이다. [뉘르부르크링 진출입 안내](https://nuerburgring.de/news/touristenfahrten-neue-zufahrts-und-ausfahrtsregelung?locale=de) · [운영사 2025년 추가 출구 안내](https://www.nuerburgring.de/news/meilenstein-fuer-die-touristenfahrten-zum-saisonstart-2025-nuerburgring-investiert-in-neue-nordschleifen-ausfahrt?locale=en)
+검토일은 2026-11-29이다. 실제 관광 주행장은 L93 회전교차로에서 전용 차로를 따라 고정 차단기로 진입한다. 다음 회차에는 이동식 차단기나 고정 차단기를 다시 통과할 수 있다. EV2의 기본 T13 풀랩에서는 첫 진입에 고정 차단기를 통과하고, 관광주행 BTG를 선택하면 다음 회차에도 고정 차단기를 통과한다. 2025년 추가된 공도 방면 출구는 주행을 마치는 차량용이다. [뉘르부르크링 진출입 안내](https://nuerburgring.de/news/touristenfahrten-neue-zufahrts-und-ausfahrtsregelung?locale=de) · [운영사 2025년 추가 출구 안내](https://www.nuerburgring.de/news/meilenstein-fuer-die-touristenfahrten-zum-saisonstart-2025-nuerburgring-investiert-in-neue-nordschleifen-ausfahrt?locale=en)
 
 ## 도로와 시설물
 
@@ -24,7 +24,9 @@
 
 ## 계측 기준
 
-T13을 원점으로 둔 기존 20.832 km 중심선에서 구조물 축과 중심선의 교점을 구했다. EV2의 BTG 계측 구간은 약 19.097 km이다. 교량과 갠트리의 실제 통과 위치는 차량이 택한 주행선에 따라 달라진다. 현장 관광 주행 중 시간 계측은 운영 규정상 금지되며, 운영사의 공식 20.832 km 기록은 T13에서 잰다. [주행 영상의 BTG 지점](https://www.youtube.com/watch?v=vBsa5MVrsSM) · [주행 기록에서 본 BTG 구간](https://ringbook.app/guides/bridge-to-gantry-btg) · [공식 기록 기준](https://nuerburgring.de/info/nuerburgring/records?locale=en) · [관광 주행 규정](https://www.nuerburgring.de/driving/touristdrives/safety-regulations?locale=de)
+기본 T13 풀랩은 입구 차단기를 지나 본선에 합류한 뒤 T13의 흰 횡단선을 처음 통과할 때부터 계측한다. 같은 선을 다시 통과하면 풀랩을 기록한다. 정사영상에서 판독한 횡단선은 기존 지도 원점 약 6 m 전(중심선 측점 20,826 m)에 있다. 3·5랩에서는 첫 준비 주행만 제외하고 본선에서 연속으로 계측한다.
+
+선택 가능한 관광주행 BTG 방식은 교량·갠트리의 축과 차량별 주행선의 교점에서 계측한다. EV2의 BTG 계측 구간은 약 19.097 km이다. 교량과 갠트리의 실제 통과 위치는 차량이 택한 주행선에 따라 달라진다. 현장 관광 주행 중 시간 계측은 운영 규정상 금지되며, 운영사의 공식 20.832 km 기록은 T13에서 잰다. [주행 영상의 BTG 지점](https://www.youtube.com/watch?v=vBsa5MVrsSM) · [주행 기록에서 본 BTG 구간](https://ringbook.app/guides/bridge-to-gantry-btg) · [공식 기록 기준](https://nuerburgring.de/info/nuerburgring/records?locale=en) · [관광 주행 규정](https://www.nuerburgring.de/driving/touristdrives/safety-regulations?locale=de)
 
 | 지점 | 경도 E | 위도 N | T13 기준 중심선 거리 |
 |---|---:|---:|---:|
@@ -38,6 +40,6 @@ T13을 원점으로 둔 기존 20.832 km 중심선에서 구조물 축과 중심
 
 ## 높이와 이용 조건
 
-라인란트팔츠 주의 DOP20 정사영상에서 포장면을 대조하고 DGM1의 1 m 표고 셀에서 지면고를 읽었다. 좌표는 WGS84, 표고 단위는 m이다. 세 갈래의 회차 도로는 양 끝에서 기존 본선과 위치와 방향을 맞춘다. 게임에 포함된 지형 메시가 노면을 뚫는 구간은 가운데 차로에서 약 4 m 간격으로 잡은 공통 기준점에 맞춰 높이를 0–0.76 m 보정했다. 회차 도로와 첫 출발 도로는 같은 노면을 공유한다. [DOP20 서비스 메타데이터](https://www.geoportal.rlp.de/mapbender/php/mod_showMetadata.php?id=61675&languageCode=en&layout=tabs&resource=wms) · [DGM1 제품](https://geoshop.rlp.de/opendata-dgm1.html) · [진입로 표고 타일 355/5579](https://geobasis-rlp.de/data/dgm1/current/tif/dgm1_32_355_5579_1_rp_2025.tif)
+라인란트팔츠 주의 DOP20 정사영상에서 포장면을 대조하고 DGM1의 1 m 표고 셀에서 지면고를 읽었다. 좌표는 WGS84, 표고 단위는 m이다. 세 갈래의 회차 도로는 양 끝에서 기존 본선과 위치와 방향을 맞춘다. 중앙 회차로를 28등분한 29개 단면에서 DGM1 중앙 표고와 좌우 1.15 m 표고를 읽었다. 이 표고와 횡경사를 세 차로와 지형 메시가 공유하며, 양쪽 본선 접합부는 기존 포장 높이까지 완만하게 이어진다. 회차 도로와 첫 출발 도로는 같은 노면을 공유한다. [DOP20 서비스 메타데이터](https://www.geoportal.rlp.de/mapbender/php/mod_showMetadata.php?id=61675&languageCode=en&layout=tabs&resource=wms) · [DGM1 제품](https://geoshop.rlp.de/opendata-dgm1.html) · [진입로 표고 타일 355/5579](https://geobasis-rlp.de/data/dgm1/current/tif/dgm1_32_355_5579_1_rp_2025.tif)
 
 지도 데이터 © OpenStreetMap contributors, ODbL 1.0. 지형 데이터 © GeoBasis-DE / LVermGeoRP 2026, 데이터 가공(Daten bearbeitet), dl-de/by-2-0. [OSM 이용 조건](https://www.openstreetmap.org/copyright) · [독일 공공 데이터 이용 조건](https://www.govdata.de/dl-de/by-2-0)

@@ -30,6 +30,7 @@ assets/**
 !assets/models/bmw_m2-LICENSE.txt
 !assets/models/build-free-bmw-m2.mjs
 !assets/reference/bmw_m2-model-preview.png
+!assets/models/turn-signal-depths.js
 !assets/models/SOURCES.json
 !assets/models/acquire-models.cjs
 !assets/models/avante-runtime-summary.json
