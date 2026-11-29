@@ -11,7 +11,7 @@
   const FORECAST_RATE = 2, FORECAST_INTERVAL_TICKS = Math.round(1 / DT);
 
   class ContinuousRace {
-    constructor({ circuit, entrants, seed = 1234, generation = 1, stockRun = 1, laps, surface } = {}) {
+    constructor({ circuit, entrants, seed = 1234, generation = 1, stockRun = 1, laps, surface, touristLane } = {}) {
       if (!Number.isSafeInteger(seed)) throw new TypeError('seed must be a safe integer.');
       if (!Number.isInteger(generation) || generation < 1 || !Number.isInteger(stockRun) || stockRun < 1)
         throw new RangeError('generation and stockRun must be positive integers.');
@@ -20,7 +20,7 @@
       this.seed = seed;
       this.generation = generation;
       this.stockRun = stockRun;
-      this.options = { circuit, laps, surface };
+      this.options = { circuit, laps, surface, touristLane };
       this._startAtRest();
       this.automaticBlocked = false;
     }

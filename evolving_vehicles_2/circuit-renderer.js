@@ -372,7 +372,7 @@
         const offset=-(x-main.x)*Math.sin(main.angle)+(y-main.y)*Math.cos(main.angle);
         return {distance:offset-this.displayTrack.width/2-Math.min(1.1,this.displayTrack.width*.065),z:main.z};
       };
-      this.entryScene=ENTRY_SCENE?.build(race.entryRoute,(x,y)=>this.terrainGeometry?.sampleHeight(x,y),accessRoadEdge)||null;
+      this.entryScene=ENTRY_SCENE?.build(race.entryRoute,(x,y)=>this.terrainGeometry?.sampleHeight(x,y),accessRoadEdge,race.track.points)||null;
       this.markerPositions=[];this._lastCamera=null;this._followState=null;this._classicFollowState=null;this.landmark=null;
       if((this.reliefField||metadata?.groundSceneryOnTerrain===true)&&this.terrainGeometry&&this.environment){
         const fallback=this.environment.groundHeight,terrain=this.terrainGeometry;
@@ -1185,7 +1185,7 @@
         const gate=this._project(this.entryScene.location,camera);
         if(gate && gate.scale*this.race.entryRoute.width>=1 && gate.x>=-gate.scale*6 && gate.x<=this.width+gate.scale*6 &&
           gate.y>=-gate.scale*6 && gate.y<=this.height+gate.scale*6){
-          for(const f of this.entryScene.armFaces(car.entry?.gateOpen||0))this._queue(f,camera,queue);
+          for(const f of this.entryScene.armFaces(car.entry?.gateOpen||0,car.entry?.lane))this._queue(f,camera,queue);
         }
       }
       this._startLine(camera,queue);

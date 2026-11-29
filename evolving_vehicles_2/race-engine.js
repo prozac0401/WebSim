@@ -28,6 +28,7 @@
   const VEHICLE_LINE = root.VehicleRacingLine || (typeof require === 'function' ? require('./vehicle-racing-line.js') : null);
   if (!SPECS) throw new Error('Load vehicle-specs.js before race-engine.js.');
   const G = 9.81, FIXED_DT = 1 / 120, PS_WATTS = 735.49875;
+  const TOURIST_LANES = ['middle', 'left', 'right'];
   const CATALOG = [
     ['ray', '기아 레이', '#fbbf24', .91, .76, .82],
     ['avante', '현대 아반떼', '#f97373', .64, .92, .94],
@@ -313,6 +314,9 @@
       if (!Number.isFinite(initialSpeed) || initialSpeed < 0 || initialSpeed > 200) throw new RangeError('initialSpeed must be between 0 and 200 m/s.');
       this.totalDistance = this.track.length * this.laps;
       this.entryRoute = this.track.id === 'de-20832' && initialSpeed === 0 && options.touristEntry !== false ? ENTRY.build(this.track) : null;
+      const touristLane = options.touristLane ?? 'auto';
+      if (touristLane !== 'auto' && !TOURIST_LANES.includes(touristLane))
+        throw new RangeError('touristLane must be auto, left, middle or right.');
       const gripFactor = this.surface === 'wet' ? .62 : 1;
       this.cars = ids.map((vehicleId, id) => {
         const base = BY_ID[vehicleId], entrant = entries ? entries[id] : null;
@@ -389,7 +393,8 @@
         }
         if (this.entryRoute) {
           car.standingStartDistance = null; // access lane joins the flying line at Döttinger Höhe
-          car.entry = TOURIST.create(this.entryRoute,car,d=>this._sampleMain(car,d),this.track.centerlineLength);
+          const lane = touristLane === 'auto' ? TOURIST_LANES[id % TOURIST_LANES.length] : touristLane;
+          car.entry = TOURIST.create(this.entryRoute.lanes[lane],car,d=>this._sampleMain(car,d),this.track.centerlineLength);
           car.distance = car.entry.layout.firstDistance;
           car.timingStartedAt = null; car.lastLapAt = null; car.timedElapsed = 0;
         }

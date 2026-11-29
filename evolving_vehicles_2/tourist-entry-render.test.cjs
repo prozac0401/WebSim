@@ -9,7 +9,7 @@ function edge(s,x,y){
   const m=road.sample(s);
   return {distance:-(x-m.x)*Math.sin(m.angle)+(y-m.y)*Math.cos(m.angle)-half,z:m.z};
 }
-const scene=sceneAPI.build(route,terrain.sampleHeight,edge);
+const scene=sceneAPI.build(route,terrain.sampleHeight,edge,track.points);
 function inFace(p,vertices){
   let inside=false;
   for(let i=0,j=vertices.length-1;i<vertices.length;j=i++){
@@ -34,22 +34,72 @@ test('every ticket island and every lane sits on the paved fan; the parking apro
   for(const f of paved)for(const p of f.vertices)assert(Number.isFinite(p.z));
   assert.equal(sceneAPI.build(null),null);
 });
-test('only the centre boom rises, around a stationary hinge, and both outside booms remain closed',()=>{
-  const at=route.gates.find(g=>g.active),down=scene.armFaces(0).flatMap(f=>f.vertices),up=scene.armFaces(1).flatMap(f=>f.vertices);
-  assert.strictEqual(scene.armFaces(1),scene.armFaces(1));
-  const highest=points=>Math.max(...points.map(p=>p.z));
-  assert(highest(up)>highest(down)+3.2);assert(highest(scene.armFaces(.5).flatMap(f=>f.vertices))>highest(down)+2);
-  assert(Math.max(...down.map(p=>local(p,at).across))>route.width*.44);
-  assert(Math.max(...up.map(p=>local(p,at).across))<-1.5);
-  for(const f of parts('entry-barrier-arm'))assert(Math.abs(local(mean(f.vertices),at).across)>1.5);
-  const wire=parts('entry-fence-wire');assert(wire.length);
-  for(const f of wire)for(const pt of f.vertices){
-    assert(route.returnRoute.points.every(q=>(q.x-pt.x)**2+(q.y-pt.y)**2>4),'no fence across slip road');
+test('each selected lane opens its own boom while both adjacent ticket lanes stay closed',()=>{
+  const allDown=scene.armFaces(0);
+  assert.strictEqual(scene.armFaces(0,'left'),allDown);
+  for(const gate of route.gates){
+    const at=gate.lane,closed=allDown.filter(f=>f.lane===at),open=scene.armFaces(1,at),mid=scene.armFaces(.5,at);
+    const vertices=list=>list.filter(f=>f.lane===at).flatMap(f=>f.vertices);
+    const highest=list=>Math.max(...vertices(list).map(p=>p.z));
+    assert(closed.length>0);
+    assert(highest(open)>highest(allDown)+3.2);
+    assert(highest(mid)>highest(allDown)+2);
+    assert(Math.max(...vertices(allDown).map(p=>local(p,gate).across))>route.width*.44);
+    assert(Math.max(...vertices(open).map(p=>local(p,gate).across))<-1.5);
+    assert.strictEqual(scene.armFaces(1,at),open);
+    assert.deepEqual(open.filter(f=>f.lane!==at),allDown.filter(f=>f.lane!==at));
+    assert.deepEqual(mid.filter(f=>f.lane!==at),allDown.filter(f=>f.lane!==at));
   }
-  const strips=parts('entry-edge');
+  assert.equal(parts('entry-barrier-arm').length,0,'no baked closed duplicate obstructs the selected lane');
+  const wire=parts('entry-fence-wire');assert(wire.length);
+  const paved=parts('asphalt');
+  for(const lane of Object.values(route.lanes)){
+    for(const q of lane.returnRoute.points){
+      if(edge(q.centerS,q.x,q.y).distance>.2)assert(paved.some(f=>inFace(q,f.vertices)),lane.lane+' stays on pavement at '+q.s);
+      assert(wire.every(f=>f.vertices.every(pt=>(q.x-pt.x)**2+(q.y-pt.y)**2>4)),lane.lane+' stays clear of the fence');
+    }
+  }
   for(const branch of [route,route.returnRoute]){
-    const near=branch===route?branch.length:0,p=branch.sample(near);
-    assert(!strips.some(f=>inFace(p,f.vertices)),'access stripes end on the right-hand main road edge');
+    const p=branch.sample(branch===route?branch.length:0);
+    assert(!parts('entry-edge').some(f=>inFace(p,f.vertices)),'access stripes end on the right-hand main road edge');
+  }
+});
+function segmentDistance(p,a,b){
+  const x=b.x-a.x,y=b.y-a.y,t=Math.max(0,Math.min(1,((p.x-a.x)*x+(p.y-a.y)*y)/(x*x+y*y)));
+  return Math.hypot(p.x-a.x-t*x,p.y-a.y-t*y);
+}
+const distanceToLine=(p,line)=>Math.min(...line.slice(1).map((b,i)=>segmentDistance(p,line[i],b)));
+test('the entire display sits beside the mapped fence, outside every toll lane and the main road shoulder',()=>{
+  const display=parts('entry-display');assert.equal(display.length,10,'one two-piece structure');
+  const gate=route.gates[1],station=route.sample(route.gateDistance+7).centerS;
+  for(const p of display.flatMap(f=>f.vertices)){
+    assert(edge(station,p.x,p.y).distance>.24,'mainline shoulder');
+    assert(distanceToLine(p,route.apronEdges.left)>1.18+.20,'plaza shoulder');
+    assert(local(p,gate).across<-6.7);
+  }
+  const pole=display[0].vertices;assert(distanceToLine(mean(pole),route.tracksideFence)<.27);
+  const other=sceneAPI.build(route.lanes.right,terrain.sampleHeight,edge,track.points);
+  assert.deepEqual(other.faces,scene.faces,'switching the selected lane never shifts the plaza fixtures');
+});
+test('approach markings follow photographed positions; close-range printing shares the spatial LOD batches',()=>{
+  const lod=require('./circuit-scene-lod').build({faces:scene.faces});
+  const heads=parts('entry-direction-arrow').filter(f=>f.vertices.length===3);
+  const rows=route.gates.map(g=>heads.filter(f=>{
+    const p=local(mean(f.vertices),g);
+    return Math.abs(p.along+2.65)<.09&&Math.abs(p.across+route.width/2+.12)<.29;
+  }).map(f=>Math.sign(local(f.vertices[1],g).across-local(mean(f.vertices),g).across)).sort());
+  assert.deepEqual(rows,[[1],[-1,1],[-1,1]]);
+  for(const kind of ['entry-camera-sign','entry-car-only','entry-access-limit','entry-auxiliary-sign','entry-reader-pad','entry-straight','entry-regulation-panel','entry-fence-notice']){
+    assert(parts(kind).length,kind);
+  }
+  const close=parts('entry-caption').concat(parts('entry-restriction-marks'),parts('entry-course-outline'));
+  assert(parts('entry-course-outline').length>=80,'the right-side sign shows the circuit shape');
+  assert(lod.batch(close).every(b=>b.kind==='detail'),'unreadable print is culled at distance');
+  assert(lod.batch(parts('entry-regulation-panel').filter(f=>!f.detail)).every(b=>b.kind==='always'),'sign silhouettes remain');
+  const board=parts('entry-course-board');assert(board.length);
+  for(const p of board.flatMap(f=>f.vertices)){
+    assert(distanceToLine(p,route.apronEdges.right)>.75+.5,'board clears the outside tarmac edge');
+    assert(local(p,route.gates[1]).across>4);
   }
 });
 test('BTG timing stations pass under the single existing road bridge and the measured finish gantry',()=>{

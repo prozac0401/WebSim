@@ -51,37 +51,76 @@ test('individual BTG start and finish cross the mapped bridge and gantry axes on
   }
 });
 
-test('repeat attempts turn off right, return through the fixed gate and sum only the BTG splits',()=>{
-  const entrants=stock(),session=new Session({circuit,entrants,seed:31415,laps:2}),race=session.race,car=race.cars[0];
-  let firstSplit,firstStart,secondStart,returned=false,secondStop=false,secondLeft=false;
-  while(!race.finished&&race.time<2000){
-    race.step(.25);
-    if(car.timingStartedAt!==null)firstStart=car.timingStartedAt;
-    if(car.lap===1){
-      firstSplit=car.lapTimes[0];
-      if(car.entry.phase==='between'&&car.entry.indicator==='right')returned=true;
-      if(car.entry.phase==='waiting'){
-        secondStop=true;assert.equal(car.speed,0);assert.equal(car.entry.gateOpen,0);
+test('eight one-make entrants take the three mapped gates in a repeatable order',()=>{
+  const entrants=Tune.createPopulation({vehicleId:'supra',budget:30,count:8,seed:51});
+  const race=new Race({circuit,entrants,laps:1}),lanes=['middle','left','right','middle','left','right','middle','left'];
+  assert.deepEqual(race.cars.map(car=>car.entry.lane),lanes);
+  const gates=race.cars.map((car,i)=>{
+    const route=race.entryRoute.lanes[lanes[i]];
+    assert.equal(car.entry.layout.route,route);
+    assert.equal(car.entry.layout.road,route.returnRoute);
+    const gate=route.gates.find(g=>g.active);
+    assert.ok(dist(route.sample(route.gateDistance),gate)<.01);
+    assert.ok(dist(route.returnRoute.sample(route.returnRoute.gateDistance),gate)<.01);
+    return gate;
+  });
+  const stops=new Set(),crossings=new Set();
+  while(race.time<90&&race.cars.some(car=>car.timingStartedAt===null)){
+    race.step(.1);
+    for(const car of race.cars){
+      const {phase,gateOpen,routeDistance,layout}=car.entry,half=layout.halfCarLength;
+      if(phase==='waiting'){
+        stops.add(car.id);assert.equal(car.speed,0);
+        const nose=race.sampleForCar(car,car.distance+half);
+        near(dist(nose,gates[car.id]),.8,.03);
       }
-      if(car.entry.indicator==='left')secondLeft=true;
-      if(car.lastLapAt===null) {near(race.elapsedForCar(car),firstSplit);near(race.lapElapsedForCar(car),0);}
-      else secondStart=car.lastLapAt;
+      if(!crossings.has(car.id)&&routeDistance+half>=layout.route.gateDistance){
+        assert.equal(gateOpen,1);crossings.add(car.id);
+      }
     }
   }
-  assert.ok(returned&&secondStop&&secondLeft&&car.finished&&!car.dnf);
-  assert.equal(car.lapTimes.length,2);near(car.finishTime,firstSplit+car.lapTimes[1]);
-  near(race.elapsedForCar(car),car.finishTime);near(race.lapElapsedForCar(car),car.lapTimes[1]);
-  near(race.time,secondStart+car.lapTimes[1]);assert.ok(secondStart>firstStart+firstSplit+10);
+  assert.equal(stops.size,8);assert.equal(crossings.size,8);
+  assert.ok(race.cars.every(car=>car.timingStartedAt>0));
+});
+
+test('three right-lane attempts return through the chosen gate and sum only the BTG splits',()=>{
+  const entrants=stock(),session=new Session({circuit,entrants,seed:31415,laps:3,touristLane:'right'}),race=session.race,car=race.cars[0];
+  const exits=new Set(),stops=new Set(),merges=new Set(),starts=[];
+  const gate=race.entryRoute.lanes.right.gates.find(g=>g.active);
+  while(!race.finished&&race.time<3000){
+    race.step(.25);
+    assert.equal(car.entry.lane,'right');
+    if(car.lastLapAt!==null) starts[car.lap]=car.lastLapAt;
+    if(car.lap>0&&!car.finished){
+      if(car.entry.phase==='between'&&car.entry.indicator==='right')exits.add(car.lap);
+      if(car.entry.phase==='waiting'){
+        stops.add(car.lap);assert.equal(car.speed,0);assert.equal(car.entry.gateOpen,0);
+        near(dist(race.sampleForCar(car,car.distance+car.entry.layout.halfCarLength),gate),.8,.03);
+      }
+      if(car.entry.indicator==='left')merges.add(car.lap);
+      if(car.lastLapAt===null) {
+        near(race.elapsedForCar(car),car.lapTimes.reduce((a,b)=>a+b,0));near(race.lapElapsedForCar(car),0);
+      }
+    }
+  }
+  for(const visits of [exits,stops,merges])assert.deepEqual([...visits],[1,2]);
+  assert.ok(car.finished&&!car.dnf);
+  assert.equal(car.lapTimes.length,3);near(car.finishTime,car.lapTimes.reduce((a,b)=>a+b,0));
+  near(race.elapsedForCar(car),car.finishTime);near(race.lapElapsedForCar(car),car.lapTimes[2]);
+  near(race.time,starts[2]+car.lapTimes[2]);
+  for(let i=1;i<3;i++)assert.ok(starts[i]>starts[i-1]+car.lapTimes[i-1]+10);
   near(Tune.evaluate(entrants,race.standings())[0].fitness,car.finishTime);
   const [event]=session.step(.05,{watchId:car.id,auto:true});
   assert.ok(event);near(event.results[0].finishTime,car.finishTime);assert.equal(session.stockRun,2);
   assert.equal(session.race.cars[0].entry.phase,'approach');assert.equal(session.race.cars[0].timingStartedAt,null);
-  assert.equal(session.race.cars[0].entry.gateOpen,0);
+  assert.equal(session.race.cars[0].entry.gateOpen,0);assert.equal(session.race.cars[0].entry.lane,'right');
 });
 
 test('forecast forks isolate the moving gate state and non-Nordschleife starts keep their old clock',()=>{
-  const race=new Race({circuit,entrants:stock(),laps:1});race.step(11.2);
+  const entrants=Tune.createPopulation({vehicleId:'supra',count:2,budget:30,seed:71});
+  const race=new Race({circuit,entrants,laps:1,touristLane:'left'});race.step(11.2);
   const fork=race.fork(),before={...race.cars[0].entry};
+  for(const run of [race,fork])assert.deepEqual(run.cars.map(c=>c.entry.lane),['left','left']);
   fork.step(5);assert.deepEqual(race.cars[0].entry,before);assert.ok(fork.cars[0].distance>race.cars[0].distance);
   race.step(5);assert.deepEqual(race.cars[0].entry,fork.cars[0].entry);
   const other=new Race({circuit:circuits.find(c=>c.id!=='de-20832'),vehicleIds:['supra'],laps:1});
