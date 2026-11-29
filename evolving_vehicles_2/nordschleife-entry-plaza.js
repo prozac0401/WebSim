@@ -35,8 +35,26 @@
     const face=(vertices,fill,part,kind='entry-plaza',detail=0)=>{
       faces.push({vertices,fill,kind,plazaPart:part,detail,featureId:'tourist-gate-plaza'});
     };
-    function onGround(u,v,z,part,fill,kind){
-      face([ground(u[0],v[0],z),ground(u[1],v[1],z),ground(u[2],v[2],z),ground(u[3],v[3],z)],fill,part,kind);
+    // A cell that straddles a crease in the packaged terrain may dip below
+    // the ground even when its corners have clearance. Refine only there.
+    function drapeTriangle(a,b,c,lift,part,fill,kind,depth=0){
+      const between=(p,q,t=.5)=>{
+        const x=p.x+(q.x-p.x)*t,y=p.y+(q.y-p.y)*t;
+        return {x,y,z:terrain(x,y)+lift};
+      };
+      const ab=between(a,b),bc=between(b,c),ca=between(c,a);
+      const x=(a.x+b.x+c.x)/3,y=(a.y+b.y+c.y)/3;
+      const error=Math.max(ab.z-(a.z+b.z)/2,bc.z-(b.z+c.z)/2,
+        ca.z-(c.z+a.z)/2,terrain(x,y)+lift-(a.z+b.z+c.z)/3);
+      if(depth<5 && error>Math.max(.014,lift*.45)){
+        drapeTriangle(a,ab,ca,lift,part,fill,kind,depth+1);drapeTriangle(ab,b,bc,lift,part,fill,kind,depth+1);
+        drapeTriangle(ca,bc,c,lift,part,fill,kind,depth+1);drapeTriangle(ab,bc,ca,lift,part,fill,kind,depth+1);
+      }else face([a,b,c],fill,part,kind);
+    }
+    function onGround(u,v,z,part,fill,kind,acrossRoad=false){
+      const at=i=>acrossRoad?ground(v[i],u[i],z):ground(u[i],v[i],z);
+      const a=at(0),b=at(1),c=at(2),d=at(3);
+      drapeTriangle(a,b,c,z,part,fill,kind);drapeTriangle(a,c,d,z,part,fill,kind);
     }
     // Per-station interpolation of the mapped/discernible boundaries of the
     // forecourt, expressed in metres forward and right of the middle barrier.
@@ -50,7 +68,7 @@
     const park=route.parkingApron.map(local);
     const parkFront=park.slice().sort((a,b)=>a[1]-b[1]).slice(0,2).sort((a,b)=>a[0]-b[0]);
     const edgeAt=u=>interpolate(edge,u);
-    function ribbon(from,to,lo,hi,fill,part,lift,kind){
+    function ribbon(from,to,lo,hi,fill,part,lift,kind,acrossRoad=false){
       // Small cells drape over the actual rendered terrain, including the
       // slope up towards the public road. Both boundaries can vary independently.
       const n=Math.ceil((to-from)/2);
@@ -62,21 +80,87 @@
         let l=a0,r=b0;
         for(let j=1;j<=steps;j++){
           const ll=a0+(a1-a0)*j/steps,rr=b0+(b1-b0)*j/steps;
-          onGround([a,b,b,a],[l,r,rr,ll],lift,part,fill,kind);l=ll;r=rr;
+          onGround([a,b,b,a],[l,r,rr,ll],lift,part,fill,kind,acrossRoad);l=ll;r=rr;
         }
       }
-      if(part==='forecourt'||part==='access-road')covers.push({from,to,lo,hi});
+      if(part==='forecourt'||part==='access-road')covers.push({from,to,lo,hi,acrossRoad});
     }
     const frontLimit=[[-58,10],[-50,12],[-44,19],parkFront[0],parkFront[1],
       [16,19.6],[21,17.7],[26,15.3],[31,12.4],[37,7.1]];
     const edgeStart=Math.max(edge[0][0],-58),edgeEnd=Math.min(edge.at(-1)[0],37);
     ribbon(edgeStart,edgeEnd,u=>edgeAt(u)+.42,u=>interpolate(frontLimit,u)+.09,
       '#737574','forecourt',.073,'pit-apron');
-    // Access between the two existing mapped parking areas; it joins the
-    // turnaround on the L93 side and widens in front of the barrier queue.
-    const driveBounds=[[-50,10.2,46],[-46,11.8,59.6],[-42,16,60.5],[-37.0,16.1,53.5]];
-    const driveLeft=driveBounds.map(p=>[p[0],p[1]]),driveRight=driveBounds.map(p=>[p[0],p[2]]);
-    ribbon(-50,-37,u=>interpolate(driveLeft,u),u=>interpolate(driveRight,u),'#63696b','access-road',.081,'pit-apron');
+    // OSM 31010413/31009175 run between the two parking polygons to the L93.
+    // DOP20 shows the carriageway flaring on both sides of the junction.
+    // Cross sections [right of gate, nearer diner edge, nearer kiosk edge].
+    function surveyedStrip(rows,across,part='access-road',lift=.086){
+      const low=rows.map(([s,a])=>[s,a]),high=rows.map(([s,,b])=>[s,b]);
+      for(let i=1;i<rows.length;i++)ribbon(rows[i-1][0],rows[i][0],s=>interpolate(low,s),
+        s=>interpolate(high,s),'#686c6d',part,lift,'pit-apron',across);
+    }
+    surveyedStrip([[4.4,-53,-46],[8,-55,-38],[12,-55,-36.6],[18,-49.0,-36.3],
+      [23,-47.7,-36.2],[38,-47.9,-36.2],[42,-48.3,-36.8],[48,-49.3,-36.8],
+      [53,-49.6,-36.0],[57,-51.2,-34.2],[60,-53.0,-31.9],[62.9,-48.4,-38.1]],true);
+    // Drive across the front of the diner to the south edge of way 123174927.
+    // Its grass island is visible below the parking aisle near (-61,+4).
+    surveyedStrip([[-72.0,8.4,17.7],[-67,8.2,19.2],[-62,8.1,19.6],[-58,7.7,19.4],
+      [-55,6.3,20.3],[-53,3.4,20.3],[-50,2.0,21.1],[-47,2.1,20.3]],false,'access-road',.098);
+    // Paved terrace on the mapped diner footprint and its northern access
+    // drive (way 31009148). The open plaza has no painted parking stalls.
+    surveyedStrip([[-67.5,17.2,38.0],[-64.1,16.2,39.4],[-59.2,15.0,39.7],
+      [-51.7,15.2,40],[-48.1,17.8,39.7],[-47,19.1,39.3]],false,'forecourt',.092);
+    surveyedStrip([[-85,39.7,46.6],[-74,40.6,47.9],[-65,41.3,49.3],[-59,40,50.0],
+      [-54,39.3,51.2],[-49,39.2,51.8],[-46,39.2,50.7]],false,'access-road',.095);
+
+    // The county-road roundabout (OSM way 31009144 v20) has a green
+    // central island. Preserve the island and the roadside verges.
+    const circle=[[-38.5,91.3],[-34.9,89.5],[-31.9,86.7],[-29.8,83.2],[-28.7,79.2],
+      [-28.8,75.1],[-30.1,71.2],[-32.4,67.7],[-35.6,65.1],[-39.5,63.4],[-43.6,63.0],
+      [-48.1,63.9],[-52.1,66.1],[-55.2,69.4],[-57.1,73.6],[-57.6,78.1],[-56.7,82.7],
+      [-54.4,86.7],[-50.9,89.8],[-46.6,91.6],[-42.6,92.0]];
+    function roadPath(path,width,part,lift,closed=false){
+      const n=path.length;
+      const edges=path.map(([u,v],i)=>{
+        const a=path[closed?(i+n-1)%n:Math.max(0,i-1)],b=path[closed?(i+1)%n:Math.min(n-1,i+1)];
+        const du=b[0]-a[0],dv=b[1]-a[1],k=width/(2*Math.hypot(du,dv));
+        return [[u-k*dv,v+k*du],[u+k*dv,v-k*du]];
+      });
+      const blend=(a,b,t)=>[a[0]+t*(b[0]-a[0]),a[1]+t*(b[1]-a[1])];
+      const stripCount=Math.ceil(width/1.9),last=closed?n:n-1;
+      for(let i=0;i<last;i++){
+        const j=(i+1)%n,nSteps=Math.ceil(Math.hypot(path[i][0]-path[j][0],path[i][1]-path[j][1])/2.5);
+        for(let step=0;step<nSteps;step++){
+          const a=blend(edges[i][0],edges[j][0],step/nSteps),b=blend(edges[i][1],edges[j][1],step/nSteps);
+          const c=blend(edges[i][0],edges[j][0],(step+1)/nSteps),d=blend(edges[i][1],edges[j][1],(step+1)/nSteps);
+          for(let k=0;k<stripCount;k++){
+            const q=[blend(a,b,k/stripCount),blend(c,d,k/stripCount),blend(c,d,(k+1)/stripCount),blend(a,b,(k+1)/stripCount)];
+            onGround(q.map(p=>p[0]),q.map(p=>p[1]),lift,part,'#686d70','pit-apron');
+          }
+        }
+        const a=path[i],b=path[j],du=b[0]-a[0],dv=b[1]-a[1],length2=du*du+dv*dv;
+        corridors.push({u:a[0],v:a[1],du,dv,length2,half:width*.5});
+      }
+    }
+    const corridors=[];
+    roadPath(circle,7.4,'l93-roundabout',.092,true);
+    // Neighbouring L93 and ticket-area approaches follow the mapped axes.
+    roadPath([[-57.6,78.1],[-65.5,76.6],[-77.8,73.3],[-87.6,70.4],[-98.2,65.6],
+      [-112.5,57.1],[-134.0,42.6],[-146.6,34.8],[-158.9,28.5],[-171.5,23.6]],6.7,'l93-road',.083);
+    roadPath([[-28.8,75.1],[-18.9,74.0],[-8.9,72.7],[17.8,69.5],[28.7,69.7],
+      [40.7,70.7],[58.1,73.6],[78.3,80.8],[85.5,84.4],[100.2,91.8],[109.2,96.8]],6.7,'l93-road',.083);
+    roadPath([[-46.6,91.6],[-48,97.4],[-50.4,102.1],[-54.4,105.7],[-59.1,107.3],
+      [-97.5,114.4],[-116.4,116.9]],5.3,'l93-access',.082);
+
+    // Dashes and the painted splitter are discernible in the orthophoto.
+    for(let v=10;v<57;v+=3.30){
+      const u=-42.58-(v-10)*.013;
+      onGround([u-.058,u-.072,u+.052,u+.066],[v,v+1.25,v+1.25,v],.119,'access-mark','#d3d2c7','entry-plaza');
+    }
+    for(const [a,b] of [[[-43.5,55.4],[-45.6,60.0]],[[-45.6,60],[-41.2,60]],[[-41.2,60],[-43.5,55.4]]]){
+      const du=b[0]-a[0],dv=b[1]-a[1],k=.082/Math.hypot(du,dv);
+      onGround([a[0]-k*dv,b[0]-k*dv,b[0]+k*dv,a[0]+k*dv],
+        [a[1]+k*du,b[1]+k*du,b[1]-k*du,a[1]-k*du],.122,'splitter-mark','#d8d7cb','entry-plaza');
+    }
 
     const sw0=-38.4,sw1=12;
     const sidewalkLo=u=>u<-35.0?interpolate([[sw0,10.24],[-38.28,9.15],[-37.8,7.65],[-37.0,6.48],[-36,5.86],[-35,edgeAt(-35)+.19]],u):edgeAt(u)+.19;
@@ -234,7 +318,14 @@
     }
     function contains(x,y,radius=0){
       const [u,v]=local({x,y});
-      return covers.some(z=>u>=z.from-radius&&u<=z.to+radius&&v>=z.lo(u)-radius&&v<=z.hi(u)+radius);
+      if(covers.some(z=>{
+        const a=z.acrossRoad?v:u,b=z.acrossRoad?u:v;
+        return a>=z.from-radius&&a<=z.to+radius&&b>=z.lo(a)-radius&&b<=z.hi(a)+radius;
+      }))return true;
+      return corridors.some(p=>{
+        const t=Math.max(0,Math.min(1,((u-p.u)*p.du+(v-p.v)*p.dv)/p.length2));
+        return (u-p.u-t*p.du)**2+(v-p.v-t*p.dv)**2<(p.half+radius)**2;
+      });
     }
     return {faces,contains,footprint:xy};
   }

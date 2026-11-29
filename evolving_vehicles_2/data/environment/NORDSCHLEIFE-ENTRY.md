@@ -20,6 +20,8 @@
 
 오른쪽 빨간 건물의 지도 평면은 약 13.6 × 7.6 m다. 이름이나 용도가 확인되지 않아 위치와 외관을 기준으로 재현했다. 2026년 11월 28일 운영사 파노라마와 현장 사진에서 낮은 은회색 곡면 지붕, 붉은 외벽, 셔터와 창, 보도 모서리, 광장 시설 배치를 확인했다. 모형의 건물 높이와 작은 시설물 위치는 사진을 기준으로 추정했다. 블록 보도와 진입로 옆 포장을 기존 주차장과 접속도로에 이어 붙였다. 흰 보도 말뚝은 근접 사진을 참고했으며, 11월 28일 파노라마에서는 같은 위치에 있는지 식별하기 어렵다. [건물 외곽](https://www.openstreetmap.org/way/68276584/history/1) · [주차장 외곽](https://www.openstreetmap.org/way/123174921/history/5) · [운영사 입구 파노라마](https://panorama.nuerburgring.de/nordschleife-start?t=2026-11-28_12-34-24)
 
+광장에서 두 주차장과 식당 앞을 지나 L93 회전교차로까지 이어지는 도로는 지도와 정사영상을 대조해 포장 경계를 그렸다. 회전교차로의 중앙 녹지와 건물 앞 잔디섬은 포장 경계 안쪽에 따로 남겼다. [회전교차로](https://www.openstreetmap.org/way/31009144/history/20) · [진입로](https://www.openstreetmap.org/way/31010413/history/10) · [L93 동쪽 구간](https://www.openstreetmap.org/way/43217385/history/9) · [EV2 광장 전체 화면](../../qa/nordschleife-entry-plaza.webp)
+
 ## 계측 기준
 
 T13을 원점으로 둔 기존 20.832 km 중심선에서 구조물 축과 중심선의 교점을 구했다. EV2의 BTG 계측 구간은 약 19.097 km이다. 교량과 갠트리의 실제 통과 위치는 차량이 택한 주행선에 따라 달라진다. 현장 관광 주행 중 시간 계측은 운영 규정상 금지되며, 운영사의 공식 20.832 km 기록은 T13에서 잰다. [주행 영상의 BTG 지점](https://www.youtube.com/watch?v=vBsa5MVrsSM) · [주행 기록에서 본 BTG 구간](https://ringbook.app/guides/bridge-to-gantry-btg) · [공식 기록 기준](https://nuerburgring.de/info/nuerburgring/records?locale=en) · [관광 주행 규정](https://www.nuerburgring.de/driving/touristdrives/safety-regulations?locale=de)
