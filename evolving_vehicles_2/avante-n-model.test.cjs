@@ -247,7 +247,59 @@ test('both CN7 N detail levels blink the globe and its reflector independently o
     const faces=mesh.faces.filter(f=>f.turnPart===end+'-indicator'&&f.turnSide===1);
     const colors=new Set(faces.map(f=>f.turnFill));
     assert(colors.size>12,'software fallback has distinct lit reflector facets and a compact bright globe');
-    assert(faces.some(f=>parseInt(f.turnFill.slice(1,3),16)<160));
+    const reds=faces.map(f=>parseInt(f.turnFill.slice(1,3),16));
+    assert(Math.max(...reds)-Math.min(...reds)>70,'lit reflector facets retain contrast around the brighter globe');
     assert(faces.some(f=>f.turnFill.startsWith('#ff')&&parseInt(f.turnFill.slice(3,5),16)>155));
+  }
+});
+
+// Return the glass/reflector intersections front-to-back from the rear camera.
+// The ray crosses a chosen point on the lamp, including a slight view from above.
+function cn7LensRay(parts,y,z,slope){
+  const hits=[];
+  for(const p of parts){
+    if(!p.materialName?.endsWith('_BrakeLightsGlass')&&!p.materialName?.endsWith('_Elantra_N_DRLs'))continue;
+    const v=p.vertices;
+    for(let i=0;i<p.indices.length;i+=3){
+      const a=p.indices[i]*8,b=p.indices[i+1]*8,c=p.indices[i+2]*8;
+      if(v[a]>-1.7)continue;
+      const by=v[b+1]-v[a+1]+slope*(v[b]-v[a]),cy=v[c+1]-v[a+1]+slope*(v[c]-v[a]);
+      const bz=v[b+2]-v[a+2]-.10*(v[b]-v[a]),cz=v[c+2]-v[a+2]-.10*(v[c]-v[a]);
+      const det=by*cz-bz*cy;
+      if(Math.abs(det)<1e-10)continue;
+      const yy=y-v[a+1]-slope*(v[a]+2.08),zz=z-v[a+2]+.10*(v[a]+2.08);
+      const u=(yy*cz-zz*cy)/det,t=(by*zz-bz*yy)/det;
+      if(u<0||t<0||u+t>1)continue;
+      const range=p.turnRanges?.find(r=>r.first<=i&&r.first+r.count>i);
+      hits.push({p,range,x:v[a]+u*(v[b]-v[a])+t*(v[c]-v[a])});
+    }
+  }
+  return hits.sort((a,b)=>a.x-b.x);
+}
+test('both CN7 rear bulbs transmit through the lower clear window at straight and oblique angles in both LODs',()=>{
+  require('./vehicle-drl');require('./vehicle-brake-lights');require('./vehicle-turn-signal-hyundai');
+  require('./vehicle-turn-signals');require('./manufacturer-models');
+  if(!ManufacturerModels.has('avante_n'))ManufacturerModels.register(model);
+  const mesh=ManufacturerModels.create('avante_n',{lengthMm:4675,widthMm:1825,heightMm:1415},'#dddddd');
+  for(const parts of [mesh.manufacturer.primitives,mesh.manufacturer.fallbackPrimitives]){
+    for(const sign of [-1,1])for(const slope of [-.53,0,.53]){
+      const hits=cn7LensRay(parts,sign*.648,.785,slope);
+      const light=hits.findIndex(h=>h.range?.part==='rear-indicator'&&h.range.side===sign);
+      assert.ok(light>=2,'the real bulb or bowl must lie behind both original glazing layers');
+      const cover=hits.slice(0,light);
+      assert.ok(cover.every(h=>h.p.opticalCover==='cn7-rear-turn-window'&&!h.p.brakeLight));
+      assert.ok(cover.reduce((transmission,h)=>transmission*(1-h.p.alpha),1)>.70);
+    }
+    for(const sign of [-1,1])for(const [y,z] of [[.46,.799],[.63,.85]]){
+      const hits=cn7LensRay(parts,sign*y,z,0);
+      assert.ok(hits.length&&!hits.some(h=>h.p.opticalCover==='cn7-rear-turn-window'),'reverse and upper red optics keep their original finish');
+    }
+  }
+  const clearFaces=mesh.faces.filter(f=>f.fill?.startsWith('rgba(')&&f.fill.endsWith(',0.075)'));
+  assert.ok(clearFaces.length>30&&clearFaces.every(f=>!f.brakeLight&&f.turnPart==='rear-indicator'));
+  assert.deepEqual(new Set(clearFaces.map(f=>f.turnSide)),new Set([-1,1]));
+  for(const face of clearFaces){
+    assert.ok(face.vertices.every(v=>Math.sign(v.y)===face.turnSide));
+    assert.match(face.turnFill,/^#[0-9a-f]{6}$/);
   }
 });

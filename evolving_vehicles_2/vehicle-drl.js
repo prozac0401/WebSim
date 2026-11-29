@@ -112,5 +112,5 @@
       {...data,daytimeLights:{mode:'mesh-light-guides',source:recipe.description},primitives:convert(data.primitives),...(data.fallbackPrimitives?{fallbackPrimitives:convert(data.fallbackPrimitives)}:{})};
     cache.set(data,result);cache.set(result,result);return result;
   }
-  const api={prepare,componentMask};root.VehicleDRL=api;if(typeof module!=='undefined'&&module.exports)module.exports=api;
+  const api={prepare,componentMask,compact};root.VehicleDRL=api;if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

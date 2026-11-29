@@ -283,7 +283,7 @@
         const sharedFront=(id==='k5'||id==='carnival')&&f.part==='lamp-signature'&&f.fill==='#cfe3ed'&&f.vertices[0].x>0;
         const part=sharedFront?'front-indicator':f.part;
         if(part!=='front-indicator'&&part!=='rear-indicator')continue;
-        covered.add(part);faces.push({vertices:f.vertices,fill:'#ffad18',material:'light',flat:true,part,stage:f.turnStage||0});
+        covered.add(part);faces.push({vertices:f.vertices,fill:f.turnFill||'#ffad18',material:'light',flat:true,part,stage:f.turnStage||0});
       }
     }
     for(const guide of profile.lamps){

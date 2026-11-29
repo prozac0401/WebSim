@@ -36,7 +36,7 @@ function check(mesh,asset){
       else if(f.part==='front-indicator')assert(p.x>mesh.length*.24);
       else assert(p.y*sign>mesh.width*.32,id+' side lens on flank');
       assert(p.z>0&&p.z<mesh.height);
-      if(f.fill)assert.equal(f.fill,'#ffad18');
+      if(f.fill)assert.equal(f.fill,!asset&&id==='g80'&&f.part!==repeater?'#ffca43':'#ffad18');
     }
     car.entry.indicatorOn=false;assert.equal(lights.create(car,mesh,asset),null);
     car.entry.indicatorOn=true;assert.strictEqual(lights.create(car,mesh,asset),lit,'reuse GPU overlay across blinks');
@@ -171,6 +171,13 @@ test('every selectable native body puts the three lamps on the selected side in 
       for(const level of ['primitives','fallbackPrimitives']){
         const parts=mesh.manufacturer[level],guide=parts.find(p=>p.name==='Object_60');
         assert(guide.drl&&guide.turnRanges.every(r=>r.side&&r.part==='front-indicator'),'one source conductor switches between white and amber');
+        const diffuser=parts.find(p=>p.name==='Object_70'&&p.materialName==='headlight.007');
+        assert.ok(diffuser&&!diffuser.drl&&diffuser.material===3.25,'the molded diffuser retains its original resting finish');
+        for(const side of [-1,1]){
+          const faces=diffuser.turnRanges.filter(r=>r.side===side&&r.part==='front-indicator');
+          assert.ok(faces.length&&faces.every(r=>r.count>0),'both molded diffusers switch with their LED cores');
+        }
+        assert.equal(diffuser.turnRanges.reduce((sum,r)=>sum+r.count,0),diffuser.indices.length);
         const projectors=parts.find(p=>p.name==='Object_59'),cover=parts.find(p=>p.drlCover);
         assert(projectors&&!projectors.drl&&!projectors.turnRanges&&projectors.material===3,'separate low/high beams rest between flashes');
         assert(cover?.name.includes('_headlampCover')&&cover.alpha<.2&&!cover.turnRanges,'original cover stays transparent');
@@ -262,5 +269,28 @@ test('every selectable native body puts the three lamps on the selected side in 
     const samples=lights.bakeDepths(mesh,'left',true),baked=Buffer.from(stored[1],'base64');
     assert.equal(baked.length,2*samples.length);
     samples.forEach((sample,i)=>assert.equal(sample,baked.readUInt16LE(2*i),id+' baked depth'));
+  }
+});
+
+
+test('G80 shell keeps the two head and tail signal rows bright on their own faces and preserves the fender repeater',()=>{
+  const mesh=shell.create('g80',{lengthMm:5005,widthMm:1925,heightMm:1465},'#eeeeee');
+  for(const [direction,sign] of [['left',-1],['right',1]]){
+    const car={entry:{indicator:direction,indicatorOn:true},brakeLightState:{intensity:1}};
+    const lit=lights.create(car,mesh,false).faces;
+    for(const part of ['front-indicator','rear-indicator']){
+      const rest=mesh.faces.filter(f=>f.part===part&&f.vertices.every(p=>p.y*sign>0));
+      const turns=lit.filter(f=>f.part===part);
+      assert.equal(turns.length,rest.length);
+      assert.ok(turns.length>4);
+      const z=turns.map(f=>f.vertices.reduce((sum,p)=>sum+p.z,0)/f.vertices.length);
+      assert.ok(Math.max(...z)-Math.min(...z)>.06,'both separate lamp rows are present');
+      assert.ok(turns.every((f,i)=>f.vertices===rest[i].vertices&&f.fill===rest[i].turnFill&&f.fill!==rest[i].fill));
+      assert.ok(turns.every(f=>parseInt(f.fill.slice(3,5),16)>=195),'compensated amber brightness survives projection');
+    }
+    const fenders=lit.filter(f=>f.part==='fender-indicator');
+    assert.ok(fenders.length&&fenders.every(f=>f.fill==='#ffad18'));
+    car.entry.indicatorOn=false;
+    assert.equal(lights.create(car,mesh,false),null);
   }
 });

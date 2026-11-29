@@ -28,9 +28,11 @@
 
   const recipes={
     supra:[
-      // The source names the six separate projector faces Object_59. Only
-      // the conductor in Object_60 changes from daytime white to amber.
+      // The inner LED and its molded diffuser share the switchback optical
+      // path. The larger diffuser is reflective in daylight and fills with
+      // amber during a flash. Object_59 is the independent projector bank.
       {part:front,matches:p=>p.name==='Object_60'&&p.materialName==='headlight'&&!!p.drl},
+      {part:front,matches:p=>p.name==='Object_70'&&p.materialName==='headlight.007'},
       {part:rear,matches:p=>p.name==='Object_11'&&p.materialName==='tailight.003'},
       {part:side,matches:p=>p.name==='Object_5'&&p.materialName==='glass.018'}
     ],

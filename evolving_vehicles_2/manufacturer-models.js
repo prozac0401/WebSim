@@ -182,9 +182,10 @@
        let rangeIndex=0;
        for(let i=0;i<p.indices.length;i+=3){const vertices=[];
         if(p.turnRanges?.[rangeIndex+1]?.first===i)rangeIndex++;
-        const lens=p.turnRanges?.[rangeIndex];
+        const lens=p.turnRanges?.[rangeIndex]||p.canvasTurnEmitter;
         for(let j=0;j<3;j++){const k=p.indices[i+j]*8;vertices.push({x:(p.vertices[k]+mesh.modelOffset[0])*mesh.modelScale[0],y:(p.vertices[k+1]+mesh.modelOffset[1])*mesh.modelScale[1],z:(p.vertices[k+2]+mesh.modelOffset[2])*mesh.modelScale[2]});}
         if(side<0)[vertices[1],vertices[2]]=[vertices[2],vertices[1]];
+        const turnSide=p.canvasTurnEmitter?Math.sign(vertices[0].y):(lens?.side||0)*side;
         const glass=Number.isFinite(glassLimit)&&p.vertices[p.indices[i]*8]<glassLimit;
         let brakeLight=p.brakeLight;
         if(brakeLight?.sampleEmission){
@@ -192,7 +193,7 @@
          const strength=brakeLight.sampleEmission((v[a+1]+v[b+1]+v[c+1])/3,(v[a+2]+v[b+2]+v[c+2])/3);
          brakeLight={...brakeLight,tint:[.37,.025,.035].map((base,k)=>base+(brakeLight.tint[k]-base)*strength)};
         }
-        faces.push({vertices,fill,material:glass?'glass':material,...(p.drl?{drl:true}:{}),...(lens?.side?{turnSide:lens.side*side,turnPart:lens.part,turnStage:lens.stage}:{}),...(lens?.bulb?{turnFill:bulbFaceFill(p,i,lens.bulb)}:{}),...(brakeLight?{brakeLight}:{}),...(p.wheel?{wheel:p.wheel}:{})});
+        faces.push({vertices,fill,material:glass?'glass':material,...(p.drl?{drl:true}:{}),...(turnSide?{turnSide,turnPart:lens.part,turnStage:lens.stage}:{}),...(lens?.bulb?{turnFill:bulbFaceFill(p,i,lens.bulb)}:{}),...(brakeLight?{brakeLight}:{}),...(p.wheel?{wheel:p.wheel}:{})});
        }
       }
       fallback={faces};
