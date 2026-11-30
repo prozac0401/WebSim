@@ -37,6 +37,8 @@ for(const [label,list] of [
 ]){const group=document.createElement('optgroup');group.label=label;list.forEach(c=>group.append(new Option(c.name+' · '+(c.lengthM/1000).toFixed(3)+' km',c.id)));if(list.length)$('circuit').append(group);}
 const query = new URLSearchParams(window.location.search);
 const requestedCircuit = query.get('circuit');
+const stockLink = requestedCircuit === 'de-20832';
+if(stockLink){$('budget').value='0';$('budget').disabled=true;}
 const LANE_NAMES = Object.freeze({left:'왼쪽',middle:'가운데',right:'오른쪽'});
 if(query.get('timing')==='btg') $('tourist-repeat').value='gate';
 if(['1','3','5'].includes(query.get('laps'))) $('laps').value=query.get('laps');
@@ -65,6 +67,7 @@ async function experiment(note){
   if(version!==experimentVersion)return;
  }
  $('reset').disabled=false;
+ if(stockLink)$('budget').value='0';
  generation=1;stockRun=1;history=[];$('seed').value=seedValue();
  population=E.createPopulation({vehicleId:$('vehicle-model').value,count:paidPopulationSize,seed:seedValue(),budget:Number($('budget').value)});
  updateModeControls();
