@@ -443,7 +443,7 @@
       const bakedGround=race.track.id==='de-20832' && this.elevationScale===1 &&
         root.NordschleifeTerrainMesh && root.CircuitTerrain && root.TrackEnvironment;
       this.pits=bakedGround?null:root.PitFacilities?.build(this.displayTrack,pitData)||null;
-      this.environment=root.TrackEnvironment?.build(this.displayTrack,race.track.id,undefined,{excludeTree:(x,y,r)=>this.pits?.contains(x,y,r)})||null;
+      this.environment=root.TrackEnvironment?.build(this.displayTrack,race.track.id,undefined,{forestGeometry:!bakedGround,guardrailGeometry:!bakedGround,excludeTree:(x,y,r)=>this.pits?.contains(x,y,r)})||null;
       this._makeContextGround();
       // Pit footprints help build the terrain. Seat the final foundations on its actual faces.
       if(this.terrainGeometry && root.PitFacilities && pitData){
@@ -481,10 +481,12 @@
       this._sceneryOverviewFaces=this._sceneryFollowFaces?.filter(f=>f.kind!=='tree-shadow');
       const boards=root.TracksideBoards||(typeof require==='function'?require('./trackside-boards.js'):null);
       this.tracksideBoards=boards&&this.roadGeometry&&this.environment?boards.build({...this.roadGeometry,length:this.roadSourceTrack.centerlineLength||this.roadSourceTrack.length},metadata,{groundHeight:this.environment.groundHeight,roadDistance:this.environment.roadDistance,roadClearance:this.environment.clearanceM}):null;
+      const nordProps=root.NordschleifeTrackside||(typeof require==='function'?require('./nordschleife-trackside.js'):null);
+      this.nordTrackside=nordProps?.build(this.displayTrack,this.roadGeometry,this.environment?.groundHeight);
       this._staticWorldScene=metadata?{
         spatialLOD:true,
         terrainGrid:this.terrainGeometry?{...this.terrainGeometry.grid,minX:this.terrainGeometry.bounds.minX,minY:this.terrainGeometry.bounds.minY}:null,
-        faces:[...this.contextGround,...(this._sceneryFollowFaces||[]),...this.roadFaces,...(this.pits?.faces||[]),...(this.tracksideBoards?.faces||[]),...(this.entryScene?.faces||[])]
+        faces:[...this.contextGround,...(this._sceneryFollowFaces||[]),...this.roadFaces,...(this.pits?.faces||[]),...(this.tracksideBoards?.faces||[]),...(this.nordTrackside?.faces||[]),...(this.entryScene?.faces||[])]
       }:null;
     }
     _isFollowView(){return this.mode==='follow'||this.mode==='follow-classic';}
@@ -817,7 +819,19 @@
       const roadFill=edgeStyle?.roadSurfaceColor||'#465250';
       const curbColor=s=>{const stripe=Math.floor(s/(edgeStyle?.curbBlockLengthM||8))%2;return edgeStyle?.curbColors?edgeStyle.curbColors[stripe?1:0]:stripe?(track.id==='spa'?'#dec847':'#f0ecdf'):'#ba6759';};
       const blend=(inner,outer,t)=>point(inner.x+(outer.x-inner.x)*t,inner.y+(outer.y-inner.y)*t,inner.z+(outer.z-inner.z)*t);
-      const addEdge=(a,b,side,endS)=>{
+      const addEdge=(a,b,side,endS,split=true)=>{
+        if(split){
+          const cuts=edgeStyle?.splits(a.s,endS,side)||[];
+          if(cuts.length){
+            let previous=a;
+            for(const s of [...cuts,endS]){
+              const fraction=(s-a.s)/(endS-a.s),next=s===endS?b:{s};
+              if(next!==b)for(const key of ['left','right','outerLeft','outerRight'])next[key]=blend(a[key],b[key],fraction);
+              addEdge(previous,next,side,s,false);previous=next;
+            }
+            return;
+          }
+        }
         const left=side==='left',innerA=left?a.left:a.right,innerB=left?b.left:b.right,outerA=left?a.outerLeft:a.outerRight,outerB=left?b.outerLeft:b.outerRight;
         const face=(iA,iB,oA,oB,fill,kind)=>{
           const strip={vertices:left?[oA,oB,iB,iA]:[iA,iB,oB,oA],fill,road:true};
@@ -833,11 +847,12 @@
         }else if(style==='curb'&&edgeStyle?.splitCurbBlocks){
           // Paint block boundaries along the existing longitudinal edges. No
           // extra centreline sampling moves the asphalt or terrain boundary.
-          const block=edgeStyle.curbBlockLengthM,span=endS-a.s,cuts=[];
-          for(let s=(Math.floor(a.s/block)+1)*block;s<endS-1e-9;s+=block)cuts.push((s-a.s)/span);
+          const band=edgeStyle.bandAt((a.s+endS)*.5,side),block=band?.blockLengthM||edgeStyle.curbBlockLengthM,origin=band?.redBlockStartM||0,span=endS-a.s,cuts=[];
+          for(let s=origin+(Math.floor((a.s-origin+1e-9)/block)+1)*block;s<endS-1e-9;s+=block)cuts.push((s-a.s)/span);
           cuts.push(1);let start=0,iA=innerA,oA=outerA;
           for(const end of cuts){const iB=end===1?innerB:blend(innerA,innerB,end),oB=end===1?outerB:blend(outerA,outerB,end);
-            face(iA,iB,oA,oB,curbColor(a.s+span*(start+end)*.5));start=end;iA=iB;oA=oB;
+            const middle=a.s+span*(start+end)*.5,index=((Math.floor((middle-origin)/block)%2)+2)%2;
+            face(iA,iB,oA,oB,band&&edgeStyle.curbColors?edgeStyle.curbColors[index]:curbColor(middle));start=end;iA=iB;oA=oB;
           }
         }else if(style==='asphalt')face(innerA,innerB,outerA,outerB,roadFill,'road-asphalt-edge');
         else face(innerA,innerB,outerA,outerB,style==='grass'?'#829569':curbColor(a.s));
@@ -880,7 +895,7 @@
           baked=root.NordschleifeTerrainMesh;
           if(!baked && typeof require==='function') baked=require('./data/terrain/de-20832-mesh.js');
         }
-        this.terrainGeometry=baked?root.CircuitTerrain.unpack(baked):root.CircuitTerrain.build(this.displayTrack,this.roadEdges,options);
+        this.terrainGeometry=baked?root.CircuitTerrain.unpack(baked,root.TrackEnvironmentData?.[this.displayTrack.id]?.railGrades):root.CircuitTerrain.build(this.displayTrack,this.roadEdges,options);
         this.contextGround=this.terrainGeometry.faces;
         const groundColor=this.roadEdgeStyle?.defaultGroundColor;
         const landCoverColor=this.environment?.baseTerrainColor;
@@ -1379,6 +1394,7 @@
       // camera frustum rather than appearing abruptly at a 440 m radius.
       this._queueWorldFaces(this.pits?.faces,camera,queue,true);
       this._queueWorldFaces(this.tracksideBoards?.faces,camera,queue);
+      this._queueWorldFaces(this.nordTrackside?.faces,camera,queue);
       this._queueWorldFaces(this.entryScene?.faces,camera,queue);
       }
       if(this.entryScene){

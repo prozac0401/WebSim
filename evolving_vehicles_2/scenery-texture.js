@@ -76,6 +76,48 @@
     return {size, pixels};
   }
 
+  // The road samples RG only. BA holds two original foliage silhouettes so
+  // trees can use depth-tested cutouts in the existing opaque world batch.
+  function paintFoliage(pixels) {
+    const {noise,field}=fields(0x6b2743b1),leaf=field(62,79),twigs=field(23,32);
+    for(let variety=0;variety<2;variety++){
+      const lobes=[];
+      if(!variety){
+        for(let i=0;i<66;i++){
+          const t=(noise()+1)*Math.PI,r=Math.sqrt((noise()+1)*.5);
+          lobes.push([.5+Math.cos(t)*r*.32,.62+Math.sin(t)*r*.25,.084+.038*noise(),.09+.036*noise(),noise()]);
+        }
+      }else{
+        // Branch fans taper upwards and leave small windows between tiers.
+        for(let i=0;i<11;i++){
+          const y=.20+i*.067,w=.37*(1-i/13);
+          for(let j=-3;j<=3;j++)lobes.push([.49+j*w/3+.016*noise(),y+.045*(1-Math.abs(j)/3)+.012*noise(),.043+w*.18,.047+.015*noise(),noise()]);
+        }
+      }
+      const half=size/2,tones=new Float32Array(size*half).fill(-1),edges=new Float32Array(size*half).fill(-8);
+      // Rasterise each lobe only within its bounds, once at atlas creation.
+      for(const [cx,cy,rx,ry,shade] of lobes){
+        const x0=Math.max(0,Math.floor((cx-rx*1.38)*half)),x1=Math.min(half-1,Math.ceil((cx+rx*1.38)*half));
+        const y0=Math.max(0,Math.floor((cy-ry*1.38)*size)),y1=Math.min(size-1,Math.ceil((cy+ry*1.38)*size));
+        for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
+          const j=y*half+x,i=y*size+variety*half+x;
+          const ax=((x+.5)/half-cx)/rx,ay=((y+.5)/size-cy)/ry;
+          const body=1-ax*ax-ay*ay+.22*twigs[i]+.15*leaf[i];
+          edges[j]=Math.max(edges[j],body);
+          if(body>0)tones[j]=Math.max(tones[j],.43+.14*body-.09*ax+.10*ay+.15*shade);
+        }
+      }
+      for(let y=0;y<size;y++)for(let x=0;x<half;x++){
+        const i=y*size+variety*half+x,j=y*half+x,u=(x+.5)/half,v=(y+.5)/size;
+        const dx=u-(.5+.022*Math.sin(6*v+variety)*v),trunk=v<.82&&Math.abs(dx)<.028*(1-v*.84);
+        const light=tones[j],edge=edges[j];
+        const k=i*4;
+        // Most shadows retain visible midtone detail at the game's sunset.
+        pixels[k+2]=byte((light>=0?light+.14*twigs[i]+.14*leaf[i]+.036*noise():trunk?.235:.37)*255);
+        pixels[k+3]=trunk?255:byte(128+edge*550);
+      }
+    }
+  }
   function makeAsphalt() {
     const {noise, field} = fields(0xc09a4af3);
     const binder = field(5, 5), aggregate = field(52, 58), grit = field(116, 109);
@@ -113,6 +155,7 @@
       pixels[k] = byte(pixels[k] - dryBias);
       pixels[k + 1] = byte(pixels[k + 1] - filmBias);
     }
+    paintFoliage(pixels);
     return {size, pixels};
   }
   const api = {

@@ -405,7 +405,7 @@
     return { faces, bounds, grid: { cell, columns: nx, rows: ny }, sampleHeight, heightAt: sampleHeight, sampleBaseHeight, roadHeight, stats,
       classification: 'illustrative road-constrained terrain envelope; not surveyed terrain or mapped retaining walls', clearanceM: CLEARANCE };
   }
-  function unpack(mesh) {
+  function unpack(mesh,railGrades) {
     if(mesh?.version!==1 || mesh.encoding!=='base64-le' || !Number.isInteger(mesh.vertexCount) || mesh.vertexCount>65536 ||
       !Number.isInteger(mesh.triangleCount) || mesh.triangleCount>500000 || !Array.isArray(mesh.faceRuns))
       throw new TypeError('Invalid packed terrain header.');
@@ -416,6 +416,10 @@
     }
     const xyz=bytes(mesh.positionsF64,mesh.vertexCount*24),indices=bytes(mesh.indicesU16,mesh.triangleCount*6);
     const vertices=Array.from({length:mesh.vertexCount},(_,i)=>point(xyz.getFloat64(i*24,true),xyz.getFloat64(i*24+8,true),xyz.getFloat64(i*24+16,true)));
+    if(railGrades?.meshSha256===mesh.source?.meshSha256 && Array.isArray(railGrades?.shoulderCuts)){
+      const cuts=railGrades.shoulderCuts;
+      for(let i=0;i<cuts.length;i+=2)vertices[cuts[i]].z-=.01*cuts[i+1];
+    }
     const cell = mesh.grid.cell, index = spatial(cell);
     const sampleBounds = new Float64Array(mesh.triangleCount * 4);
     const faces=[], colors={'context-ground':'#829569','terrain-bank':'#829569','terrain-underlay':'#77845e','terrain-boundary':'#71825d','terrain-base':'#71825d'};

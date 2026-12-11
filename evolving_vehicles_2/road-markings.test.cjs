@@ -39,6 +39,30 @@ test('Nordschleife concrete lanes and fan artwork share the graded asphalt mesh'
    assert.equal(materials.materialFor(face),materials.materialFor({kind:'road-asphalt'}));
    for(const p of face.vertices)assert.ok(Math.abs(p.z-height(faces[face.panelIndex],p.x,p.y))<1e-7);
  }
+ const artById=new Map(art.map(rule=>[rule.id,rule]));
+ const survey=data.sources.find(source=>source.id==='rlp-dop20-paint-survey');
+ // Fix both the longitudinal origin (T13, not BTG) and the sign of the lateral axis.
+ const projection=track.projection,k=projection.metresPerDegree,kx=k*Math.cos(projection.latitudeRad);
+ for(const rule of art){
+   const [lon,lat]=rule.sourceAnchor,bbox=new URL(survey.reviewViews[rule.sourceView]).searchParams.get('BBOX').split(',').map(Number);
+   assert.ok(lon>=bbox[0]&&lon<=bbox[2]&&lat>=bbox[1]&&lat<=bbox[3],rule.id+' inside cited orthophoto');
+   const x=((lon-projection.origin[0])*kx-projection.offset.x)*projection.scale;
+   const y=(-(lat-projection.origin[1])*k-projection.offset.y)*projection.scale;
+   const p=road.sample(rule.atM);
+   assert.ok(Math.hypot(x-(p.x-Math.sin(p.angle)*rule.offsetM),y-(p.y+Math.cos(p.angle)*rule.offsetM))<.15,rule.id+' matches its surveyed centre');
+ }
+ assert.ok(art.some(r=>Math.abs(r.atM-1289.5)<1&&r.offsetM<-2),'small yellow ring on the left');
+ assert.ok(art.some(r=>Math.abs(r.atM-1321.9)<1&&Math.abs(r.offsetM)<.5),'separate white emblem near the centre');
+ assert.ok(art.some(r=>r.atM>5000&&r.atM<5500&&r.offsetM<0),'Adenauer Forst paint on the left');
+ for(const face of strokes){
+   const rule=artById.get(face.markingId),p=road.sample(rule.atM);
+   const bank=data.metadata.roadSurfaceSections.find(s=>rule.atM>s.startM&&rule.atM<s.endM);
+   if(!bank)continue;
+   for(const v of face.vertices){
+     const right=(v.x-p.x)*-Math.sin(p.angle)+(v.y-p.y)*Math.cos(p.angle);
+     assert.ok(right>bank.rightOffset+.05,rule.id+' stays on the dark asphalt outside the concrete panels');
+   }
+ }
  const sourceIds=new Set(data.sources.map(source=>source.id));
  for(const section of data.metadata.roadSurfaceSections){
    assert.ok(sourceIds.has(section.sourceId));
