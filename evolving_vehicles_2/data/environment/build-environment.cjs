@@ -18,6 +18,28 @@ for (const region of ['korea', 'overseas']) {
       collection.sources.push(relief.source);
       Object.assign(collection.metadata, { terrainReliefGrid: relief.terrainReliefGrid, terrainCrossSections: relief.terrainCrossSections });
     }
+    const forestPath = path.join(dir, id + '-forest.json');
+    if (fs.existsSync(forestPath)) {
+      const forest = JSON.parse(fs.readFileSync(forestPath, 'utf8'));
+      if (forest.circuitId !== id || forest.schema !== 1) throw Error('Invalid forest mesh for ' + id);
+      collection.forestMesh = forest.forestMesh;
+      collection.sources.push(forest.source);
+    }
+    const railsPath = path.join(dir, id + '-guardrails.json');
+    if (fs.existsSync(railsPath)) {
+      const rails = JSON.parse(fs.readFileSync(railsPath, 'utf8'));
+      if (rails.circuitId !== id || !rails.guardrails?.length) throw Error('Invalid guardrails for ' + id);
+      collection.guardrails = rails.guardrails;
+      collection.railGrades = rails.railGrades;
+      collection.sources.push(rails.source);
+    }
+    const fencesPath = path.join(dir, id + '-fences.json');
+    if (fs.existsSync(fencesPath)) {
+      const fences = JSON.parse(fs.readFileSync(fencesPath, 'utf8'));
+      if (fences.circuitId !== id || !fences.fences.length) throw Error('Invalid fence source for ' + id);
+      collection.tracksideFences = fences.fences;
+      collection.sources.push(fences.source);
+    }
     data[id] = collection;
   }
 }

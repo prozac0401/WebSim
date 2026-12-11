@@ -549,6 +549,70 @@
         rod(at(a,height*.12),at(b,height*.8),.009,'mesh');rod(at(a,height*.8),at(b,height*.12),.009,'mesh');
       }
     }
+    // A full lap has roughly forty kilometres of mapped Armco. Each sheet
+    // uses the renderer's height-relative metal ribs and cutouts.
+    // Existing short, detailed Armco installations on other circuits stay as-is.
+    if (data.guardrails && options.guardrailGeometry !== false) {
+      const rails = { ways:new Set(), panels:0, lengthM:0 };
+      const grades=data.railGrades, starts=new Map();let chain=0;
+      for(const seg of segments){starts.set(seg,chain);chain+=distance(seg.a,seg.b);}
+      function groundPoint(x,y,line){
+        let best=null,station=0;
+        for(const seg of candidates({minX:x,minY:y,maxX:x,maxY:y},32)){
+          const q=nearestOn(seg.a,seg.b,{x,y});
+          if(!best||q.distance<best.distance){best=q;station=starts.get(seg)+distance(seg.a,q);}
+        }
+        const soil=groundHeight(x,y);
+        if(!grades||!best)return {...point(x,y,soil),soil};
+        const pos=station/grades.spacingM,ii=Math.floor(pos),u=pos-ii,h=grades[line.side],n=h.length;
+        const z=best.z+.01*(h[ii%n]*(1-u)+h[(ii+1)%n]*u);
+        return {...point(x,y,z),soil,road:best,s:station,bridge:grades.bridges?.some(([lo,hi])=>station>=lo&&station<=hi)};
+      }
+      function emitRail(a,b,featureId,line,depth=0) {
+        const length=distance(a,b);
+        if(length<.02)return;
+        const margin=clearance+.10,mid=groundPoint((a.x+b.x)*.5,(a.y+b.y)*.5,line);
+        const blocked=candidates(bounds([a,b]),margin).some(s=>segmentDistance(a,b,s.a,s.b)<margin);
+        // A sphere enclosing the segment conservatively tests pit/apron and
+        // tourist merge footprints. Split only near those exclusions.
+        const reserved=options.excludeTree?.(mid.x,mid.y,length*.5+.12);
+        if((blocked||reserved)&&length<=2.5)return;
+        if(depth<10&&(length>26 || blocked || reserved ||
+          length>4 && (Math.abs(mid.z-(a.z+b.z)*.5)>.09||a.bridge!==b.bridge))) {
+          emitRail(a,mid,featureId,line,depth+1);emitRail(mid,b,featureId,line,depth+1);return;
+        }
+        if(blocked||reserved)return;
+        const padded=line.finish==='padded',lo=padded?.025:0,hi=padded?.98:.84;
+        addFace([point(a.x,a.y,a.z+lo),point(b.x,b.y,b.z+lo),
+          point(b.x,b.y,b.z+hi),point(a.x,a.y,a.z+hi)],line.color||'#abb8bf','guardrail',featureId,
+          {railProfile:'ribbon',railFinish:padded?'padded':'folded',barrierPart:'beam'});
+        // Fixed bridge abutments refer to the carried road. Give its barriers
+        // an actual deck edge over the void. Elsewhere a graded grass shoulder
+        // seats the feet where the coarse ground falls below the installation.
+        if(a.road&&b.road&&(mid.bridge||Math.max(a.z-a.soil,b.z-b.soil,mid.z-mid.soil)>.13)){
+          function footing(q){
+            const d=q.road.distance,dx=(q.x-q.road.x)/d,dy=(q.y-q.road.y)/d;
+            const radius=Math.min(d-.02,track.width*.5+Math.min(1.1,track.width*.065)+.025);
+            const outer=point(q.x+.16*dx,q.y+.16*dy,q.z-.025);
+            const inner=point(q.road.x+dx*radius,q.road.y+dy*radius,q.road.z-.055);
+            const toeX=q.x+.90*dx,toeY=q.y+.90*dy;
+            const toe=mid.bridge?point(outer.x,outer.y,outer.z-.48):point(toeX,toeY,Math.min(outer.z-.015,groundHeight(toeX,toeY)-.035));
+            return {inner,outer,toe};
+          }
+          const a0=footing(a),b0=footing(b);
+          addFace([a0.inner,b0.inner,b0.outer,a0.outer],mid.bridge?'#918c7e':'#829569','rail-footing',featureId,{footing:mid.bridge?'deck':'verge'});
+          addFace([a0.outer,b0.outer,b0.toe,a0.toe],mid.bridge?'#787a74':'#829569','rail-footing',featureId,{footing:mid.bridge?'deck-edge':'verge-slope'});
+        }
+        rails.panels++;rails.lengthM+=length;
+      }
+      for(const line of data.guardrails) {
+        const id='rail-'+line.way+'-'+line.part,linePoints=line.coordinates.map(project).map(q=>groundPoint(q.x,q.y,line));
+        const before=rails.panels;
+        for(let i=1;i<linePoints.length;i++)emitRail(linePoints[i-1],linePoints[i],id,line);
+        if(rails.panels>before)rails.ways.add(line.way);
+      }
+      stats.mappedGuardrails={ways:rails.ways.size,panels:rails.panels,lengthM:rails.lengthM};
+    }
     let featureOrder=0;
     for(const feature of data.features||[]) {
       const order=featureOrder++;
@@ -588,14 +652,16 @@
           terrain.push({vertices:t,fill:tint(color,kind==='gravel'?grain:1),kind,featureId,priority:-2,[PAINT_ORDER]:order});
         }
         if(!(kind==='forest'&&p.baseMaterial===true))for(const t of triangulate(outer))renderTriangle(t);
-        if(kind==='forest'&&p.trees!==false) {
+        if(kind==='forest'&&p.trees!==false&&!data.forestMesh) {
           const spacing=clamp(p.treeSpacing||19,12,35);let count=0;
           for(let x=b.minX+spacing*.5;x<b.maxX&&count<650;x+=spacing)for(let y=b.minY+spacing*.5;y<b.maxY&&count<650;y+=spacing){const q=point(x+(rng()-.5)*spacing*.65,y+(rng()-.5)*spacing*.65);if(inside(q,outer)&&!holes.some(r=>inside(q,r))){tree(q,p,featureId,rng);count++;}}
         }
       } else if(g.type==='LineString'&&kind==='catch-fence') {
         catchFence(g.coordinates.map(project),p,featureId);
       } else if(g.type==='LineString'&&kind==='guardrail'&&p.profile==='armco') {
-        armco(g.coordinates.map(project),p,featureId);
+        // The source collection retains the original eight survey samples.
+        // The full OSM set above includes those same ways at their real extent.
+        if(!data.guardrails)armco(g.coordinates.map(project),p,featureId);
       } else if(g.type==='LineString'&&kind==='safety-wall') {
         safetyWall(g.coordinates.map(project),p,featureId);
       } else if(g.type==='LineString'&&['retaining-wall','guardrail'].includes(kind)) {
@@ -630,6 +696,76 @@
           if(tree(p,properties,'illustrative-background-'+id+'-'+cluster,rng))indexTree(objects.at(-1));
         }
       }
+    }
+    if(data.tracksideFences){
+      const visibleWays=new Set();let panels=0,total=0;
+      for(const f of data.tracksideFences){
+        const line=f.coords.map(project);let chain=0;
+        for(let i=1;i<line.length;i++){
+          const a=line[i-1],b=line[i],len=distance(a,b);
+          if(len<.01)continue;
+          const n=Math.ceil(len/9),h=clamp(f.height,1.4,4);
+          for(let j=0;j<n;j++){
+            const at=k=>point(a.x+(b.x-a.x)*k/n,a.y+(b.y-a.y)*k/n);
+            const u=at(j),v=at(j+1);
+            if(candidates(bounds([u,v]),clearance+.35).some(s=>segmentDistance(u,v,s.a,s.b)<clearance+.35))continue;
+            u.z=groundHeight(u.x,u.y)-.08;v.z=groundHeight(v.x,v.y)-.08;
+            addFace([u,v,point(v.x,v.y,v.z+h),point(u.x,u.y,u.z+h)],'#6c7876','catch-fence',f.id,
+              {fencePart:'mesh',wireMesh:true,wireOrigin:chain+j*len/n,detail:1});
+            visibleWays.add(f.way);panels++;total+=len/n;
+          }
+          chain+=len;
+        }
+      }
+      stats.tracksideFences={ways:visibleWays.size,panels,lengthM:total};
+    }
+    if(data.forestMesh && options.forestGeometry!==false) {
+      const mesh=data.forestMesh, id='mapped-woodland-'+track.id;
+      const rng=seeded(id), start=faces.length;
+      const heights=[], crown=mesh.vertices.map(([x,y])=>{
+        const z=groundHeight(x,y);
+        // Tall stands vary over tens of metres. Adjacent triangles and walls
+        // share the same vertex including its crown height on sloping ground.
+        const h=16.5+2.7*Math.sin(x*.036+y*.022)+1.8*Math.sin(y*.071-x*.015)+rng()*3.8;
+        heights.push(z);return point(x,y,z+h*.32);
+      });
+      for(let i=0;i<mesh.triangles.length;i+=3){
+        const a=crown[mesh.triangles[i]],b=crown[mesh.triangles[i+1]],c=crown[mesh.triangles[i+2]];
+        const x=(a.x+b.x+c.x)/3,y=(a.y+b.y+c.y)/3;
+        addFace([a,b,c],tint('#446643',.97+.05*Math.sin(x*.021+y*.017)+.025*Math.sin(y*.09)),'forest-canopy',id);
+      }
+      for(let i=0;i<mesh.boundary.length;i+=2){
+        const u=mesh.boundary[i],v=mesh.boundary[i+1],a=crown[u],b=crown[v];
+        // Sink the skirt below intermediate ground samples to cover convex
+        // terrain between stations. The taller cutout fringe hides the roof.
+        const mid=groundHeight((a.x+b.x)/2,(a.y+b.y)/2);
+        const sink=1.2+Math.max(0,(heights[u]+heights[v])/2-mid);
+        const baseA=point(a.x,a.y,heights[u]-sink),baseB=point(b.x,b.y,heights[v]-sink);
+        const h=15+.9*Math.sin(a.x*.031)+1.8*Math.sin(a.y*.021);
+        addFace([baseA,baseB,point(b.x,b.y,baseB.z+h+sink),point(a.x,a.y,baseA.z+h+sink)],
+          tint('#476744',.98+.09*Math.sin(a.x*.035+a.y*.023)),'forest-edge',id,{foliage:7});
+      }
+      function standTree(x,y,roadside=false,low=false,maxRadius=Infinity,bankHeight=0){
+        const phase=rng()*Math.PI*2,r=bankHeight?maxRadius:Math.min(maxRadius,low?2.8+rng()*1.3:3.7+rng()*1.8),
+          h=bankHeight||(low?3.5+2*rng():roadside?9+5*rng():11+9*rng());
+        if(options.excludeTree?.(x,y,r+1))return;
+        const z=groundHeight(x,y),color=['#516a43','#60764a','#435e3b','#657546','#50683e'][Math.floor(rng()*5)];
+        // Two fixed crossed sheets, with depth-tested foliage and trunk
+        // silhouettes in the shared atlas, use four triangles per tree.
+        const slot=!roadside&&rng()<.25?1:0;
+        for(let i=0;i<2;i++){
+          const dx=Math.cos(phase+i*Math.PI/2)*r,dy=Math.sin(phase+i*Math.PI/2)*r;
+          const a=point(x-dx,y-dy,z-.18),b=point(x+dx,y+dy,z-.18);
+          addFace([a,b,point(b.x,b.y,z+h),point(a.x,a.y,z+h)],bankHeight?tint(color,.68):color,'tree',id,{foliage:6,atlasSlot:slot});
+        }
+        const o={kind:'tree',x,y,z,height:h,radius:r,featureId:id,individualPositionEstimated:true,illustrativeVegetation:false,...(roadside?{sourceId:mesh.rowSurvey.sourceId}: {}),...(bankHeight?{section:'exmuhle-bank'}:{})};
+        objects.push(o);groupsMap.get(key(Math.floor(x/CELL),Math.floor(y/CELL)))?.objects.push(o);
+        stats.trees++;stats.sourceTrees++;
+      }
+      for(const [x,y] of mesh.trees)standTree(x,y);
+      for(const [x,y,low,room] of mesh.roadsideRow||[])standTree(x,y,true,low,room);
+      for(const [x,y,r,h] of mesh.exmuhleBank||[])standTree(x,y,true,false,r,h);
+      stats.forestMesh={roofTriangles:mesh.triangles.length/3,edgePanels:mesh.boundary.length/2,faces:faces.length-start};
     }
     const conforming=conformTerrain(terrain,groundHeight);
     stats.terrain={sourceTriangles:conforming.sourceTriangles,conformingTriangles:conforming.faces.length,insertedBoundaryVertices:conforming.insertedBoundaryVertices,sharedVertices:conforming.sharedVertices};

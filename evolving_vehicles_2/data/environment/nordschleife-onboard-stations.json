@@ -1,0 +1,156 @@
+{
+  "source": "https://newstv.porsche.com/porschevideos/226767_en_3000000.mp4",
+  "method": "Trapezoidal integration of the instrument speed in km/h sampled at ~0.5 s, rescaled to 20,832 m (raw ~20,853 m). Stations describe the camera, not the object ahead. Uncertainty varies along the driving line.",
+  "frames": [
+    {
+      "timeS": 10,
+      "name": "T13",
+      "estimatedStationM": 117
+    },
+    {
+      "timeS": 30,
+      "name": "Hatzenbach",
+      "estimatedStationM": 1022
+    },
+    {
+      "timeS": 45,
+      "name": "Hocheichen",
+      "estimatedStationM": 1577
+    },
+    {
+      "timeS": 55,
+      "name": "Quiddelbacher-Hoehe",
+      "estimatedStationM": 2102
+    },
+    {
+      "timeS": 65,
+      "name": "Flugplatz",
+      "estimatedStationM": 2718
+    },
+    {
+      "timeS": 75,
+      "name": "Schwedenkreuz",
+      "estimatedStationM": 3444
+    },
+    {
+      "timeS": 83,
+      "name": "Aremberg",
+      "estimatedStationM": 3908
+    },
+    {
+      "timeS": 95,
+      "name": "Fuchsroehre",
+      "estimatedStationM": 4511
+    },
+    {
+      "timeS": 110,
+      "name": "Adenauer-Forst",
+      "estimatedStationM": 5305
+    },
+    {
+      "timeS": 120,
+      "name": "Metzgesfeld",
+      "estimatedStationM": 5744
+    },
+    {
+      "timeS": 133,
+      "name": "Kallenhard",
+      "estimatedStationM": 6388
+    },
+    {
+      "timeS": 155,
+      "name": "Wehrseifen",
+      "estimatedStationM": 7393
+    },
+    {
+      "timeS": 170,
+      "name": "Breidscheid",
+      "estimatedStationM": 7987
+    },
+    {
+      "timeS": 175,
+      "name": "Ex-Muehle",
+      "estimatedStationM": 8187
+    },
+    {
+      "timeS": 194,
+      "name": "Bergwerk",
+      "estimatedStationM": 9094
+    },
+    {
+      "timeS": 215,
+      "name": "Kesselchen",
+      "estimatedStationM": 10372
+    },
+    {
+      "timeS": 230,
+      "name": "Klostertal",
+      "estimatedStationM": 11336
+    },
+    {
+      "timeS": 250,
+      "name": "Karussell",
+      "estimatedStationM": 12144
+    },
+    {
+      "timeS": 270,
+      "name": "Hohe-Acht",
+      "estimatedStationM": 13072
+    },
+    {
+      "timeS": 280,
+      "name": "Wippermann",
+      "estimatedStationM": 13530
+    },
+    {
+      "timeS": 292,
+      "name": "Eschbach",
+      "estimatedStationM": 14070
+    },
+    {
+      "timeS": 299,
+      "name": "Bruennchen",
+      "estimatedStationM": 14349
+    },
+    {
+      "timeS": 308,
+      "name": "Eiskurve",
+      "estimatedStationM": 14714
+    },
+    {
+      "timeS": 324,
+      "name": "Pflanzgarten",
+      "estimatedStationM": 15470
+    },
+    {
+      "timeS": 336,
+      "name": "Stefan-Bellof-S",
+      "estimatedStationM": 16151
+    },
+    {
+      "timeS": 351,
+      "name": "Schwalbenschwanz",
+      "estimatedStationM": 16949
+    },
+    {
+      "timeS": 361,
+      "name": "Galgenkopf",
+      "estimatedStationM": 17364
+    },
+    {
+      "timeS": 385,
+      "name": "Doettinger-Hoehe",
+      "estimatedStationM": 18850
+    },
+    {
+      "timeS": 403,
+      "name": "Tiergarten",
+      "estimatedStationM": 20253
+    },
+    {
+      "timeS": 412,
+      "name": "Hohenrain",
+      "estimatedStationM": 20703
+    }
+  ]
+}

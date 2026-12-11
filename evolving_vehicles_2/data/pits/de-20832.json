@@ -79,6 +79,23 @@
         "Antoniusbuche bridge": "https://geo4.service24.rlp.de/wms/rp_dop20.fcgi?SERVICE=WMS&REQUEST=GetMap&VERSION=1.1.1&LAYERS=rp_dop20&STYLES=&SRS=EPSG%3A4326&FORMAT=image%2Fjpeg&WIDTH=640&HEIGHT=640&BBOX=6.9562084%2C50.3412116%2C6.9626916%2C50.3453484",
         "Tourist entry": "https://geo4.service24.rlp.de/wms/rp_dop20.fcgi?SERVICE=WMS&REQUEST=GetMap&VERSION=1.1.1&LAYERS=rp_dop20&STYLES=&SRS=EPSG%3A4326&FORMAT=image%2Fjpeg&WIDTH=640&HEIGHT=640&BBOX=6.9636184%2C50.3437316%2C6.9701016%2C50.3478684"
       }
+    },
+    {
+      "id": "dop20-t13-fixtures-2026",
+      "title": "LVermGeoRP DOP20 and Porsche 911 GT3 RS onboard, T13 and trackside buildings",
+      "url": "https://geo4.service24.rlp.de/wms/rp_dop20.fcgi?SERVICE=WMS&REQUEST=GetCapabilities",
+      "license": "dl-de/by-2-0",
+      "licenseUrl": "https://www.govdata.de/dl-de/by-2-0",
+      "attribution": "©GeoBasis-DE / LVermGeoRP 2026, dl-de/by-2-0, www.lvermgeo.rlp.de",
+      "onboard": "https://newstv.porsche.com/porschevideos/226767_en_3000000.mp4#t=6.5",
+      "views": {
+        "683134847": "https://geo4.service24.rlp.de/wms/rp_dop20.fcgi?SERVICE=WMS&REQUEST=GetMap&VERSION=1.1.1&LAYERS=rp_dop20&STYLES=&SRS=EPSG%3A4326&BBOX=6.972546999999999%2C50.374099720000004%2C6.973286999999999%2C50.374572580000006&WIDTH=300&HEIGHT=300&FORMAT=image%2Fjpeg",
+        "683156264": "https://geo4.service24.rlp.de/wms/rp_dop20.fcgi?SERVICE=WMS&REQUEST=GetMap&VERSION=1.1.1&LAYERS=rp_dop20&STYLES=&SRS=EPSG%3A4326&BBOX=6.992833275%2C50.35930972%2C6.993573275%2C50.35978258&WIDTH=300&HEIGHT=300&FORMAT=image%2Fjpeg",
+        "942951383": "https://geo4.service24.rlp.de/wms/rp_dop20.fcgi?SERVICE=WMS&REQUEST=GetMap&VERSION=1.1.1&LAYERS=rp_dop20&STYLES=&SRS=EPSG%3A4326&BBOX=6.994648124999999%2C50.376788344999994%2C6.995388125%2C50.377261204999996&WIDTH=300&HEIGHT=300&FORMAT=image%2Fjpeg",
+        "1467301164": "https://geo4.service24.rlp.de/wms/rp_dop20.fcgi?SERVICE=WMS&REQUEST=GetMap&VERSION=1.1.1&LAYERS=rp_dop20&STYLES=&SRS=EPSG%3A4326&BBOX=6.928342475%2C50.34328927%2C6.929082475%2C50.34376213&WIDTH=300&HEIGHT=300&FORMAT=image%2Fjpeg",
+        "1501045512": "https://geo4.service24.rlp.de/wms/rp_dop20.fcgi?SERVICE=WMS&REQUEST=GetMap&VERSION=1.1.1&LAYERS=rp_dop20&STYLES=&SRS=EPSG%3A4326&BBOX=6.9486757500000005%2C50.338363595000004%2C6.949415750000001%2C50.338836455000006&WIDTH=300&HEIGHT=300&FORMAT=image%2Fjpeg",
+        "T13": "https://geo4.service24.rlp.de/wms/rp_dop20.fcgi?SERVICE=WMS&REQUEST=GetMap&VERSION=1.1.1&LAYERS=rp_dop20&STYLES=&SRS=EPSG%3A4326&BBOX=6.94939%2C50.33768905%2C6.951490000000001%2C50.33903095&WIDTH=300&HEIGHT=300&FORMAT=image%2Fjpeg"
+      }
     }
   ],
   "metadata": {
@@ -101,37 +118,130 @@
       "geometry": {
         "type": "LineString",
         "coordinates": [
-          [6.9525902, 50.3381036],
-          [6.9524611, 50.3381438],
-          [6.9523634, 50.338173],
-          [6.952296, 50.3381829],
-          [6.9522112, 50.3381764],
-          [6.9521351, 50.3381624],
-          [6.9520405, 50.3381395],
-          [6.9519539, 50.3381145],
-          [6.9518305, 50.3380687],
-          [6.9514469, 50.3379113],
-          [6.9512209, 50.3378069],
-          [6.9511651, 50.3377809],
-          [6.951111, 50.3377744],
-          [6.9510494, 50.3377791],
-          [6.9509811, 50.3377967],
-          [6.9509182, 50.3378242],
-          [6.9507435, 50.3378984],
-          [6.9497719, 50.338413],
-          [6.9493465, 50.3387125],
-          [6.9492974, 50.3387328],
-          [6.9491855, 50.338821],
-          [6.948934, 50.3390341],
-          [6.9486935, 50.3392558],
-          [6.948676, 50.33927],
-          [6.9486561, 50.3392803],
-          [6.9486287, 50.3392884],
-          [6.9485942, 50.339294],
-          [6.9485581, 50.3392977],
-          [6.9485242, 50.3393013],
-          [6.9484959, 50.3393066],
-          [6.9484622, 50.3393143]
+          [
+            6.9525902,
+            50.3381036
+          ],
+          [
+            6.9524611,
+            50.3381438
+          ],
+          [
+            6.9523634,
+            50.338173
+          ],
+          [
+            6.952296,
+            50.3381829
+          ],
+          [
+            6.9522112,
+            50.3381764
+          ],
+          [
+            6.9521351,
+            50.3381624
+          ],
+          [
+            6.9520405,
+            50.3381395
+          ],
+          [
+            6.9519539,
+            50.3381145
+          ],
+          [
+            6.9518305,
+            50.3380687
+          ],
+          [
+            6.9514469,
+            50.3379113
+          ],
+          [
+            6.9512209,
+            50.3378069
+          ],
+          [
+            6.9511651,
+            50.3377809
+          ],
+          [
+            6.951111,
+            50.3377744
+          ],
+          [
+            6.9510494,
+            50.3377791
+          ],
+          [
+            6.9509811,
+            50.3377967
+          ],
+          [
+            6.9509182,
+            50.3378242
+          ],
+          [
+            6.9507435,
+            50.3378984
+          ],
+          [
+            6.9497719,
+            50.338413
+          ],
+          [
+            6.9493465,
+            50.3387125
+          ],
+          [
+            6.9492974,
+            50.3387328
+          ],
+          [
+            6.9491855,
+            50.338821
+          ],
+          [
+            6.948934,
+            50.3390341
+          ],
+          [
+            6.9486935,
+            50.3392558
+          ],
+          [
+            6.948676,
+            50.33927
+          ],
+          [
+            6.9486561,
+            50.3392803
+          ],
+          [
+            6.9486287,
+            50.3392884
+          ],
+          [
+            6.9485942,
+            50.339294
+          ],
+          [
+            6.9485581,
+            50.3392977
+          ],
+          [
+            6.9485242,
+            50.3393013
+          ],
+          [
+            6.9484959,
+            50.3393066
+          ],
+          [
+            6.9484622,
+            50.3393143
+          ]
         ]
       }
     },
@@ -156,15 +266,42 @@
         "type": "Polygon",
         "coordinates": [
           [
-            [6.9508659, 50.3372447],
-            [6.9508904, 50.3372606],
-            [6.9508403, 50.3372908],
-            [6.950878, 50.3373154],
-            [6.9508359, 50.3373444],
-            [6.9509023, 50.3373854],
-            [6.9512675, 50.3371468],
-            [6.9511501, 50.3370667],
-            [6.9508659, 50.3372447]
+            [
+              6.9508659,
+              50.3372447
+            ],
+            [
+              6.9508904,
+              50.3372606
+            ],
+            [
+              6.9508403,
+              50.3372908
+            ],
+            [
+              6.950878,
+              50.3373154
+            ],
+            [
+              6.9508359,
+              50.3373444
+            ],
+            [
+              6.9509023,
+              50.3373854
+            ],
+            [
+              6.9512675,
+              50.3371468
+            ],
+            [
+              6.9511501,
+              50.3370667
+            ],
+            [
+              6.9508659,
+              50.3372447
+            ]
           ]
         ]
       }
@@ -190,13 +327,34 @@
         "type": "Polygon",
         "coordinates": [
           [
-            [6.950866, 50.3373891],
-            [6.9510825, 50.3375124],
-            [6.9511634, 50.3374529],
-            [6.9509695, 50.3373415],
-            [6.9509023, 50.3373854],
-            [6.9508819, 50.3373728],
-            [6.950866, 50.3373891]
+            [
+              6.950866,
+              50.3373891
+            ],
+            [
+              6.9510825,
+              50.3375124
+            ],
+            [
+              6.9511634,
+              50.3374529
+            ],
+            [
+              6.9509695,
+              50.3373415
+            ],
+            [
+              6.9509023,
+              50.3373854
+            ],
+            [
+              6.9508819,
+              50.3373728
+            ],
+            [
+              6.950866,
+              50.3373891
+            ]
           ]
         ]
       }
@@ -222,11 +380,26 @@
         "type": "Polygon",
         "coordinates": [
           [
-            [6.951347, 50.3370018],
-            [6.9514816, 50.3371102],
-            [6.9518077, 50.3369452],
-            [6.951673, 50.3368368],
-            [6.951347, 50.3370018]
+            [
+              6.951347,
+              50.3370018
+            ],
+            [
+              6.9514816,
+              50.3371102
+            ],
+            [
+              6.9518077,
+              50.3369452
+            ],
+            [
+              6.951673,
+              50.3368368
+            ],
+            [
+              6.951347,
+              50.3370018
+            ]
           ]
         ]
       }
@@ -244,7 +417,7 @@
         "osmVersion": 4,
         "evidence": "Mapped footprint of Teichmann Racing. Walls, storey height and roof colours are simplified; no garage doors inferred.",
         "name": "Teichmann Racing",
-        "height": 6.0,
+        "height": 6,
         "roofColor": "#a0a5a1",
         "wallColor": "#c8c9c2"
       },
@@ -252,15 +425,42 @@
         "type": "Polygon",
         "coordinates": [
           [
-            [6.9477044, 50.3775323],
-            [6.9478841, 50.3777372],
-            [6.9485959, 50.3774832],
-            [6.9483919, 50.3772507],
-            [6.9478694, 50.3774371],
-            [6.9478435, 50.3774076],
-            [6.9477221, 50.3774509],
-            [6.9477723, 50.3775081],
-            [6.9477044, 50.3775323]
+            [
+              6.9477044,
+              50.3775323
+            ],
+            [
+              6.9478841,
+              50.3777372
+            ],
+            [
+              6.9485959,
+              50.3774832
+            ],
+            [
+              6.9483919,
+              50.3772507
+            ],
+            [
+              6.9478694,
+              50.3774371
+            ],
+            [
+              6.9478435,
+              50.3774076
+            ],
+            [
+              6.9477221,
+              50.3774509
+            ],
+            [
+              6.9477723,
+              50.3775081
+            ],
+            [
+              6.9477044,
+              50.3775323
+            ]
           ]
         ]
       }
@@ -286,11 +486,26 @@
         "type": "Polygon",
         "coordinates": [
           [
-            [6.950762, 50.3771842],
-            [6.9509014, 50.3771038],
-            [6.9507727, 50.3770234],
-            [6.9506761, 50.3770679],
-            [6.950762, 50.3771842]
+            [
+              6.950762,
+              50.3771842
+            ],
+            [
+              6.9509014,
+              50.3771038
+            ],
+            [
+              6.9507727,
+              50.3770234
+            ],
+            [
+              6.9506761,
+              50.3770679
+            ],
+            [
+              6.950762,
+              50.3771842
+            ]
           ]
         ]
       }
@@ -316,15 +531,42 @@
         "type": "Polygon",
         "coordinates": [
           [
-            [6.9491285, 50.3771436],
-            [6.9492201, 50.377217],
-            [6.9494497, 50.3771006],
-            [6.949358, 50.3770271],
-            [6.9493292, 50.3769689],
-            [6.9492093, 50.3770202],
-            [6.9490913, 50.3770596],
-            [6.9490616, 50.3770725],
-            [6.9491285, 50.3771436]
+            [
+              6.9491285,
+              50.3771436
+            ],
+            [
+              6.9492201,
+              50.377217
+            ],
+            [
+              6.9494497,
+              50.3771006
+            ],
+            [
+              6.949358,
+              50.3770271
+            ],
+            [
+              6.9493292,
+              50.3769689
+            ],
+            [
+              6.9492093,
+              50.3770202
+            ],
+            [
+              6.9490913,
+              50.3770596
+            ],
+            [
+              6.9490616,
+              50.3770725
+            ],
+            [
+              6.9491285,
+              50.3771436
+            ]
           ]
         ]
       }
@@ -350,11 +592,26 @@
         "type": "Polygon",
         "coordinates": [
           [
-            [6.9660265, 50.3465064],
-            [6.966151, 50.3463744],
-            [6.966341, 50.3464474],
-            [6.9662165, 50.3465794],
-            [6.9660265, 50.3465064]
+            [
+              6.9660265,
+              50.3465064
+            ],
+            [
+              6.966151,
+              50.3463744
+            ],
+            [
+              6.966341,
+              50.3464474
+            ],
+            [
+              6.9662165,
+              50.3465794
+            ],
+            [
+              6.9660265,
+              50.3465064
+            ]
           ]
         ]
       }
@@ -380,11 +637,26 @@
         "type": "Polygon",
         "coordinates": [
           [
-            [6.9753148, 50.3489825],
-            [6.9758153, 50.349109],
-            [6.9760306, 50.3487621],
-            [6.9755301, 50.3486356],
-            [6.9753148, 50.3489825]
+            [
+              6.9753148,
+              50.3489825
+            ],
+            [
+              6.9758153,
+              50.349109
+            ],
+            [
+              6.9760306,
+              50.3487621
+            ],
+            [
+              6.9755301,
+              50.3486356
+            ],
+            [
+              6.9753148,
+              50.3489825
+            ]
           ]
         ]
       }
@@ -410,25 +682,82 @@
         "type": "Polygon",
         "coordinates": [
           [
-            [6.9793601, 50.3502176],
-            [6.9796006, 50.3502772],
-            [6.9795832, 50.3503058],
-            [6.9797671, 50.3503513],
-            [6.9797845, 50.3503228],
-            [6.9800918, 50.3503989],
-            [6.9801861, 50.350244],
-            [6.9801093, 50.3502249],
-            [6.9802238, 50.3500368],
-            [6.979807, 50.3499335],
-            [6.9798314, 50.3498935],
-            [6.980086, 50.3499566],
-            [6.9801462, 50.3498576],
-            [6.9797337, 50.3497554],
-            [6.9796735, 50.3498544],
-            [6.9796783, 50.3498555],
-            [6.9796539, 50.3498956],
-            [6.9795688, 50.3498745],
-            [6.9793601, 50.3502176]
+            [
+              6.9793601,
+              50.3502176
+            ],
+            [
+              6.9796006,
+              50.3502772
+            ],
+            [
+              6.9795832,
+              50.3503058
+            ],
+            [
+              6.9797671,
+              50.3503513
+            ],
+            [
+              6.9797845,
+              50.3503228
+            ],
+            [
+              6.9800918,
+              50.3503989
+            ],
+            [
+              6.9801861,
+              50.350244
+            ],
+            [
+              6.9801093,
+              50.3502249
+            ],
+            [
+              6.9802238,
+              50.3500368
+            ],
+            [
+              6.979807,
+              50.3499335
+            ],
+            [
+              6.9798314,
+              50.3498935
+            ],
+            [
+              6.980086,
+              50.3499566
+            ],
+            [
+              6.9801462,
+              50.3498576
+            ],
+            [
+              6.9797337,
+              50.3497554
+            ],
+            [
+              6.9796735,
+              50.3498544
+            ],
+            [
+              6.9796783,
+              50.3498555
+            ],
+            [
+              6.9796539,
+              50.3498956
+            ],
+            [
+              6.9795688,
+              50.3498745
+            ],
+            [
+              6.9793601,
+              50.3502176
+            ]
           ]
         ]
       }
@@ -454,15 +783,42 @@
         "type": "Polygon",
         "coordinates": [
           [
-            [6.9786507, 50.3498569],
-            [6.9785207, 50.3500705],
-            [6.9786837, 50.3501109],
-            [6.9785881, 50.3502116],
-            [6.9787845, 50.3502603],
-            [6.9788503, 50.3501522],
-            [6.9790519, 50.3502021],
-            [6.9791819, 50.3499885],
-            [6.9786507, 50.3498569]
+            [
+              6.9786507,
+              50.3498569
+            ],
+            [
+              6.9785207,
+              50.3500705
+            ],
+            [
+              6.9786837,
+              50.3501109
+            ],
+            [
+              6.9785881,
+              50.3502116
+            ],
+            [
+              6.9787845,
+              50.3502603
+            ],
+            [
+              6.9788503,
+              50.3501522
+            ],
+            [
+              6.9790519,
+              50.3502021
+            ],
+            [
+              6.9791819,
+              50.3499885
+            ],
+            [
+              6.9786507,
+              50.3498569
+            ]
           ]
         ]
       }
@@ -488,15 +844,42 @@
         "type": "Polygon",
         "coordinates": [
           [
-            [6.9804074, 50.3509785],
-            [6.9806484, 50.3510393],
-            [6.9807612, 50.3508573],
-            [6.9802934, 50.3507392],
-            [6.9802456, 50.3508162],
-            [6.980231, 50.3508125],
-            [6.9801598, 50.3509274],
-            [6.9804014, 50.3509884],
-            [6.9804074, 50.3509785]
+            [
+              6.9804074,
+              50.3509785
+            ],
+            [
+              6.9806484,
+              50.3510393
+            ],
+            [
+              6.9807612,
+              50.3508573
+            ],
+            [
+              6.9802934,
+              50.3507392
+            ],
+            [
+              6.9802456,
+              50.3508162
+            ],
+            [
+              6.980231,
+              50.3508125
+            ],
+            [
+              6.9801598,
+              50.3509274
+            ],
+            [
+              6.9804014,
+              50.3509884
+            ],
+            [
+              6.9804074,
+              50.3509785
+            ]
           ]
         ]
       }
@@ -522,11 +905,26 @@
         "type": "Polygon",
         "coordinates": [
           [
-            [7.0055713, 50.3709783],
-            [7.005635, 50.3709505],
-            [7.005607, 50.3709244],
-            [7.0055433, 50.3709523],
-            [7.0055713, 50.3709783]
+            [
+              7.0055713,
+              50.3709783
+            ],
+            [
+              7.005635,
+              50.3709505
+            ],
+            [
+              7.005607,
+              50.3709244
+            ],
+            [
+              7.0055433,
+              50.3709523
+            ],
+            [
+              7.0055713,
+              50.3709783
+            ]
           ]
         ]
       }
@@ -546,13 +944,19 @@
         "axisSourceUrl": "https://www.openstreetmap.org/way/41795617",
         "axisSourceVersion": 5,
         "deckWidth": 6.82,
-        "deckClearance": 5.0
+        "deckClearance": 5
       },
       "geometry": {
         "type": "LineString",
         "coordinates": [
-          [6.9212069, 50.3587223],
-          [6.9213905, 50.3584172]
+          [
+            6.9212069,
+            50.3587223
+          ],
+          [
+            6.9213905,
+            50.3584172
+          ]
         ]
       }
     },
@@ -571,13 +975,504 @@
         "axisSourceUrl": "https://www.openstreetmap.org/way/29898554",
         "axisSourceVersion": 8,
         "deckWidth": 5.83,
-        "deckClearance": 5.0
+        "deckClearance": 5
       },
       "geometry": {
         "type": "LineString",
         "coordinates": [
-          [6.9599658, 50.3436787],
-          [6.9604685, 50.3431959]
+          [
+            6.9599658,
+            50.3436787
+          ],
+          [
+            6.9604685,
+            50.3431959
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "t13-open-stand-1",
+      "properties": {
+        "kind": "grandstand",
+        "sourceId": "osm-nordschleife-surroundings",
+        "osmUrl": "https://www.openstreetmap.org/way/34435441",
+        "osmVersion": 7,
+        "referenceSourceIds": [
+          "dop20-t13-fixtures-2026"
+        ],
+        "evidence": "One of five stepped blocks from the mapped T13 bleachers footprint. The October 2022 onboard shows an open tiered bank behind the advertising wall. Rows, neutral seat colours and rise are visual approximations; later solar additions are not modelled.",
+        "frontEdge": 0,
+        "height": 6.4,
+        "rows": 11,
+        "seatingHeight": 6,
+        "foundationDepth": 1.1,
+        "canopy": false,
+        "frontSlabDepth": 0.8,
+        "concourseDepth": 0.7,
+        "lowerSeatColor": "#b39c91",
+        "upperSeatColor": "#a4a1a0"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              6.9509152,
+              50.3379751
+            ],
+            [
+              6.9506745,
+              50.3381085
+            ],
+            [
+              6.9507985,
+              50.3381996
+            ],
+            [
+              6.9510391,
+              50.3380662
+            ],
+            [
+              6.9509152,
+              50.3379751
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "t13-open-stand-2",
+      "properties": {
+        "kind": "grandstand",
+        "sourceId": "osm-nordschleife-surroundings",
+        "osmUrl": "https://www.openstreetmap.org/way/34435441",
+        "osmVersion": 7,
+        "referenceSourceIds": [
+          "dop20-t13-fixtures-2026"
+        ],
+        "evidence": "One of five stepped blocks from the mapped T13 bleachers footprint. The October 2022 onboard shows an open tiered bank behind the advertising wall. Rows, neutral seat colours and rise are visual approximations; later solar additions are not modelled.",
+        "frontEdge": 0,
+        "height": 6.4,
+        "rows": 11,
+        "seatingHeight": 6,
+        "foundationDepth": 1.1,
+        "canopy": false,
+        "frontSlabDepth": 0.8,
+        "concourseDepth": 0.7,
+        "lowerSeatColor": "#b39c91",
+        "upperSeatColor": "#a4a1a0"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              6.9506811,
+              50.3381134
+            ],
+            [
+              6.9504299,
+              50.3382527
+            ],
+            [
+              6.9505535,
+              50.3383435
+            ],
+            [
+              6.9508048,
+              50.3382042
+            ],
+            [
+              6.9506811,
+              50.3381134
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "t13-open-stand-3",
+      "properties": {
+        "kind": "grandstand",
+        "sourceId": "osm-nordschleife-surroundings",
+        "osmUrl": "https://www.openstreetmap.org/way/34435441",
+        "osmVersion": 7,
+        "referenceSourceIds": [
+          "dop20-t13-fixtures-2026"
+        ],
+        "evidence": "One of five stepped blocks from the mapped T13 bleachers footprint. The October 2022 onboard shows an open tiered bank behind the advertising wall. Rows, neutral seat colours and rise are visual approximations; later solar additions are not modelled.",
+        "frontEdge": 0,
+        "height": 6.4,
+        "rows": 11,
+        "seatingHeight": 6,
+        "foundationDepth": 1.1,
+        "canopy": false,
+        "frontSlabDepth": 0.8,
+        "concourseDepth": 0.7,
+        "lowerSeatColor": "#b39c91",
+        "upperSeatColor": "#a4a1a0"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              6.9504377,
+              50.3382584
+            ],
+            [
+              6.9502017,
+              50.3383893
+            ],
+            [
+              6.9503237,
+              50.3384789
+            ],
+            [
+              6.9505597,
+              50.338348
+            ],
+            [
+              6.9504377,
+              50.3382584
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "t13-open-stand-4",
+      "properties": {
+        "kind": "grandstand",
+        "sourceId": "osm-nordschleife-surroundings",
+        "osmUrl": "https://www.openstreetmap.org/way/34435441",
+        "osmVersion": 7,
+        "referenceSourceIds": [
+          "dop20-t13-fixtures-2026"
+        ],
+        "evidence": "One of five stepped blocks from the mapped T13 bleachers footprint. The October 2022 onboard shows an open tiered bank behind the advertising wall. Rows, neutral seat colours and rise are visual approximations; later solar additions are not modelled.",
+        "frontEdge": 0,
+        "height": 6.4,
+        "rows": 11,
+        "seatingHeight": 6,
+        "foundationDepth": 1.1,
+        "canopy": false,
+        "frontSlabDepth": 0.8,
+        "concourseDepth": 0.7,
+        "lowerSeatColor": "#b39c91",
+        "upperSeatColor": "#a4a1a0"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              6.9502077,
+              50.3383937
+            ],
+            [
+              6.9499697,
+              50.3385256
+            ],
+            [
+              6.9500928,
+              50.3386164
+            ],
+            [
+              6.950331,
+              50.3384843
+            ],
+            [
+              6.9502077,
+              50.3383937
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "t13-open-stand-5",
+      "properties": {
+        "kind": "grandstand",
+        "sourceId": "osm-nordschleife-surroundings",
+        "osmUrl": "https://www.openstreetmap.org/way/34435441",
+        "osmVersion": 7,
+        "referenceSourceIds": [
+          "dop20-t13-fixtures-2026"
+        ],
+        "evidence": "One of five stepped blocks from the mapped T13 bleachers footprint. The October 2022 onboard shows an open tiered bank behind the advertising wall. Rows, neutral seat colours and rise are visual approximations; later solar additions are not modelled.",
+        "frontEdge": 0,
+        "height": 6.4,
+        "rows": 11,
+        "seatingHeight": 6,
+        "foundationDepth": 1.1,
+        "canopy": false,
+        "frontSlabDepth": 0.8,
+        "concourseDepth": 0.7,
+        "lowerSeatColor": "#b39c91",
+        "upperSeatColor": "#a4a1a0"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              6.9499782,
+              50.3385318
+            ],
+            [
+              6.9497321,
+              50.3386682
+            ],
+            [
+              6.9498573,
+              50.3387602
+            ],
+            [
+              6.9501031,
+              50.338624
+            ],
+            [
+              6.9499782,
+              50.3385318
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "trackside-building-1501045512",
+      "properties": {
+        "kind": "pit-building",
+        "sourceId": "osm-nordschleife-surroundings",
+        "osmUrl": "https://www.openstreetmap.org/way/1501045512",
+        "osmVersion": 1,
+        "referenceSourceIds": [
+          "dop20-t13-fixtures-2026"
+        ],
+        "evidence": "Mapped small building footprint. Flat roof and simple walls are approximations; operation, occupation and dimensions above ground are unconfirmed.",
+        "height": 3.6,
+        "wallColor": "#b8b8aa",
+        "roofColor": "#656b68",
+        "windowBand": true,
+        "garageEdge": 1
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              6.9489754,
+              50.3386209
+            ],
+            [
+              6.9490414,
+              50.3386482
+            ],
+            [
+              6.9491146,
+              50.3385788
+            ],
+            [
+              6.9490516,
+              50.3385522
+            ],
+            [
+              6.9489754,
+              50.3386209
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "trackside-building-1467301164",
+      "properties": {
+        "kind": "pit-building",
+        "sourceId": "osm-nordschleife-surroundings",
+        "osmUrl": "https://www.openstreetmap.org/way/1467301164",
+        "osmVersion": 1,
+        "referenceSourceIds": [
+          "dop20-t13-fixtures-2026"
+        ],
+        "evidence": "Mapped small building footprint. Flat roof and simple walls are approximations; operation, occupation and dimensions above ground are unconfirmed.",
+        "height": 2.7,
+        "wallColor": "#adb0a0",
+        "roofColor": "#656b68",
+        "windowBand": false,
+        "garageEdge": 3
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              6.9286749,
+              50.3435372
+            ],
+            [
+              6.9287127,
+              50.3435523
+            ],
+            [
+              6.92875,
+              50.3435142
+            ],
+            [
+              6.9287123,
+              50.3434991
+            ],
+            [
+              6.9286749,
+              50.3435372
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "trackside-building-683134847",
+      "properties": {
+        "kind": "pit-building",
+        "sourceId": "osm-nordschleife-surroundings",
+        "osmUrl": "https://www.openstreetmap.org/way/683134847",
+        "osmVersion": 1,
+        "referenceSourceIds": [
+          "dop20-t13-fixtures-2026"
+        ],
+        "evidence": "Mapped small building footprint. Flat roof and simple walls are approximations; operation, occupation and dimensions above ground are unconfirmed.",
+        "height": 2.7,
+        "wallColor": "#adb0a0",
+        "roofColor": "#656b68",
+        "windowBand": false,
+        "garageEdge": 3
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              6.9728878,
+              50.3743284
+            ],
+            [
+              6.9728952,
+              50.3743508
+            ],
+            [
+              6.9729462,
+              50.3743439
+            ],
+            [
+              6.9729388,
+              50.3743215
+            ],
+            [
+              6.9728878,
+              50.3743284
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "trackside-building-942951383",
+      "properties": {
+        "kind": "pit-building",
+        "sourceId": "osm-nordschleife-surroundings",
+        "osmUrl": "https://www.openstreetmap.org/way/942951383",
+        "osmVersion": 1,
+        "referenceSourceIds": [
+          "dop20-t13-fixtures-2026"
+        ],
+        "evidence": "Mapped small building footprint. Flat roof and simple walls are approximations; operation, occupation and dimensions above ground are unconfirmed.",
+        "height": 2.7,
+        "wallColor": "#adb0a0",
+        "roofColor": "#656b68",
+        "windowBand": false,
+        "garageEdge": 2
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              6.9949921,
+              50.3770373
+            ],
+            [
+              6.9950409,
+              50.3770397
+            ],
+            [
+              6.9950442,
+              50.3770122
+            ],
+            [
+              6.9949953,
+              50.3770099
+            ],
+            [
+              6.9949921,
+              50.3770373
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "trackside-building-683156264",
+      "properties": {
+        "kind": "pit-building",
+        "sourceId": "osm-nordschleife-surroundings",
+        "osmUrl": "https://www.openstreetmap.org/way/683156264",
+        "osmVersion": 1,
+        "referenceSourceIds": [
+          "dop20-t13-fixtures-2026"
+        ],
+        "evidence": "Mapped small building footprint. Flat roof and simple walls are approximations; operation, occupation and dimensions above ground are unconfirmed.",
+        "height": 2.7,
+        "wallColor": "#adb0a0",
+        "roofColor": "#656b68",
+        "windowBand": false,
+        "garageEdge": 0
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              6.9931676,
+              50.3595557
+            ],
+            [
+              6.9932143,
+              50.3595698
+            ],
+            [
+              6.9932389,
+              50.3595366
+            ],
+            [
+              6.9931923,
+              50.3595225
+            ],
+            [
+              6.9931676,
+              50.3595557
+            ]
+          ]
         ]
       }
     }

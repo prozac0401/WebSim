@@ -97,8 +97,13 @@ function prepareRace(note,keepWatch=false,continuation=false){
  const c=currentCircuit();$('tourist-lane-field').hidden=!race.entryRoute;$('circuit-quick').value=c.id;$('circuit-title').textContent=c.name;
  $('eau-rouge').hidden=c.id!=='spa';['overview','follow','follow-classic','top','eau-rouge','pits'].forEach(id=>$(id).setAttribute('aria-pressed',String(id===camera)));
  const env=window.TrackEnvironmentData?.[c.id];
- $('environment-note').replaceChildren(document.createTextNode(c.id==='de-20832'?'도로와 산비탈 높이는 라인란트팔츠 주정부의 1 m 지형 자료를 사용합니다. 숲·초지와 시설은 지도 및 항공사진을 참고했으며 개별 수목 배치는 추정입니다. ':env?.features?.length?'주변 환경: 사진·지도에서 확인한 구역과 기본 잔디·추정 배경 수목을 함께 표시합니다. 사진 밖의 식생 배치와 지형 높이는 시각적 추정입니다. ':'주변 환경: 기본 잔디와 추정 배경 수목을 표시합니다. 실제 식생 위치와 지형 높이를 측량한 자료는 아닙니다. '));
+ $('environment-note').replaceChildren(document.createTextNode(c.id==='de-20832'?'도로와 산비탈 높이는 라인란트팔츠 주정부의 1 m 지형 자료를 사용합니다. 숲과 초지는 지도·위성자료로 구분하고 실차 온보드로 대조했습니다. 개별 나무의 위치와 높이는 추정값입니다. ':env?.features?.length?'주변 환경: 사진·지도에서 확인한 구역과 기본 잔디·추정 배경 수목을 함께 표시합니다. 사진 밖의 식생 배치와 지형 높이는 시각적 추정입니다. ':'주변 환경: 기본 잔디와 추정 배경 수목을 표시합니다. 실제 식생 위치와 지형 높이를 측량한 자료는 아닙니다. '));
  const sourceLink=document.createElement('a');sourceLink.href='data/environment/README.md';sourceLink.textContent='사진 출처·재현 범위 ↗';$('environment-note').append(sourceLink);
+ if(c.id==='de-20832'){
+  const link=document.createElement('a');
+  link.href='qa/nordschleife-reference.html';link.target='_blank';link.rel='noopener';
+  link.textContent='온보드 30구간 보기 ↗';$('environment-note').append(' · ',link);
+ }
  const boardSources=new Map((env?.metadata?.distanceBoards||[]).map(board=>[board.corner,board.sourceId]));
  for(const [corner,sourceId] of boardSources){
   const source=env.sources.find(item=>item.id===sourceId);

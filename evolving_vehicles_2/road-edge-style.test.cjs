@@ -129,3 +129,45 @@ test('optional ground color changes only top ground materials before a draped ov
     for(const [x,y] of [[0,0],[50,10],[100,10]])assert.equal(painted.terrainGeometry.sampleHeight(x,y),base.terrainGeometry.sampleHeight(x,y));
   }finally{globalThis.CircuitTerrain=saved;}
 });
+
+test('surveyed paint starts at its own station and splits a short access break within one edge panel',()=>{
+  const n=96,radius=80,length=radius*2*Math.PI,points=Array.from({length:n},(_,i)=>{const angle=i*2*Math.PI/n;return {x:radius*Math.cos(angle),y:radius*Math.sin(angle),z:.2*Math.sin(angle),s:i*length/n};});
+  const track={id:'surveyed-kerbs',points,length,centerlineLength:length,spacing:length/n,centerlineSpacing:length/n,width:8.8};
+  const unmarked=makeRoad(track,{}),a=unmarked.roadEdges[6],b=unmarked.roadEdges[7],span=b.s-a.s;
+  const from=a.s+span*.21,to=a.s+span*.86,red=from+.35;
+  const edge={...rule(from,to,'left','curb'),paintSections:[{startM:from,endM:to,blockLengthM:1.6,redBlockStartM:red}]};
+  const data={defaultRoadEdge:'white-line',roadEdges:[edge],roadCurbBlockLengthM:2,roadCurbColors:['#bb3322','#ddddee']};
+  const rendered=makeRoad(track,data),styles=rendered.roadEdgeStyle;
+  assert.deepEqual(styles.splits(a.s,b.s,'left'),[from,to]);
+  assert.deepEqual(styles.splits(a.s,b.s,'right'),[]);
+  const A=a.outerLeft,B=b.outerLeft,dx=B.x-A.x,dy=B.y-A.y;
+  const along=p=>a.s+span*((p.x-A.x)*dx+(p.y-A.y)*dy)/(dx*dx+dy*dy);
+  const dist=p=>Math.abs((p.x-A.x)*dy-(p.y-A.y)*dx)/Math.hypot(dx,dy);
+  const faces=rendered.roadFaces.filter(f=>data.roadCurbColors.includes(f.fill)&&dist(f.vertices[0])<1e-7&&dist(f.vertices[1])<1e-7);
+  assert.ok(faces.length>=2);
+  assert.ok(Math.abs(along(faces[0].vertices[0])-from)<1e-7,'material begins inside the panel');
+  assert.ok(Math.abs(along(faces.at(-1).vertices[1])-to)<1e-7,'material stops inside the panel');
+  assert.equal(faces[0].fill,'#ddddee');assert.equal(faces[1].fill,'#bb3322');
+  assert.ok(Math.abs(along(faces[1].vertices[0])-red)<1e-7,'first red boundary follows the observed phase');
+});
+
+test('Aremberg gravel wraps the outer left side and the T13 access lane stays clear of red kerb paint',()=>{
+  const collection=require('./data/environment/overseas/de-20832-features.json'),meta=collection.metadata,styles=Styles.compile(meta,20832);
+  assert.equal(styles.styleAt(155,'left'),'curb');
+  assert.equal(styles.styleAt(168,'left'),'white-line');
+  assert.equal(styles.styleAt(180,'left'),'curb');
+  assert.equal(styles.styleAt(3910,'right'),'curb');assert.equal(styles.styleAt(3910,'left'),'white-line');
+  assert.equal(styles.styleAt(14325,'left'),'curb');assert.equal(styles.styleAt(14440,'left'),'white-line');
+  const feature=collection.features.find(f=>f.id==='aremberg-outside-gravel-bed');assert.equal(feature.properties.kind,'gravel');
+  assert.equal(feature.properties.drapeOnTerrain,true);
+  const track=Race.buildTrack(circuits.find(c=>c.id==='de-20832')),road=require('./circuit-road.js').build(track),projection=track.projection;
+  const ring=feature.geometry.coordinates[0].map(([lon,lat])=>[
+    ((lon-projection.origin[0])*projection.metresPerDegree*Math.cos(projection.latitudeRad)-projection.offset.x)*projection.scale,
+    (-(lat-projection.origin[1])*projection.metresPerDegree-projection.offset.y)*projection.scale]);
+  function inside(s,lateral){
+    const p=road.sample(s),x=p.x-Math.sin(p.angle)*lateral,y=p.y+Math.cos(p.angle)*lateral;
+    let hit=false;for(let i=1;i<ring.length;i++){const [ax,ay]=ring[i-1],[bx,by]=ring[i];if((ay>y)!==(by>y)&&ax+(y-ay)*(bx-ax)/(by-ay)>x)hit=!hit;}return hit;
+  }
+  assert.ok(inside(3910,-10)&&inside(3910,-16),'gravel widens at the outside of the turn');
+  assert.ok(!inside(3910,-3)&&!inside(3910,10)&&!inside(3810,-10),'neither asphalt, opposite grass nor approach is gravel');
+});

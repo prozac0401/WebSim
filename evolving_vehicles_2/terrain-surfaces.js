@@ -25,8 +25,8 @@
       projected.material=mapping.material;
       for(let i=0;i<world.length;i++){
         const p=world[i],out=projected.points[i];
-        out.u=p.x*mapping.ux+p.y*mapping.uy+p.z*mapping.uz;
-        out.v=p.x*mapping.vx+p.y*mapping.vy+p.z*mapping.vz;
+        out.u=p.x*mapping.ux+p.y*mapping.uy+p.z*mapping.uz+(mapping.u0||0);
+        out.v=p.x*mapping.vx+p.y*mapping.vy+p.z*mapping.vz+(mapping.v0||0);
         if(mapping.hz)out.tileHeight=p.z*mapping.hz;
       }
     }
@@ -90,8 +90,8 @@
     const wet=wetLighting(surface,camera,sun);
     const alphaSeen=groups.transparent.length?new Uint32Array(w*h):null;let faceId=0;
     for(const faces of [groups.opaque,groups.transparent])for(const face of faces){
-      const asphalt=face.material===5,c=color(face.fill),alpha=c[3];
-      const tile=asphalt?root.SceneryTexture?.getAsphalt?.():face.material&&root.SceneryTexture?.get(),levels=tile&&mipLevels(tile);faceId++;
+      const wire=face.material===9,foliage=face.material===6||face.material===7,asphalt=face.material===5,c=color(face.fill),alpha=c[3];
+      const tile=(asphalt||foliage)?root.SceneryTexture?.getAsphalt?.():face.material&&root.SceneryTexture?.get(),levels=tile&&mipLevels(tile);faceId++;
       if(!levels&&alpha>=.999){packedColor[0]=c[0]*255;packedColor[1]=c[1]*255;packedColor[2]=c[2]*255;packedColor[3]=255;}
       for(let t=1;t<face.points.length-1;t++){
         const corners=[face.points[0],face.points[t],face.points[t+1]];
@@ -157,9 +157,38 @@
               }
               if(ground)coarseMip=chooseMip(levels,scale*Math.max(Math.abs(dsx-ts*dzx),Math.abs(dsy-ts*dzy),Math.abs(dtx-tt*dzx),Math.abs(dty-tt*dzy)));
             }
-            let detail=texel(mip,tu,tv,asphalt?0:face.material-1);
+            const rail=face.material===8;
+            if(wire){
+              const dist=n=>Math.abs(n-Math.round(n)),y=tv*2.75;
+              const post=dist(tu/3.6)*3.6<.036,bar=Math.min(Math.abs(tv-.975),Math.abs(tv-.53))<.009;
+              const mesh=depth<95&&Math.min(dist((tu+y)*4),dist((tu-y)*4))<.055;
+              if(!post&&!bar&&!mesh)continue;
+            }
+            let detail=wire?127.5:texel(mip,tu,tv,rail?3:foliage?2:asphalt?0:face.material-1);
+            if(foliage){
+              const a=texel(mip,tu,tv,3);
+              if(face.material===6){if(a<92)continue;}
+              else{
+                // Recessed crowns overlap the foremost row in the same sheet.
+                // Keep a darker understorey under gaps at the foot of the bank.
+                const bu=tu*1.09+.28,bv=Math.min(.997,.05+tv*1.15);
+                const b=texel(mip,bu,bv,3);
+                if(a<92){
+                  if(b>=92)detail=.80*texel(mip,bu,bv,2);
+                  else if(tv>.33)continue;
+                  else detail=35+.40*texel(mip,tu*.74+.17,.49+.18*tv,2);
+                }
+              }
+            }
             if(ground)detail=.57*detail+.43*texel(coarseMip,ts,tt,1);
-            brightness=asphalt?wetTone*(255+(wet ? .32 : .88)*(detail-127.5)):255+GAIN*(detail-127.5);
+            brightness=foliage?255*(.52+1.00*detail/255):asphalt?wetTone*(255+(wet ? .32 : .88)*(detail-127.5)):255+GAIN*(detail-127.5);
+            if(rail){
+              const near=Math.max(0,Math.min(1,(105-depth)/75));
+              if(tv<.17 && tu*.66-Math.floor(tu*.66)>.042)continue;
+              const h=(tv-.17)/.83,phase=h*3-Math.floor(h*3);
+              if(near>.60 && phase>.93 && tv<.95)continue;
+              brightness*=tv<.17?.55:1+near*(.26*Math.cos(phase*2*Math.PI-1.25)-.055);
+            }
           }
           const air=hazy?airAmount(1/reciprocal,hazeStart):0,transmission=1-air;
           const red=(c[0]*brightness+.34*glint)*transmission+AIR_COLOR[0]*air;
@@ -241,7 +270,7 @@
         const start=cursor/stride,c=color(face.fill),plane=facePlane(face,origin),m=mappings.get(face);
         for(let i=1;i<face.vertices.length-1;i++)for(const p of [face.vertices[0],face.vertices[i],face.vertices[i+1]]){
           data.set([p.x-origin.x,p.y-origin.y,p.z-origin.z,...c,...plane],cursor);
-          if(m){data[cursor+11]=p.x*m.ux+p.y*m.uy+p.z*m.uz;data[cursor+12]=p.x*m.vx+p.y*m.vy+p.z*m.vz;data[cursor+13]=m.material;data[cursor+14]=p.z*(m.hz||0);}
+          if(m){data[cursor+11]=p.x*m.ux+p.y*m.uy+p.z*m.uz+(m.u0||0);data[cursor+12]=p.x*m.vx+p.y*m.vy+p.z*m.vz+(m.v0||0);data[cursor+13]=m.material;data[cursor+14]=p.z*(m.hz||0);}
           cursor+=stride;
         }
         if(phase===2){
@@ -303,7 +332,29 @@
       uniform vec4 uRoadEye, uReflection;
       void main(){
         vec4 base=vColor;
-        if(vDetail.z>4.5){
+        if(vDetail.z>8.5){
+          float u=vDetail.x,v=vDetail.y,y=v*2.75;
+          float post=abs(fract(u/3.6+.5)-.5)*3.6;
+          float rail=min(abs(v-.975),abs(v-.53));
+          float grid=min(abs(fract((u+y)*4.0+.5)-.5),abs(fract((u-y)*4.0+.5)-.5));
+          if(post>.036 && rail>.009 && (1.0/gl_FragCoord.w>95.0 || grid>.055))discard;
+        }else if(vDetail.z>7.5 && vDetail.z<8.5){
+          float railHeight=(vDetail.y-.17)/.83,phase=fract(railHeight*3.0), nearRail=clamp((105.0-1.0/gl_FragCoord.w)/75.0,0.0,1.0);
+          if(vDetail.y<.17 && fract(vDetail.x*.66)>.042)discard;
+          if(nearRail>.60 && phase>.93 && vDetail.y<.95)discard;
+          float zinc=texture2D(uDetail,vDetail.xy).a-.5;
+          base.rgb*=(1.0+.85*zinc)*(vDetail.y<.17?.55:1.0+nearRail*(.26*cos(phase*6.283185-1.25)-.055));
+        }else if(vDetail.z>5.5){
+          vec4 leaf=texture2D(uAsphalt,vDetail.xy);
+          if(leaf.a<.36){
+            if(vDetail.z<6.5)discard;
+            vec4 behind=texture2D(uAsphalt,vec2(vDetail.x*1.09+.28,min(.997,.05+vDetail.y*1.15)));
+            if(behind.a>=.36)leaf.b=.80*behind.b;
+            else if(vDetail.y>.33)discard;
+            else leaf.b=.137+.40*texture2D(uAsphalt,vec2(vDetail.x*.74+.17,.49+.18*vDetail.y)).b;
+          }
+          base.rgb*=.52+leaf.b;
+        }else if(vDetail.z>4.5){
           float granules=texture2D(uAsphalt,vDetail.xy).r-.5;
           if(uRoadEye.w>.5){
             float film=texture2D(uAsphalt,vDetail.xy*.125).g;

@@ -2,9 +2,11 @@
 
 노르트슐라이페의 관광주행 진입로, 고정 차단기와 BTG 계측 지점의 좌표 및 출처는 [진입로 자료](NORDSCHLEIFE-ENTRY.md)에 정리했다.
 
+[실제 온보드 30구간](NORDSCHLEIFE-ONBOARD.md)에서 좌우 풍경을 비교할 수 있다. [숲 경계와 수관 모델](NORDSCHLEIFE-FOREST.md), [적백 연석과 자갈밭](NORDSCHLEIFE-KERBS.md), [방음벽·벽면 도색·표지](NORDSCHLEIFE-WALLS.md)에 자료와 추정 범위를 정리했다.
+
 두 카루셀에서는 바깥쪽 아스팔트를 기준으로 안쪽 판재가 낮아진다. T13 기준 약 12.10 km에서 카라치올라 카루셀의 추정 횡경사는 18.1°, 약 17.04 km에서 작은 카루셀은 13.5°다. 정사영상에서 판재 경계를 찾고 그 너비를 가로질러 주 측량청의 1 m 지형고도에 직선을 맞춘 결과다. 진입·진출부의 아스팔트도 같은 방향으로 기울어진 곳까지 연결했다. 판재마다 다른 밝기와 이음선을 표시하며 개별 판재의 교체 연도는 확인되지 않았다. [횡단 측점·좌표·높이와 산출 방법](../elevation/de-20832-karussell-banking.json)
 
-노르트슐라이페의 노면 그림은 라인란트팔츠 주 측량청 DOP20 정사영상에서 좌우 도로 가장자리와 노면을 따라 판독했다. 카라치올라 카루셀 바깥 차로(약 12.05 km), 14.29–14.35 km의 도색 밀집 구역, 15.12 km 부근의 원형 도안, 클라이네스 카루셀(약 17.03 km) 등 33곳에 바랜 손글씨·숫자·하트·윤곽 그림을 배치했다. 실제 글귀와 서명은 옮기지 않고 14개의 도안을 새로 그렸다. 위치·크기·방향·색조는 영상에서 읽은 근사값이며, 도색 상태는 시기에 따라 달라진다. 이음새가 보이는 두 카루셀 안쪽의 콘크리트 판과 T13의 흰 횡단선도 같은 영상으로 확인했다. [주 측량청 DOP20](https://www.geoportal.rlp.de/mapbender/php/mod_showMetadata.php?id=61675&languageCode=en&layout=tabs&resource=layer) · [Porsche 카루셀 현장 사진](https://newsroom.porsche.com/en/2020/motorsports/porsche-nuerburgring-nordschleife-caracciola-karussell-22455.html) · [도안과 구간별 좌표·출처](overseas/de-20832-features.json)
+노르트슐라이페의 팬페인팅 57곳은 라인란트팔츠 주 측량청 DOP20 정사영상을 EV2 중심선에 맞춰 주행 방향으로 펼친 뒤 획을 단순화했다. T13 기준 1.290 km의 왼쪽 황색 원, 1.322 km의 흰색 원형 문양, 15.117 km의 큰 타원은 서로 다른 위치와 방향을 유지한다. 두 카루셀의 도색은 안쪽 콘크리트 판 바깥에 있다. 구간별 밀도와 좌우 배치는 포르쉐의 [실차 온보드 기록](NORDSCHLEIFE-ONBOARD.md)과도 대조했다. 도색 연식과 판독할 수 없는 글귀는 특정하지 않았다. [정사영상과 EV2 도안 8곳 대조](../../qa/nordschleife-road-paint-reference.webp) · [DOP20 자료 안내](https://www.geoportal.rlp.de/mapbender/php/mod_showMetadata.php?id=61675&languageCode=en&layout=tabs&resource=layer) · [패치별 WGS84 좌표와 원본 영상 범위](overseas/de-20832-features.json) [적백 연석과 아렘베르크 자갈밭 판독 기록](NORDSCHLEIFE-KERBS.md)
 
 2026-10-15 확인. 실제 사진을 내려받아 검토하고, 기존 서킷 중심선과 식별 가능한 코너를 대조해 **확인된 일부 구역**을 재구성했습니다. 이후 사용자의 요청에 따라 미분류 구역에도 기본 잔디색 바탕과 추정 식생을 추가했습니다. 위성 측량이나 사진측량으로 완성한 지도는 아니며, 사진 근거 구역과 배경용 추정을 구분합니다.
 

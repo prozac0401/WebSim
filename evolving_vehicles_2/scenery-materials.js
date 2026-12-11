@@ -21,6 +21,8 @@
   const concreteBarriers = new Set(['concrete', 'concrete-safety-wall', 'photo-observed-concrete']);
 
   function materialFor(face) {
+    if (face?.wireMesh) return 9;
+    if (face?.foliage===6 || face?.foliage===7) return face.foliage;
     switch (face?.kind) {
       case 'road-asphalt':
       case 'road-artwork':
@@ -35,8 +37,11 @@
       case 'terrain-bank':
       case 'grass':
       case 'forest':
+      case 'forest-canopy':
       case 'rock':
         return GROUND;
+      case 'rail-footing':
+        return face.footing==='deck'||face.footing==='deck-edge'?CONCRETE:GROUND;
       case 'pit-wall':
       case 'retaining-wall':
       case 'grandstand-slab':
@@ -49,6 +54,8 @@
         if (face.barrierPart === 'hazard-stripe') return 0;
         return concreteBarriers.has(face.barrierMaterial) ? CONCRETE : 0;
       case 'guardrail':
+        if (face.railProfile==='ribbon') return face.railFinish==='padded'?0:8;
+        return METAL;
       case 'pit-garage':
       case 'pit-canopy':
       case 'pit-roof':
@@ -61,6 +68,27 @@
   function mappingFor(face) {
     const material = materialFor(face);
     if (!material || !face.vertices || face.vertices.length < 3) return null;
+    if(material===8){
+      // One sheet spans all three rails. V=0..1 across the beam height even
+      // on a steep gradient; U measures galvanized sheet length in metres.
+      const [a,b,,top]=face.vertices,dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);
+      if(len<1e-5 || top.z<=a.z)return null;
+      const vz=1/(top.z-a.z),ds=(b.z-a.z)/(len*len),vx=-dx*ds*vz,vy=-dy*ds*vz;
+      return {material,ux:dx/(len*2.5),uy:dy/(len*2.5),uz:0,vx,vy,vz,v0:-vx*a.x-vy*a.y-vz*a.z};
+    }
+    if (material===6 || material===7 || material===9) {
+      const [a,b,,top]=face.vertices,dx=b.x-a.x,dy=b.y-a.y,len2=dx*dx+dy*dy;
+      if(len2<1e-6)return null;
+      const h=top.z-a.z;
+      if(!(h>0))return null;
+      // UV origins are per sheet. Slope correction keeps a forest fringe
+      // upright while both ends follow different terrain elevations.
+      const wall=material===7,wire=material===9,du=wire?Math.sqrt(len2):wall?Math.sqrt(len2)/17:.493,
+        uStart=wire?face.wireOrigin:wall?(a.x*.047+a.y*.063)%1:(face.atlasSlot||0)*.5+.0035;
+      const ds=(b.z-a.z)/len2,vz=.992/h,ux=du*dx/len2,uy=du*dy/len2,
+        vx=-dx*ds*vz,vy=-dy*ds*vz;
+      return {material,ux,uy,uz:0,vx,vy,vz,u0:uStart-ux*a.x-uy*a.y,v0:.004-vx*a.x-vy*a.y-vz*a.z};
+    }
     if (material === ASPHALT) return pavement;
     // Slopes and flats share rotated XY coordinates and the same vertical
     // scale. Oblique samples can follow exposed rock without changing phase
