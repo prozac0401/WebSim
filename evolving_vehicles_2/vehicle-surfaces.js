@@ -21,6 +21,7 @@ class VehicleSurfaces {
     precision highp float;
     attribute vec3 aPosition;attribute vec3 aNormal;attribute vec3 aColor;attribute float aMaterial;attribute vec2 aUV;
     uniform vec3 uModelScale;uniform vec3 uModelOffset;uniform vec4 uWheel;uniform float uWheelSteer;
+    uniform vec3 uSuspension;
     uniform vec3 uCar;uniform vec3 uPose;uniform vec3 uTarget;uniform vec4 uCamera;uniform vec4 uViewport;uniform vec2 uClip;
     varying vec3 vNormal;varying vec3 vColor;varying vec3 vWorld;varying vec3 vLocal;varying float vMaterial;varying vec2 vUV;
     uniform mat4 uPhotoMatrixA;uniform mat4 uPhotoMatrixB;varying vec3 vPhotoA;varying vec3 vPhotoB;
@@ -33,6 +34,11 @@ class VehicleSurfaces {
      float sc=cos(uWheelSteer),ss=sin(uWheelSteer);vec3 relative=metric-pivot;
      metric=pivot+vec3(sc*relative.x-ss*relative.y,ss*relative.x+sc*relative.y,relative.z);
      normal=normal/uModelScale;normal=vec3(sc*normal.x-ss*normal.y,ss*normal.x+sc*normal.y,normal.z);
+     // Pitch around a hub-height pivot in metres before applying road banking.
+     // (cos-1, sin, heave) is zero for all unsprung parts.
+     mat2 spring=mat2(uSuspension.x,uSuspension.y,-uSuspension.y,uSuspension.x);
+     metric.xz+=spring*(metric.xz-vec2(0.,.35))+vec2(0.,uSuspension.z);
+     normal.xz+=spring*normal.xz;
      vec3 world=rotateCar(metric)+uCar;
      vec3 d=world-uTarget;float sy=sin(uCamera.x),cy=cos(uCamera.x),sp=sin(uCamera.y),cp=cos(uCamera.y);
      float h=-d.x*sy+d.y*cy,depth=uCamera.z-h*cp-d.z*sp;
@@ -216,7 +222,7 @@ class VehicleSurfaces {
     gl.uniform3fv(gl.getUniformLocation(this.program,'uSunDirection'),sunsetLighting.direction);
    }
    this.attributes=Object.fromEntries(['aPosition','aNormal','aColor','aMaterial','aUV'].map(n=>[n,gl.getAttribLocation(this.program,n)]));
-   this.uniforms=Object.fromEntries(['uCar','uPose','uTarget','uCamera','uViewport','uClip','uEye','uModelScale','uModelOffset','uWheel','uWheelSteer','uPaint','uFlakes','uTexture','uHasTexture','uOpaqueTexture','uOpacity','uIndicator','uBulb','uBrake','uBrakeMap','uBrakeBoost','uBrakeTint','uPhotoMode','uPhotoMatrixA','uPhotoMatrixB','uPhotoTextureA','uPhotoTextureB','uPhotoBlend'].map(n=>[n,gl.getUniformLocation(this.program,n)]));
+   this.uniforms=Object.fromEntries(['uCar','uPose','uTarget','uCamera','uViewport','uClip','uEye','uModelScale','uModelOffset','uWheel','uWheelSteer','uSuspension','uPaint','uFlakes','uTexture','uHasTexture','uOpaqueTexture','uOpacity','uIndicator','uBulb','uBrake','uBrakeMap','uBrakeBoost','uBrakeTint','uPhotoMode','uPhotoMatrixA','uPhotoMatrixB','uPhotoTextureA','uPhotoTextureB','uPhotoBlend'].map(n=>[n,gl.getUniformLocation(this.program,n)]));
    this.uintIndices=gl.getExtension('OES_element_index_uint');
    this.available=true;
   } catch(error){this.failure=String(error);}
@@ -392,6 +398,9 @@ class VehicleSurfaces {
   const matte=finish.finish==='matte',roughness=Math.max(.04,Math.min(1,Number.isFinite(finish.roughness)?finish.roughness:.26));
   gl.uniform4f(U.uPaint,matte?Math.max(.65,roughness):roughness,matte||finish.finish==='solid'?0:.75,finish.photoFill?-1:finish.finish==='pearl'?1:0,matte?0:Math.max(0,Math.min(1,finish.clearcoat??.9))*(finish.coatReflection??1));
  }
+ _suspension(s){
+  this.gl.uniform3f(this.uniforms.uSuspension,s?s.cos-1:0,s?s.sin:0,s?s.heave:0);
+ }
  _drawAsset(mesh,position,camera,useLowDetail=false,car){
   const gl=this.gl,A=this.attributes,U=this.uniforms;
   gl.uniform3fv(U.uModelScale,mesh.modelScale);gl.uniform3fv(U.uModelOffset,mesh.modelOffset);
@@ -415,6 +424,7 @@ class VehicleSurfaces {
    gl.uniform3fv(U.uBrakeTint,p.brakeLight?.tint||defaultBrakeTint);
    if(!!p.brakeLight?.emissionMap!==brakeMap){brakeMap=!brakeMap;gl.uniform1i(U.uBrakeMap,brakeMap); }
    const wheel=p.wheel,localWheel=wheel&&root.VehicleWheels?.localWheel?.(mesh,wheel);
+   if(position.suspension)this._suspension(wheel||/caliper|^58110/i.test(p.name||'')?null:position.suspension);
    // Optional per-wheel phases use FL, FR, RL, RR in metric model coordinates
    // (+Y is the left contact in drift). Existing EV2 callers retain distance/r.
    const wheelIndex=localWheel?(localWheel.axle==='front'?0:2)+(localWheel.side>0?0:1):-1;
@@ -497,6 +507,7 @@ class VehicleSurfaces {
   for(const entry of [...entries].sort((a,b)=>Number(!!a.selected)-Number(!!b.selected))){
    if(entry.selected&&!worldDepth)gl.clear(gl.DEPTH_BUFFER_BIT);
    const {mesh,position:p}=entry;
+   if(!p.suspension)this._suspension(null);
    gl.uniform3f(U.uCar,p.x,p.y,(p.elevation||0)+.055);gl.uniform3f(U.uPose,p.angle||0,Math.atan(p.grade||0),p.roll||0);
    if(mesh.manufacturer)this._drawAsset(mesh,p,camera,entry.selected===false,entry.car);
    for(const geometry of [mesh.manufacturer?null:mesh,entry.effect,entry.turnSignal?.faces.length?entry.turnSignal:null].filter(Boolean)){
@@ -507,6 +518,7 @@ class VehicleSurfaces {
     for(const [name,size,offset]of [['aPosition',3,0],['aNormal',3,12],['aColor',3,24],['aMaterial',1,36]]){const a=this.attributes[name];gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,size,gl.FLOAT,false,40,offset);}
     for(const range of b.ranges){
      const wheel=range.wheel,angle=wheel?(root.VehicleWheels?.angle(geometry,wheel,entry.car)||0):0;
+     if(p.suspension)this._suspension(wheel?null:p.suspension);
      gl.uniform4f(U.uWheel,wheel?.center?.[0]||0,wheel?.center?.[1]||0,wheel?.center?.[2]||0,angle);
      gl.drawArrays(gl.TRIANGLES,range.first,range.count);
     }

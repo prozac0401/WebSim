@@ -272,7 +272,11 @@ function entryLabel(car){
  if(entry && (entry.phase==='released'||entry.phase==='outlap')){
   if(entry.noiseZoneRemainingM!=null)return '소음 보호 30 km/h · '+Math.ceil(entry.noiseZoneRemainingM)+' m 남음';
   if(entry.rollingOn)return '제한 종료 · 60 km/h까지 가속';
-  if(entry.phase==='outlap'&&entry.timing.format==='T13')return (car.distance < -NordschleifeTouristRun.fullPaceM?'페이스 올리는 중':'플라잉 스타트')+' · T13까지 '+Math.ceil(-car.distance)+' m';
+  if(entry.phase==='outlap'&&entry.timing.format==='T13'){
+   const pace=car.distance < -NordschleifeTouristRun.buildPaceM?'준비 주행':
+    car.distance < -NordschleifeTouristRun.fullPaceM?'페이스 올리는 중':'플라잉 스타트';
+   return pace+' · T13까지 '+Math.ceil(-car.distance)+' m';
+  }
   if(entry.phase==='outlap')return '본선 가속 · 교량까지';
  }
  return car.entry && ENTRY_PHASES[car.entry.phase];

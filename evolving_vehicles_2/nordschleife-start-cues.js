@@ -3,7 +3,7 @@
 (function(root) {
   'use strict';
   const predictions = new WeakMap();
-  const KICK_SECONDS = .84, GO_SECONDS = 1.15;
+  const DIGIT_SECONDS=2, COUNTDOWN_SECONDS=3*DIGIT_SECONDS, GO_SECONDS=1.15;
 
   function countdown(race,car) {
     if (car.entry.timing.format !== 'T13') return null;
@@ -12,9 +12,9 @@
       const age = race.time - car.timingStartedAt;
       return age >= 0 && age < GO_SECONDS ? {label:'GO',progress:age/GO_SECONDS} : null;
     }
-    if (car.distance < -220 || car.entry.phase !== 'outlap') return null;
+    if (car.distance < -405 || car.entry.phase !== 'outlap') return null;
     // Here the car brakes for Hohenrain and then accelerates. Distance / current
-    // speed would skip and repeat numbers. Build a three-second lead gradually
+    // speed would skip and repeat numbers. Build a six-second lead gradually
     // on approach instead of simulating the entire corner in one render frame.
     let forecast = predictions.get(car);
     if (!forecast || race.time-forecast.time>1) {
@@ -22,26 +22,42 @@
       predictions.set(car,forecast);
     }
     const driver = forecast.cars[0];
-    const horizon = race.time+3*Math.min(1,(220+car.distance)/90);
+    const horizon = race.time+COUNTDOWN_SECONDS*Math.min(1,(405+car.distance)/145);
     if (driver.timingStartedAt==null && forecast.time<horizon)
       forecast.step(horizon-forecast.time+.025);
     if (driver.timingStartedAt==null) return null;
     const left = driver.timingStartedAt - race.time;
-    if (!(left > 0 && left <= 3)) return null;
-    const digit = Math.ceil(left);
-    return {label:String(digit),progress:digit-left};
+    if (!(left > 0 && left <= COUNTDOWN_SECONDS)) return null;
+    const beats=left/DIGIT_SECONDS, digit=Math.ceil(beats);
+    return {label:String(digit),progress:digit-beats};
   }
 
   function sample(race,car) {
     if (!car.entry || car.finished || car.dnf) return null;
-    const signal = countdown(race,car);
-    if (signal) return signal;
-    const shift = car.entry.kickdown;
-    if (!shift) return null;
-    const progress = (race.time-shift.at)/KICK_SECONDS;
-    if (!(progress>=0 && progress<1)) return null;
-    const pulse = Math.sin(Math.PI*Math.min(1,progress*3)/2)*(1-progress)**2;
-    return {label:'KICKDOWN',from:shift.from,to:shift.to,progress,pulse};
+    return countdown(race,car);
+  }
+
+  // A short compression and one damped rebound. The camera trails the sprung
+  // mass. Compute both from race time so a pause or camera switch cannot replay it.
+  function motion(race,car) {
+    const shift=car.entry?.kickdown;
+    if (!shift || car.finished || car.dnf) return null;
+    const age=race.time-(shift.pullAt??shift.startedAt??shift.at);
+    // The shift time (tick + dt) and the race clock can differ by a few ulps.
+    const elapsed=race.time-(shift.pullAt??shift.at);
+    if (!(elapsed>=-1e-9 && elapsed<1.55)) return null;
+    const since=Math.max(0,elapsed);
+    // Consecutive ratio changes are one pull. Hold the camera back between
+    // shifts and let each engagement add a smaller suspension deflection.
+    const ease=x=>{const t=Math.max(0,Math.min(1,x));return t*t*(3-2*t);};
+    const intensity=shift.pullStrength ?? (shift.preselected ? .65 : 1);
+    const hold=ease(age/.23)*(1-ease((since-.66)/.63));
+    const bump=Math.sin(Math.PI*Math.min(1,since/.46))**2;
+    const rebound=Math.sin(Math.PI*ease((since-1.07)/.48))**2;
+    const load=.65*hold+.35*bump-.12*rebound;
+    const pitch=load*intensity*Math.min(.027,.069/(car.wheelbaseM||2.7));
+    const lag=ease(age/.46)*(1-ease((since-.66)/.89))*intensity;
+    return {lag,cos:Math.cos(pitch),sin:Math.sin(pitch),heave:-.009*load*intensity};
   }
 
   function drawSignal(ctx,width,height,cue,reduced) {
@@ -72,51 +88,22 @@
     ctx.fillText(cue.label,x,y);
   }
 
-  function drawKickdown(ctx,w,h,cue,reduced,follow) {
-    const t=cue.progress;
-    if (follow && !reduced) {
-      // Peripheral streaks leave the road, instruments and car unobscured.
-      ctx.save();ctx.translate(w/2,h*.48);
-      for (const side of [-1,1]) {
-        ctx.save();ctx.scale(side,1);
-        for (let i=0;i<15;i++) {
-          const y=h*((i+.2)/15-.5), depth=(.05+.12*((i*7)%11)/10)*cue.pulse;
-          ctx.globalAlpha=.65*cue.pulse;
-          ctx.fillStyle=i%4?'#fffce0':'#ffb238';
-          ctx.beginPath();ctx.moveTo(.5*w,y-1.7);ctx.lineTo(.5*w,y+2);
-          ctx.lineTo(w*(.5-depth),y*(1-2*depth));ctx.fill();
-        }
-        ctx.restore();
-      }
-      ctx.restore();
-    }
-    ctx.translate(w*.5,h*.36);
-    const scale=Math.min(1.35,w/450,h/430);
-    ctx.scale(scale,scale);
-    if (!reduced) {
-      ctx.globalAlpha=Math.min(1,5*(1-t));
-      ctx.translate(0,-10*cue.pulse);
-    }
-    ctx.transform(1,0,-.16,1,0,0);
-    ctx.fillStyle='#101d20';ctx.fillRect(-94,-17,188,34);
-    ctx.fillStyle='#ffbc35';ctx.fillRect(-92,-15,104,30);
-    ctx.fillRect(-102,-17,5,34);ctx.fillRect(-109,-17,3,34);
-    ctx.textAlign='center';ctx.textBaseline='middle';
-    ctx.fillStyle='#0f171d';ctx.font='900 15px Arial,sans-serif';
-    ctx.fillText('KICKDOWN',-40,1);
-    ctx.fillStyle='#f5fcf5';ctx.font='bold 21px Arial,sans-serif';
-    ctx.fillText(cue.from+' → '+cue.to,52,1);
-  }
-
-  function draw(ctx,width,height,cue,reduced,follow) {
+  function draw(ctx,width,height,cue,reduced) {
     if (!cue) return;
     ctx.save();
-    if (cue.label==='KICKDOWN') drawKickdown(ctx,width,height,cue,reduced,follow);
-    else drawSignal(ctx,width,height,cue,reduced);
+    // One low-opacity wash on each beat, including the actual beam crossing.
+    // Fade on the race clock so stepping or pausing never restarts the flash.
+    const age=cue.progress*(cue.label==='GO'?GO_SECONDS:DIGIT_SECONDS);
+    if (!reduced && age<.34) {
+      ctx.fillStyle=cue.label==='GO'?'#e1ffeb':'#fff';
+      ctx.globalAlpha=.115*(1-age/.34)**2;
+      ctx.fillRect(0,0,width,height);
+    }
+    drawSignal(ctx,width,height,cue,reduced);
     ctx.restore();
   }
 
-  const api=Object.freeze({sample,draw});
+  const api=Object.freeze({sample,motion,draw});
   root.NordschleifeStartCues=api;
   if (typeof module!=='undefined' && module.exports) module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

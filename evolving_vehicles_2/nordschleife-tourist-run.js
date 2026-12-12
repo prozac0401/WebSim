@@ -10,7 +10,7 @@
   const NOISE_ZONE_M = 300, ROLL_ON_ACCEL = 1.3, ROLL_ON_SPEED = 60 / 3.6;
   // Distances along this driver's line, measured back from the first T13 beam.
   // Use the full racing envelope before the Hohenrain braking zone.
-  const BUILD_PACE_M = 1090, FULL_PACE_M = 330;
+  const BUILD_PACE_M = 550, FULL_PACE_M = 330;
   const smooth = x => {const t=clamp(x,0,1);return t*t*(3-2*t);};
   const ROLL_ON_M = (ROLL_ON_SPEED ** 2 - ACCESS ** 2) / (2 * ROLL_ON_ACCEL);
   // Begin choosing the full-throttle gear while the driver is still rolling on.
@@ -231,7 +231,9 @@
     return Infinity;
   }
 
-  function automaticPlan(pos) {
+  function automaticPlan(pos,car) {
+    if (pos?.fromGate>=0 && car?.entry.timing.format==='T13' && car.distance < -BUILD_PACE_M)
+      return 'pace';
     if (!(pos?.fromGate>=0 && pos.fromGate<NOISE_ZONE_M+ROLL_ON_M)) return undefined;
     return pos.fromGate<NOISE_ZONE_M+PRESELECT_M?'cruise':'prepareAcceleration';
   }
@@ -248,16 +250,23 @@
     }
     if (distance < -FULL_PACE_M && pos.section==='outlap' && car.entry.timing.format==='T13'
         && s>=NOISE_ZONE_M+ROLL_ON_M) {
+      if (distance <= -BUILD_PACE_M) {
+        const cruise=(98.7+.75*Math.sin(s*.047)+.45*Math.sin(s*.091))/3.6;
+        return Math.min(limit,cruise);
+      }
       // Scale the corner and braking profile together. Once the driver commits,
       // the same tyre, grade, condition and power limits apply as on a timed lap.
       const progress=smooth((BUILD_PACE_M+distance)/(BUILD_PACE_M-FULL_PACE_M));
-      return limit*(.78+.22*progress);
+      // A lower-powered car may already be above 78% at the handover.
+      // Releasing cruise must not by itself command a brake application.
+      const initial=Math.min(limit,Math.max(100/3.6,limit*.78));
+      return initial+(limit-initial)*progress;
     }
     return limit;
   }
 
   const api=Object.freeze({timingFor,create,locate,accessPose,gateStop,state,speedLimit,setIndicatorClock,
-    automaticPlan,driverTarget,fullPaceM:FULL_PACE_M,rollOnSpeedMps:ROLL_ON_SPEED});
+    automaticPlan,driverTarget,buildPaceM:BUILD_PACE_M,fullPaceM:FULL_PACE_M,rollOnSpeedMps:ROLL_ON_SPEED});
   root.NordschleifeTouristRun=api;
   if (typeof module!=='undefined' && module.exports) module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

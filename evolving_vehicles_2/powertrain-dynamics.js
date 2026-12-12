@@ -131,8 +131,10 @@
 
   function automaticTarget(car, state, data, input) {
     const preparing = input.automaticPlan === 'prepareAcceleration';
-    if ((!preparing && input.automaticPlan !== 'cruise') ||
-      (state.transmissionType !== 'AT' && state.transmissionType !== 'DCT')) return null;
+    const pacing = input.automaticPlan === 'pace';
+    if ((!preparing && !pacing && input.automaticPlan !== 'cruise') ||
+      (state.transmissionType !== 'AT' && state.transmissionType !== 'DCT' &&
+       !(pacing && state.transmissionType==='MT'))) return null;
     if (data.sinceShift + 1e-12 < MODEL.minimumDownshiftIntervalSeconds) return state.gear;
     const speed = preparing ? Math.max(car.speed, finite(input.accelerationSpeedMps)) : car.speed;
     const wheel = wheelRPM(data, speed), ratios = data.gearing.totalRatios;
@@ -142,7 +144,8 @@
     const power = finite(car.activePowerPs, finite(car.powerPs, car.spec?.powerPs) * factor);
     const powerForce = power * 735.49875 * efficiency / Math.max(4, speed);
     const demand = Math.max(0, finite(input.requestedForceN));
-    const cruiseRPM = Math.max(data.idle * 1.65, data.shiftRPM * .25);
+    const cruiseRPM = pacing ? Math.max(data.idle*1.4,data.shiftRPM*.21) :
+      Math.max(data.idle * 1.65, data.shiftRPM * .25);
     let cruising = null, strongest = state.gear, bestForce = 0;
     for (let gear = 1; gear <= ratios.length; gear++) {
       const rpm = wheel * ratios[gear - 1];

@@ -14,7 +14,7 @@ test('each start signal expands and fades about the centre of its visible ink, e
   function draw(label,progress,reduced=false){
     const m={actualBoundingBoxLeft:-5,actualBoundingBoxRight:label==='GO'?112:50,
       actualBoundingBoxAscent:65,actualBoundingBoxDescent:3};
-    const ctx={save(){},restore(){},strokeText(){},measureText(){return m;},
+    const ctx={save(){},restore(){},fillRect(){},strokeText(){},measureText(){return m;},
       translate(x,y){this.x=x;this.y=y;},scale(x,y){assert.equal(x,y);this.zoom=x;},
       fillText(text,x,y){
         assert.equal(text,label);
@@ -33,7 +33,7 @@ test('each start signal expands and fades about the centre of its visible ink, e
 });
 
 test('the 300 m restriction allows gentle, repeatable pedal corrections and real automatic kickdowns',()=>{
-  const r=create(),car=r.cars[0],layout=car.entry.layout;
+  const r=create({touristRepeat:'gate'}),car=r.cars[0],layout=car.entry.layout;
   const gate=layout.firstDistance+layout.drivingLane.gateDistance;
   const readings=[],gears=new Set(),shifts=[];
   let last=0;
@@ -50,24 +50,24 @@ test('the 300 m restriction allows gentle, repeatable pedal corrections and real
     const kick=car.entry.kickdown;
     if(kick && kick.at!==last){
       last=kick.at;
-      const cue=Cues.sample(r,car);
-      assert.equal(cue.label,'KICKDOWN');
-      assert.equal(cue.to,car.transmission.gear);
-      assert.ok(cue.from>cue.to && s>300 && car.acceleration>0);
-      shifts.push(cue.to);
+      assert.equal(Cues.sample(r,car),null);
+      assert.equal(kick.to,car.transmission.gear);
+      assert.ok(kick.from>kick.to && s>300 && car.acceleration>0);
+      shifts.push(kick.to);
     }
   }
   assert.ok(Math.min(...readings)>=28 && Math.min(...readings)<29);
   assert.ok(Math.max(...readings)>29.85);
   assert.equal(gears.size,1);
   assert.equal(shifts.at(-1),2);
+  assert.ok(car.entry.kickdown.pullAt>last,'actual drive force builds after gear selection');
   assert.equal(Cues.sample(r,car),null);
 });
 
 test('T13 builds pace along the outlap and removes the warm-up margin before Hohenrain',()=>{
   const r=create(),car=r.cars[0],g=car.entry.layout;
   let previous=0;
-  for(const d of [-1040,-900,-700,-550,-400,-330,-200,-40,-1]){
+  for(const d of [-549,-480,-400,-330,-200,-40,-1]){
     const pos=Tourist.locate(car.entry,d);
     const flying=r._targetProfile(car.speedProfile,car.pathSpacing,pos.flying);
     const fraction=r._target(car,d)/flying;
@@ -86,12 +86,12 @@ test('a watched car counts down exactly once, independent of frame batching, for
   const untouched=r.fork();
   const signals=r.cars.map(()=>[]);
   const frame=.125;
-  for(let i=0;i<150;i++){
+  for(let i=0;i<250;i++){
     r.step(frame);
     for(const [index,c] of r.cars.entries()){
       const signal=Cues.sample(r,c);
       assert.deepEqual(Cues.sample(r,c),signal,'paused frame');
-      if(!signal || signal.label==='KICKDOWN')continue;
+      if(!signal)continue;
       if(signal.label!==signals[index].at(-1)?.label)signals[index].push({label:signal.label,time:r.time});
       assert.equal(signal.label==='GO',c.timingStartedAt!=null);
       if(signal.label!=='GO')assert.equal(r.lapElapsedForCar(c),0);
@@ -102,7 +102,7 @@ test('a watched car counts down exactly once, independent of frame batching, for
     const control=untouched.cars[i];
     assert.deepEqual(signals[i].map(s=>s.label),['3','2','1','GO']);
     for(const [j,{time}] of signals[i].entries()){
-      const error=time-(c.timingStartedAt-3+j);
+      const error=time-(c.timingStartedAt-6+2*j);
       assert.ok(error>=-1e-8 && error<frame+1e-8);
     }
     assert.deepEqual([c.speed,c.distance,c.timingStartedAt,c.condition,c.transmission],
@@ -146,11 +146,92 @@ test('BTG, ordinary starts, braking and retirement do not produce spurious launc
   assert.ok(car.timingStartedAt);
   assert.equal(Cues.sample(r,{entry:null}),null);
   const t=create(),c=t.cars[0];
-  t.step(60).step(29);
-  while(c.distance<-44 && t.time<94){
+  t.step(60).step(38);
+  while(c.distance<-44 && t.time<101){
     t.step(.05);
-    if(c.serviceBrakeForceN>100)assert.notEqual(Cues.sample(t,c)?.label,'KICKDOWN');
+    if(c.serviceBrakeForceN>100)assert.equal(Cues.motion(t,c),null);
   }
   c.dnf=true;
   assert.equal(Cues.sample(t,c),null);
+});
+
+test('2x playback gives one real second per digit and one gentle full-frame flash per signal',()=>{
+  const r=create(),car=r.cars[0],beats=[];
+  r.step(60).step(33);
+  const ctx={save(){},restore(){},translate(){},scale(){},strokeText(){},fillText(){},
+    measureText(){return {actualBoundingBoxLeft:0,actualBoundingBoxRight:90,actualBoundingBoxAscent:100,actualBoundingBoxDescent:0};},
+    fillRect(...rect){assert.deepEqual(rect,[0,0,800,500]);assert.ok(this.globalAlpha>0 && this.globalAlpha<=.12);this.flash=this.globalAlpha;}};
+  let lastFlash=0;
+  for(let i=0;i<310;i++){
+    r.step(2/60);
+    const cue=Cues.sample(r,car);
+    ctx.flash=0;
+    Cues.draw(ctx,800,500,cue,true);
+    assert.equal(ctx.flash,0);
+    Cues.draw(ctx,800,500,cue,false);
+    if(ctx.flash>lastFlash)beats.push([cue.label,i]);
+    lastFlash=ctx.flash;
+  }
+  assert.deepEqual(beats.map(([label,i])=>[label,i-beats[0][1]]),[['3',0],['2',60],['1',120],['GO',180]]);
+});
+
+test('kickdown compresses the rear, lifts the nose, trails with the camera and settles without an overlay',()=>{
+  const r={time:1},c={entry:{timing:{format:'BTG'},kickdown:{at:1,from:4,to:3}},wheelbaseM:2.6};
+  r.time=1.18;
+  const motion=Cues.motion(r,c);
+  assert.equal(Cues.sample(r,c),null);
+  assert.ok(motion.heave+1.3*motion.sin>.01 && motion.heave-1.3*motion.sin<-.02);
+  assert.deepEqual(Cues.motion(r,c),motion);
+  r.time=1.32;assert.ok(Cues.motion(r,c).lag>motion.lag);
+  r.time=2.33;assert.ok(Cues.motion(r,c).sin<0);
+  r.time=2.56;assert.equal(Cues.motion(r,c),null);
+});
+
+test('T13 paces below 100 in a tall gear until the first push and holds one camera pull across shifts',()=>{
+  const r=create(),c=r.cars[0],cruise=[],shifts=[];
+  r.step(50);
+  let peak=0;
+  while(c.distance < -Tourist.fullPaceM && r.time<110){
+    r.step(1/30);
+    if(c.distance < -Tourist.buildPaceM){
+      assert.ok(c.speed*3.6<=100);
+      assert.equal(c.entry.kickdown,null);
+      if(c.distance>-830)cruise.push(c.transmission.gear);
+    }else{
+      peak=Math.max(peak,c.speed*3.6);
+      const kick=c.entry.kickdown;
+      if(kick && kick.at!==shifts.at(-1)?.at)shifts.push(kick);
+      if(kick && r.time-kick.startedAt>.5 && r.time-kick.at<.65)
+        assert.ok(Cues.motion(r,c).lag>.99);
+    }
+    assert.equal(Cues.sample(r,c),null);
+  }
+  assert.ok(cruise.length>100 && cruise.every(g=>g===8));
+  assert.ok(peak>120 && shifts.length>1);
+  assert.ok(shifts.every(shift=>shift.startedAt===shifts[0].startedAt));
+});
+
+test('small speed corrections on the uphill approach do not make stepped gearboxes hunt',()=>{
+  for(const [vehicleId,type,top] of [['avante_n','DCT',8],['ray','AT',4],['gr86','MT',6]]){
+    const entrant=Tune.createPopulation({vehicleId,budget:0,seed:31415})[1];
+    const r=create({entrants:[entrant]}),car=r.cars[0];
+    assert.equal(car.transmission.transmissionType,type);
+    r.step(60);
+    let cruise=0;
+    while(car.distance < -510 && r.time<110){
+      r.step(1/30);
+      if(car.distance < -Tourist.buildPaceM){
+        assert.ok(car.speed*3.6<=100);
+        if(car.distance > -780){
+          assert.equal(car.transmission.gear,top,vehicleId+' at '+car.distance+' m');
+          assert.equal(car.entry.kickdown,null);
+          cruise++;
+        }
+      }else{
+        assert.ok(car.speed*3.6>94,'no artificial braking at the end of cruise');
+        if(type==='MT')assert.equal(car.entry.kickdown,null);
+      }
+    }
+    assert.ok(cruise>100 && car.distance>=-510);
+  }
 });

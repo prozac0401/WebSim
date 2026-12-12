@@ -202,7 +202,7 @@
          const strength=brakeLight.sampleEmission((v[a+1]+v[b+1]+v[c+1])/3,(v[a+2]+v[b+2]+v[c+2])/3);
          brakeLight={...brakeLight,tint:[.37,.025,.035].map((base,k)=>base+(brakeLight.tint[k]-base)*strength)};
         }
-        faces.push({vertices,fill,material:glass?'glass':material,...(p.drl?{drl:true}:{}),...(turnSide?{turnSide,turnPart:lens.part,turnStage:lens.stage,...(turnVertices?{turnVertices}:{})}:{}),...(lens?.bulb?{turnFill:bulbFaceFill(p,i,lens.bulb)}:{}),...(brakeLight?{brakeLight}:{}),...(p.wheel?{wheel:p.wheel}:{})});
+        faces.push({vertices,fill,material:glass?'glass':material,...(p.drl?{drl:true}:{}),...(turnSide?{turnSide,turnPart:lens.part,turnStage:lens.stage,...(turnVertices?{turnVertices}:{})}:{}),...(lens?.bulb?{turnFill:bulbFaceFill(p,i,lens.bulb)}:{}),...(brakeLight?{brakeLight}:{}),...(p.wheel?{wheel:p.wheel}:/caliper|^58110/i.test(p.name||'')?{unsprung:true}:{})});
        }
       }
       fallback={faces};
