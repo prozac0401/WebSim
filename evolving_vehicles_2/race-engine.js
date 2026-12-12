@@ -429,9 +429,9 @@
 
     // A fitness forecast continues from the same fixed tick as its displayed
     // standing start. Share geometry and calibration, isolate all running state.
-    fork() {
+    fork(cars=this.cars) {
       const copy = Object.assign(Object.create(Object.getPrototypeOf(this)), this);
-      copy.cars = this.cars.map(car => {
+      copy.cars = cars.map(car => {
         const next = { ...car, lapTimes: car.lapTimes.slice(), lapConditions: structuredClone(car.lapConditions),
           speedProfile: car.speedProfile.slice() };
         if (car.entry) next.entry = { ...car.entry };
@@ -700,6 +700,12 @@
       const drivePower = car.powerPs * PS_WATTS * car.efficiency, hardware = car.brakingHardware * f.brakeFactor;
       const frontMass = car.massKg * car.frontWeightFraction, rearMass = car.massKg * (1 - car.frontWeightFraction);
       const limits = base.slice();
+      // At Hohenrain use the sustained apex load, then bound weight transfer
+      // separately on entry (rear axle) and exit (front axle). Keep the same
+      // approach on subsequent T13 laps and across the timing seam.
+      const beam = !launch && car.entry?.timing.format==='T13' ? car.entry.layout.start : -1;
+      const last = Math.floor(beam/spacing);
+      const first = beam<0 ? 0 : Math.ceil((beam-TOURIST.fullPaceM)/spacing);
       for (let i = 0; i < base.length; i++) {
         const v = base[i], k = geometry.curvature[i];
         if (k < 1e-7 || grip >= terminalGrip[i]) continue;
@@ -709,6 +715,10 @@
         // be the power or speed limiter, even on a very gently curved straight.
         const lateralBudget = .90 * grip * lateralCapacity[i];
         let candidate=Math.min(v,Math.sqrt(lateralBudget/k));
+        if (i>=first && i<=last) {
+          limits[i]=candidate;
+          continue;
+        }
         const normal = geometry.normal[i], slope = geometry.slope[i];
         for (let solve = 0; solve < 3; solve++) {
           const powerAcceleration = drivePower / Math.max(4, candidate) / car.massKg;
@@ -743,6 +753,18 @@
           nextChanged = false;
           const next = limits[(i + 1) % limits.length], p = points[i];
           let candidate = limits[i];
+          if (i>=first && i<=last && candidate>next) {
+            // Solve u² = v² + 2ad with rear load transfer under braking.
+            // Both ends must still carry the turn. Ignore beneficial aero load.
+            const leverage=(1-car.frontWeightFraction)*car.wheelbaseM/car.cgHeightM;
+            const mu=car.grip/G*f.gripRearFactor;
+            const k=Math.max(geometry.curvature[i],geometry.curvature[(i+1)%limits.length]);
+            const bound=(next*next+2*spacing*(leverage*G*geometry.normal[i]+geometry.slope[i])) /
+              (1+2*spacing*leverage*k/mu);
+            candidate=Math.min(candidate,Math.sqrt(Math.max(next*next,bound)));
+            nextChanged=candidate!==limits[i];
+            limits[i]=candidate;
+          }
           if (candidate <= next) {
             if (converged) converged[i] = 1;
             continue;
@@ -788,8 +810,8 @@
     _target(car, distance) {
       if (car.entry) {
         const pos = TOURIST.locate(car.entry, distance), cap = TOURIST.speedLimit(car,pos);
-        if (pos.path) return cap;
-        return Math.min(cap,this._targetProfile(car.speedProfile,car.pathSpacing,pos.flying));
+        const limit = pos.path ? cap : Math.min(cap,this._targetProfile(car.speedProfile,car.pathSpacing,pos.flying));
+        return TOURIST.driverTarget(car,pos,distance,limit);
       }
       const launch = car.motionTrajectory?.launch;
       if (launch && car.standingStartDistance !== null && distance < launch.length)
@@ -812,8 +834,12 @@
       const oldDistance = car.distance, oldSpeed = car.speed;
       const oldPosition = this.sampleForCar(car, oldDistance), grade = oldPosition.grade, normal = 1 / Math.hypot(1, grade), sine = grade * normal;
       const access = car.entry ? TOURIST.state(car, now) : null;
+      // Follow the actual tick distance through the 30→60 ramp. A minimum
+      // 10 cm lookahead can release the throttle one tick before the sign ends.
+      const approach = car.entry?.noiseZoneRemainingM != null || car.entry?.rollingOn;
+      const lookahead = approach ? oldSpeed*dt : Math.max(.1,oldSpeed*dt);
       const target = access?.path ? Math.min(this._target(car,oldDistance),oldSpeed+1.3*dt)
-        : this._target(car, oldDistance + Math.max(.1, oldSpeed * dt));
+        : this._target(car, oldDistance + lookahead);
       const drag = .5 * 1.225 * car.dragArea * oldSpeed * oldSpeed;
       const rolling = car.rollingCoefficient * car.massKg * G * normal;
       const gravity = car.massKg * G * sine;
@@ -829,13 +855,23 @@
       const powerFactor = conditionLimits?.powerFactor ?? 1;
       const availablePowerPs = car.powerPs * (car.ngs?.appliedPowerMultiplier || 1) * powerFactor;
       car.activePowerPs = availablePowerPs;
+      const automaticPlan = access ? TOURIST.automaticPlan(access) : undefined;
+      const accelerating = target > oldSpeed + .18 * dt && requestedForce * oldSpeed > car.powerPs * PS_WATTS * .35;
+      const previousGear = car.transmission?.gear;
       const transmission = TRANSMISSION && car.transmission ? TRANSMISSION.advance(car, car.transmission, dt, {
         braking: requestedForce < -100,
-        automaticPlan: access ? TOURIST.automaticPlan(access) : undefined,
+        automaticPlan,
         accelerationSpeedMps: access ? TOURIST.rollOnSpeedMps : undefined,
         requestedForceN: requestedForce, powerFactor,
-        accelerating: target > oldSpeed + .18 * dt && requestedForce * oldSpeed > car.powerPs * PS_WATTS * .35
+        accelerating
       }) : null;
+      // Keep a rev-matched downshift visible even when several ticks fit in one
+      // rendered frame. A braking downshift or a manual change is not a kickdown.
+      if (access && previousGear > car.transmission?.gear &&
+          (car.transmission.transmissionType==='AT' || car.transmission.transmissionType==='DCT') &&
+          (automaticPlan==='prepareAcceleration' || (!automaticPlan && accelerating))) {
+        car.entry.kickdown = {at:now+dt, from:previousGear, to:car.transmission.gear};
+      }
       const wheelRadius = transmission?.effectiveRadiusM || (car.spec.factoryDrive === 'rwd' ? car.spec.rearTireRadiusMm : car.spec.frontTireRadiusMm) / 1000;
       const torqueForce = car.torqueNm * powerFactor * (transmission?.forceRatio ?? car.driveReduction) * car.efficiency / wheelRadius;
       const powerForce = availablePowerPs * PS_WATTS * car.efficiency * (transmission?.torqueFactor ?? 1) / Math.max(4, oldSpeed);
@@ -854,6 +890,16 @@
         // Resolve load transfer against actual acceleration, retaining the most
         // conservative available bound so a force iteration cannot oscillate.
         let lower = minimumAcceleration, upper = availableAcceleration;
+        if (car.entry?.timing.format==='T13' && !access.path &&
+            mod(-oldDistance,car.trackLength)<=TOURIST.fullPaceM) {
+          // Accelerating unloads the steering axle. Keep enough normal force
+          // for the lateral demand before using any remaining power on exit.
+          const mu=car.grip/G*conditionLimits.gripFrontFactor;
+          const reserve=G*normal+this._aeroLoadAcceleration(car,oldSpeed)-oldSpeed**2*Math.abs(oldPosition.curvature)/mu;
+          const frontLimit=reserve*car.frontWeightFraction*car.wheelbaseM/car.cgHeightM-G*sine-drag/car.massKg;
+          upper=Math.min(upper,Math.max(0,frontLimit));
+          acceleration=Math.min(acceleration,upper);
+        }
         for (let solve = 0; solve < 4; solve++) {
           const env = this._axleEnvelope(car, oldSpeed, grade, oldPosition.curvature, acceleration, conditionLimits, normal);
           const driven = car.spec.factoryDrive === 'fwd' ? env.front : car.spec.factoryDrive === 'rwd' ? env.rear : env.front + env.rear;

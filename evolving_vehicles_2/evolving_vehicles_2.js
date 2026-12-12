@@ -272,7 +272,8 @@ function entryLabel(car){
  if(entry && (entry.phase==='released'||entry.phase==='outlap')){
   if(entry.noiseZoneRemainingM!=null)return '소음 보호 30 km/h · '+Math.ceil(entry.noiseZoneRemainingM)+' m 남음';
   if(entry.rollingOn)return '제한 종료 · 60 km/h까지 가속';
-  if(entry.phase==='outlap')return '본선 가속 · '+(entry.timing.format==='T13'?'T13':'교량')+'까지';
+  if(entry.phase==='outlap'&&entry.timing.format==='T13')return (car.distance < -NordschleifeTouristRun.fullPaceM?'페이스 올리는 중':'플라잉 스타트')+' · T13까지 '+Math.ceil(-car.distance)+' m';
+  if(entry.phase==='outlap')return '본선 가속 · 교량까지';
  }
  return car.entry && ENTRY_PHASES[car.entry.phase];
 }
@@ -486,6 +487,7 @@ window.render_game_to_text=()=>JSON.stringify(!race?{mode:'loading',circuit:curr
  mode:race.finished?'finished':fast?'evaluating':running?'racing':race.time>0?'paused':'ready',
  watchTelemetry:watching().telemetry,
  watchTransmission:watching().transmission||null,
+ startCue:renderer.startCue||null,
  watchNGS:watching().ngs||null,
  watchCondition:conditionSnapshot(watching()),
  watchLapConditions:(watching().lapConditions||[]).slice(-5),

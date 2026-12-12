@@ -7,6 +7,7 @@
   const TURN_SIGNALS = root.VehicleTurnSignals || (typeof require === 'function' ? require('./vehicle-turn-signals.js') : null);
   const ENTRY_PLAZA = root.NordschleifeEntryPlaza || (typeof require === 'function' ? require('./nordschleife-entry-plaza.js') : null);
   const ENTRY_SCENE = root.TouristEntryScene || (typeof require === 'function' ? require('./tourist-entry-scene.js') : null);
+  const START_CUES = root.NordschleifeStartCues || (typeof require === 'function' ? require('./nordschleife-start-cues.js') : null);
   // Local axes are east and south. The low WNW sun also matches the existing tree shadows.
   const lighting = root.SunsetLighting || (typeof require === 'function' ? require('./sunset-lighting.js') : null);
   const SUN_SLOPE = lighting?.slope ?? Math.tan(7 * Math.PI / 180);
@@ -921,7 +922,7 @@
         for(const points of [[a,b,c],[a,c,d]])this.contextGround.push({kind:'context-ground',vertices:points,fill:'#829569',stroke:'#829569',width:.7,center:{x:(a.x+c.x)/2,y:(a.y+c.y)/2}});
       }
     }
-    _camera(watch){
+    _camera(watch,kick=0){
       const track=this.displayTrack||this.race.track,b=track.bounds,classic=this.mode==='follow-classic',lens=REAR_LENSES[this.mode];
       // Reserve space for the car with the base lens. Reframing the eye at
       // every speed would cancel the optical change on narrow screens.
@@ -947,6 +948,8 @@
         const focus=this._rearLens(watch);
         if(!this.motionPreference?.matches){
           camera.f=focalPixels(this.height,lens.baseFov+(lens.fastFov-lens.baseFov)*focus.amount);
+          // A short lens pull follows the rev match without moving the chase rig.
+          camera.f*=1-.105*kick;
           // Keep the eye on the rig and give the exit side more of the frame.
           const weight=Math.max(0,Math.cos(this.followYaw))**4*Math.cos(pitch);
           if(weight>0 && pose.body && (focus.side || focus.rise)){
@@ -1376,7 +1379,8 @@
       this.markerPositions=[];
       const car=this.race.cars.find(c=>c.id===watch)||this.race.cars[0];if(!car)return false;
       this.watch=car.id;
-      const ctx=this.ctx;ctx.setTransform(this.dpr,0,0,this.dpr,0,0);const camera=this._camera(car);this._lastCamera=camera;
+      this.startCue=START_CUES?.sample(this.race,car) ?? null;
+      const ctx=this.ctx;ctx.setTransform(this.dpr,0,0,this.dpr,0,0);const camera=this._camera(car,this.startCue?.pulse);this._lastCamera=camera;
       const sun=this._background(camera),queue=[];
       if(!this.terrainRenderer&&root.TerrainSurfaces&&root.document)this.terrainRenderer=new root.TerrainSurfaces();
       const useStatic=!!(this._staticWorldScene&&(this.terrainRenderer?.available||this._staticWorldScene.spatialLOD)&&this.terrainRenderer?.renderScene);
@@ -1421,13 +1425,14 @@
       }
       if(!this._isFollowView()&&this.mode!=='eau-rouge'&&this.mode!=='pits')this._inset(car);
       this._compass(camera);this._caption();
+      START_CUES?.draw(ctx,this.width,this.height,this.startCue,this.motionPreference?.matches,this._isFollowView());
       return blurred;
     }
     _label(car,view,mesh){
       const ctx=this.ctx,length=mesh.length*view.scale,label=(car.speed*3.6).toFixed(0)+' km/h';
       ctx.font='600 10px system-ui,sans-serif';
       const width=Math.max(48,Math.ceil(ctx.measureText(label).width)+14),margin=width/2+4;
-      const x=clamp(view.x,margin,this.width-margin),y=clamp(view.y-Math.max(14,length*.55),29,this.height-75);
+      const x=clamp(view.x,margin,this.width-margin),y=clamp(this.startCue ? this.height*.52 : view.y-Math.max(14,length*.55),29,this.height-75);
       ctx.strokeStyle='#355b45';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(view.x,view.y);ctx.lineTo(x,y+7);ctx.stroke();
       ctx.fillStyle='#254d3d';ctx.beginPath();ctx.roundRect(x-width/2,y-10,width,20,5);ctx.fill();
       ctx.strokeStyle=car.color||'#81b57a';ctx.lineWidth=2;ctx.stroke();ctx.fillStyle='#fff';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(label,x,y+.5);
