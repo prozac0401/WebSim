@@ -696,6 +696,9 @@
       // across the inside bank. A smooth bound prevents runaway playback lag.
       const limit=pose.trail*.35;
       pose.sampleDistance=pose.goalEyeDistance+limit*Math.tanh((pose.eyeDistance-pose.goalEyeDistance)/limit);
+      // Move back along the road before computing bridge and terrain clearance.
+      const motion=this._kickMotion(car);
+      if(motion)pose.sampleDistance-=Math.min(1.35,pose.trail*.065)*motion.lag;
       const rear=this._followSample(car,pose.sampleDistance);
       pose.eyeX=rear.x;pose.eyeY=rear.y;
       // Keep the eye at a steady height relative to the watched car. The
@@ -922,7 +925,10 @@
         for(const points of [[a,b,c],[a,c,d]])this.contextGround.push({kind:'context-ground',vertices:points,fill:'#829569',stroke:'#829569',width:.7,center:{x:(a.x+c.x)/2,y:(a.y+c.y)/2}});
       }
     }
-    _camera(watch,kick=0){
+    _kickMotion(car){
+      return this.motionPreference?.matches ? null : START_CUES?.motion(this.race,car);
+    }
+    _camera(watch){
       const track=this.displayTrack||this.race.track,b=track.bounds,classic=this.mode==='follow-classic',lens=REAR_LENSES[this.mode];
       // Reserve space for the car with the base lens. Reframing the eye at
       // every speed would cancel the optical change on narrow screens.
@@ -942,14 +948,15 @@
       if(this.mode==='eau-rouge'&&this.landmark){target={...this.landmark.target};distance=this.landmark.distance;}
       if(this.mode==='pits'&&this.pits?.focus){target={...this.pits.focus.target};distance=this.pits.focus.distance*Math.max(1,this.height/this.width*1.25);}
       target.x+=this.panOffset.x;target.y+=this.panOffset.y;target.z+=this.panOffset.z;
+      const lag=lens ? this._kickMotion(watch)?.lag || 0 : 0;
+      if(classic)distance+=Math.min(.68,distance*.07)*lag;
       const camera=this._createCamera(target,distance/this.zoomLevel,yaw,pitch,baseF,this.width/2,this.height*(lens ? .64 : .49));
       if(lens){
         const pose=classic?this._classicFollowState:this._followState;
         const focus=this._rearLens(watch);
         if(!this.motionPreference?.matches){
           camera.f=focalPixels(this.height,lens.baseFov+(lens.fastFov-lens.baseFov)*focus.amount);
-          // A short lens pull follows the rev match without moving the chase rig.
-          camera.f*=1-.105*kick;
+          camera.f*=1-.042*lag;
           // Keep the eye on the rig and give the exit side more of the frame.
           const weight=Math.max(0,Math.cos(this.followYaw))**4*Math.cos(pitch);
           if(weight>0 && pose.body && (focus.side || focus.rise)){
@@ -1163,7 +1170,15 @@
         const turning=turnSide&&face.turnSide===turnSide&&!(face.turnStage>turnStage);
         if(brakeOnlyOverlay&&!brake&&!turning)continue;
         const wheel=face.wheel&&root.VehicleWheels?.localWheel(mesh,face.wheel),spin=wheel?root.VehicleWheels.angle(mesh,face.wheel,car):0;
-        const vertices=(turning&&face.turnVertices||face.vertices).map(v=>transform(spin?root.VehicleWheels.rotate(v,wheel,spin,face.wheel.space==='mesh'?undefined:mesh.modelScale):v));let fill=face.fill;
+        const spring=!face.wheel&&!face.unsprung&&position.suspension;
+        const vertices=(turning&&face.turnVertices||face.vertices).map(v=>{
+          if(spin)v=root.VehicleWheels.rotate(v,wheel,spin,face.wheel.space==='mesh'?undefined:mesh.modelScale);
+          if(spring){
+            const dz=v.z-.35;
+            v={x:v.x*spring.cos-dz*spring.sin,y:v.y,z:.35+v.x*spring.sin+dz*spring.cos+spring.heave};
+          }
+          return transform(v);
+        });let fill=face.fill;
         // Reference meshes include physical trim ribbons. Skip their duplicate
         // stroke-only representation, and seal antialiased polygon seams below.
         if(root.VehicleMeshes&&!fill)continue;
@@ -1380,7 +1395,7 @@
       const car=this.race.cars.find(c=>c.id===watch)||this.race.cars[0];if(!car)return false;
       this.watch=car.id;
       this.startCue=START_CUES?.sample(this.race,car) ?? null;
-      const ctx=this.ctx;ctx.setTransform(this.dpr,0,0,this.dpr,0,0);const camera=this._camera(car,this.startCue?.pulse);this._lastCamera=camera;
+      const ctx=this.ctx;ctx.setTransform(this.dpr,0,0,this.dpr,0,0);const camera=this._camera(car);this._lastCamera=camera;
       const sun=this._background(camera),queue=[];
       if(!this.terrainRenderer&&root.TerrainSurfaces&&root.document)this.terrainRenderer=new root.TerrainSurfaces();
       const useStatic=!!(this._staticWorldScene&&(this.terrainRenderer?.available||this._staticWorldScene.spatialLOD)&&this.terrainRenderer?.renderScene);
@@ -1412,6 +1427,8 @@
       if(showLine&&this.mode!=='pits'&&(!car.entry||car.entry.phase==='timed'))this._queueRacingGuidance(car,camera,queue);
       const sample=root.DrivingPose?.sampleCar?.(this.race,car)||root.DrivingPose?.sample(this.race,car.distance)||this.race.sampleForCar?.(car,car.distance)||this.race.sample(car.distance);
       const position=this._displayPose(sample,car),view=this._project(point(position.x,position.y,(position.elevation??position.z)+.7),camera);
+      const suspension=this._kickMotion(car);
+      if(suspension)position.suspension=suspension;
       const visible=view&&view.x>-120&&view.x<this.width+120&&view.y>-120&&view.y<this.height+120;
       const mesh=visible?this._mesh(car):null;
       if(mesh&&this.terrainRenderer?.renderVehicleFaces)this._queueVehicleShadow(mesh,position,camera,queue,mesh.length*view.scale<9);
@@ -1425,17 +1442,16 @@
       }
       if(!this._isFollowView()&&this.mode!=='eau-rouge'&&this.mode!=='pits')this._inset(car);
       this._compass(camera);this._caption();
-      START_CUES?.draw(ctx,this.width,this.height,this.startCue,this.motionPreference?.matches,this._isFollowView());
+      START_CUES?.draw(ctx,this.width,this.height,this.startCue,this.motionPreference?.matches);
       return blurred;
     }
     _label(car,view,mesh){
       const ctx=this.ctx,length=mesh.length*view.scale,label=(car.speed*3.6).toFixed(0)+' km/h';
       ctx.font='600 10px system-ui,sans-serif';
       const width=Math.max(48,Math.ceil(ctx.measureText(label).width)+14),margin=width/2+4;
-      const countdown=this.startCue && this.startCue.label!=='KICKDOWN';
+      const countdown=this.startCue;
       const x=countdown ? this.width/2 : clamp(view.x,margin,this.width-margin);
-      const y=countdown ? Math.max(56,this.height*.18) :
-        clamp(this.startCue ? this.height*.52 : view.y-Math.max(14,length*.55),29,this.height-75);
+      const y=countdown ? Math.max(56,this.height*.18) : clamp(view.y-Math.max(14,length*.55),29,this.height-75);
       if(!countdown){
         ctx.strokeStyle='#355b45';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(view.x,view.y);ctx.lineTo(x,y+7);ctx.stroke();
       }

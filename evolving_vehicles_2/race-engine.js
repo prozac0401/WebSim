@@ -838,8 +838,13 @@
       // 10 cm lookahead can release the throttle one tick before the sign ends.
       const approach = car.entry?.noiseZoneRemainingM != null || car.entry?.rollingOn;
       const lookahead = approach ? oldSpeed*dt : Math.max(.1,oldSpeed*dt);
-      const target = access?.path ? Math.min(this._target(car,oldDistance),oldSpeed+1.3*dt)
-        : this._target(car, oldDistance + lookahead);
+      const automaticPlan = access ? TOURIST.automaticPlan(access,car) : undefined;
+      const targetDistance=automaticPlan==='pace' ? Math.min(oldDistance+lookahead,-TOURIST.buildPaceM) : oldDistance+lookahead;
+      let target = access?.path ? Math.min(this._target(car,oldDistance),oldSpeed+1.3*dt)
+        : this._target(car,targetDistance);
+      // Request only the force needed for a gentle roll-on. A one-tick jump
+      // to the cruise ceiling would make the gearbox select a passing gear.
+      if (automaticPlan==='pace') target=Math.min(target,100/3.6,oldSpeed+1.3*dt);
       const drag = .5 * 1.225 * car.dragArea * oldSpeed * oldSpeed;
       const rolling = car.rollingCoefficient * car.massKg * G * normal;
       const gravity = car.massKg * G * sine;
@@ -855,22 +860,28 @@
       const powerFactor = conditionLimits?.powerFactor ?? 1;
       const availablePowerPs = car.powerPs * (car.ngs?.appliedPowerMultiplier || 1) * powerFactor;
       car.activePowerPs = availablePowerPs;
-      const automaticPlan = access ? TOURIST.automaticPlan(access) : undefined;
       const accelerating = target > oldSpeed + .18 * dt && requestedForce * oldSpeed > car.powerPs * PS_WATTS * .35;
       const previousGear = car.transmission?.gear;
+      // Allow a short climb to cost a few km/h in top gear. Estimate the
+      // force needed to stay above 93 km/h over the next two seconds instead
+      // of chasing each pedal correction with a shift.
+      const gearDemand=automaticPlan==='pace' && oldSpeed>=93/3.6
+        ? resistance-car.massKg*(oldSpeed-93/3.6)/2 : requestedForce;
       const transmission = TRANSMISSION && car.transmission ? TRANSMISSION.advance(car, car.transmission, dt, {
         braking: requestedForce < -100,
         automaticPlan,
         accelerationSpeedMps: access ? TOURIST.rollOnSpeedMps : undefined,
-        requestedForceN: requestedForce, powerFactor,
+        requestedForceN: gearDemand, powerFactor,
         accelerating
       }) : null;
-      // Keep a rev-matched downshift visible even when several ticks fit in one
-      // rendered frame. A braking downshift or a manual change is not a kickdown.
+      // Record the actual engagement even when several ticks fit in one frame.
       if (access && previousGear > car.transmission?.gear &&
           (car.transmission.transmissionType==='AT' || car.transmission.transmissionType==='DCT') &&
           (automaticPlan==='prepareAcceleration' || (!automaticPlan && accelerating))) {
-        car.entry.kickdown = {at:now+dt, from:previousGear, to:car.transmission.gear};
+        const previous=car.entry.kickdown;
+        const startedAt=previous && now+dt-previous.at<.7 ? previous.startedAt : now+dt;
+        car.entry.kickdown = {at:now+dt, startedAt, from:previousGear, to:car.transmission.gear,
+          preselected:automaticPlan==='prepareAcceleration'};
       }
       const wheelRadius = transmission?.effectiveRadiusM || (car.spec.factoryDrive === 'rwd' ? car.spec.rearTireRadiusMm : car.spec.frontTireRadiusMm) / 1000;
       const torqueForce = car.torqueNm * powerFactor * (transmission?.forceRatio ?? car.driveReduction) * car.efficiency / wheelRadius;
@@ -909,6 +920,13 @@
           if (updated === acceleration) break;
           acceleration = updated;
         }
+      }
+      // On the entry straight, preselection and the first full pull are
+      // separate events. Only react if drive acceleration actually builds.
+      const kick=car.entry?.kickdown;
+      if (kick?.preselected && kick.pullAt==null && !car.entry.rollingOn &&
+          now-kick.at<4 && acceleration>2 && accelerating) {
+        car.entry.kickdown={...kick,pullAt:now+dt,pullStrength:clamp(acceleration/5,.45,1)};
       }
       // Applied wheel braking excludes gravity, rolling resistance and drag.
       // Regeneration and friction share wheel demand; natural grade/drag

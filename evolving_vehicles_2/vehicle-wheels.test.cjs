@@ -58,6 +58,12 @@ test('Canvas uses the same wheel phase without changing a static adjacent body f
  renderer._carFaces(car,{x:0,y:0,elevation:0,angle:0,grade:0},{},queue);
  assert.ok(Math.abs(queue[1].vertices[0].x-1.3)<1e-12);assert.ok(Math.abs(queue[1].vertices[0].z-.35)<1e-12);
  assert.equal(queue[2].vertices[0].x,0);assert.equal(queue[2].vertices[0].z,1.05);assert.equal(rim.vertices[0].z,.6);
+ const loaded=[];
+ renderer._carFaces(car,{x:0,y:0,elevation:0,angle:0,grade:0,
+   suspension:{cos:Math.cos(.025),sin:Math.sin(.025),heave:-.008}},{},loaded);
+ assert.deepEqual(loaded[1].vertices,queue[1].vertices);
+ assert.ok(loaded[2].vertices[0].z<queue[2].vertices[0].z);
+ assert.ok(loaded[2].vertices[1].z>loaded[2].vertices[0].z);
 });
 test('Santa Fe 21-inch specification selects the separate original ICE wheels with stable source identity',()=>{
  const context=vm.createContext({VehicleWheels:Wheels,atob:s=>Buffer.from(s,'base64').toString('binary')});vm.runInContext(fs.readFileSync(path.join(__dirname,'manufacturer-models.js'),'utf8'),context);

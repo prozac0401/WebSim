@@ -26,7 +26,7 @@ function recorder() {
   };
   function record() {
     draws.push({ id: bound.id, wheel: values.get('uWheel')?.slice(),
-      steer: values.get('uWheelSteer') });
+      steer: values.get('uWheelSteer'),spring:values.get('uSuspension')?.slice() });
   }
   for (const name of ['uniform1f', 'uniform1i', 'uniform2f', 'uniform3f', 'uniform4f']) {
     gl[name] = (location, ...v) => values.set(location, v.length === 1 ? v[0] : v);
@@ -64,6 +64,14 @@ function draw(m, car) {
   return r;
 }
 function phases(draws) { return Object.fromEntries(draws.map(d => [d.id, d.wheel[3]])); }
+test('only the sprung body pitches under throttle, independent of wheel draw order',()=>{
+  const {surface,draws}=recorder(),m=mesh();
+  const suspension={cos:Math.cos(.025),sin:Math.sin(.025),heave:-.008};
+  m.manufacturer.primitives.push({id:'brake',name:'Caliper',color:[1,0,0],material:2});
+  surface._drawAsset(m,{...position,suspension},camera,false,{distance:2});
+  assert.equal(draws.length,6);
+  for(const item of draws)assert.deepEqual(item.spring,item.id==='body'?[suspension.cos-1,suspension.sin,-.008]:[0,0,0]);
+});
 function steering(draws) { return Object.fromEntries(draws.map(d => [d.id, d.steer])); }
 const expectedSteer = amount => ({ 'rear-source-minus': 0, 'front-source-plus': amount,
   body: 0, 'rear-source-plus': 0, 'front-source-minus': amount });
@@ -107,5 +115,5 @@ test('generic geometry rendered after an asset clears wheel spin and steering', 
     effect: { id: 'generic-effect', faces: [] } }], camera, 640, 400);
   assert.equal(layer, r.surface.canvas);
   assert.ok(r.draws.some(d => d.steer === .5), 'asset must set steering before the reset');
-  assert.deepEqual(r.draws.at(-1), { id: 'generic-effect', wheel: [0, 0, 0, 0], steer: 0 });
+  assert.deepEqual(r.draws.at(-1), { id: 'generic-effect', wheel: [0, 0, 0, 0], steer: 0, spring:[0,0,0] });
 });
