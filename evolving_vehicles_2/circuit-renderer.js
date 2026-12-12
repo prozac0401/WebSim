@@ -1432,8 +1432,13 @@
       const ctx=this.ctx,length=mesh.length*view.scale,label=(car.speed*3.6).toFixed(0)+' km/h';
       ctx.font='600 10px system-ui,sans-serif';
       const width=Math.max(48,Math.ceil(ctx.measureText(label).width)+14),margin=width/2+4;
-      const x=clamp(view.x,margin,this.width-margin),y=clamp(this.startCue ? this.height*.52 : view.y-Math.max(14,length*.55),29,this.height-75);
-      ctx.strokeStyle='#355b45';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(view.x,view.y);ctx.lineTo(x,y+7);ctx.stroke();
+      const countdown=this.startCue && this.startCue.label!=='KICKDOWN';
+      const x=countdown ? this.width/2 : clamp(view.x,margin,this.width-margin);
+      const y=countdown ? Math.max(56,this.height*.18) :
+        clamp(this.startCue ? this.height*.52 : view.y-Math.max(14,length*.55),29,this.height-75);
+      if(!countdown){
+        ctx.strokeStyle='#355b45';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(view.x,view.y);ctx.lineTo(x,y+7);ctx.stroke();
+      }
       ctx.fillStyle='#254d3d';ctx.beginPath();ctx.roundRect(x-width/2,y-10,width,20,5);ctx.fill();
       ctx.strokeStyle=car.color||'#81b57a';ctx.lineWidth=2;ctx.stroke();ctx.fillStyle='#fff';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(label,x,y+.5);
       ctx.textAlign='left';ctx.textBaseline='alphabetic';

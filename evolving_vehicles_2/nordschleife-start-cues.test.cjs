@@ -10,6 +10,28 @@ const circuit=require('./circuits.js').find(c=>c.id==='de-20832');
 const stock=id=>Tune.createPopulation({vehicleId:id,budget:0,seed:31415})[0];
 const create=(options={})=>new Race({circuit,entrants:[stock('supra')],touristRepeat:'continuous',laps:3,...options});
 
+test('each start signal expands and fades about the centre of its visible ink, except in reduced motion',()=>{
+  function draw(label,progress,reduced=false){
+    const m={actualBoundingBoxLeft:-5,actualBoundingBoxRight:label==='GO'?112:50,
+      actualBoundingBoxAscent:65,actualBoundingBoxDescent:3};
+    const ctx={save(){},restore(){},strokeText(){},measureText(){return m;},
+      translate(x,y){this.x=x;this.y=y;},scale(x,y){assert.equal(x,y);this.zoom=x;},
+      fillText(text,x,y){
+        assert.equal(text,label);
+        assert.equal(this.x+(x+(m.actualBoundingBoxRight-m.actualBoundingBoxLeft)/2)*this.zoom,480);
+        assert.equal(this.y+(y+(m.actualBoundingBoxDescent-m.actualBoundingBoxAscent)/2)*this.zoom,300);
+      }};
+    Cues.draw(ctx,960,600,{label,progress},reduced,true);
+    return [ctx.zoom,ctx.globalAlpha];
+  }
+  for(const label of ['3','2','1','GO']){
+    const [small,opaque]=draw(label,0),[mid,partial]=draw(label,.6),[large,clear]=draw(label,.98);
+    assert.ok(small<1 && mid>1 && large>5);
+    assert.ok(opaque===1 && partial<opaque && partial>0 && clear<.01);
+    assert.deepEqual(draw(label,.8,true),[1,1]);
+  }
+});
+
 test('the 300 m restriction allows gentle, repeatable pedal corrections and real automatic kickdowns',()=>{
   const r=create(),car=r.cars[0],layout=car.entry.layout;
   const gate=layout.firstDistance+layout.drivingLane.gateDistance;
