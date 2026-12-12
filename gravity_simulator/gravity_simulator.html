@@ -1,20 +1,119 @@
 <!doctype html>
 <html lang="ko"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>중력과 궤도 실험</title><link rel="stylesheet" href="../assets/simulator.css"><script src="../assets/simulator.js" defer></script><link rel="icon" type="image/svg+xml" href="../assets/favicon.svg"><style>
-#gravity-app .gravity-stage{position:relative;background:radial-gradient(ellipse at center,#fbfcfa,#edf2e8);border:1px solid var(--websim-line);border-radius:14px;overflow:hidden}#gravity-app canvas{display:block;width:100%;height:auto;aspect-ratio:1;touch-action:none;cursor:crosshair}#gravity-app #drag-indicator{position:absolute;pointer-events:none;border:2px dashed var(--websim-accent);border-radius:50%;opacity:0}#gravity-app .gravity-chip{font-size:11px;color:var(--websim-muted)}@media(max-width:600px){#gravity-app .gravity-chip{display:none}}
-#gravity-app .sim-stage-panel .sim-stat-grid{margin:18px 20px;grid-template-columns:repeat(4,minmax(0,1fr))}@media(max-width:600px){#gravity-app .sim-stage-panel .sim-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}#gravity-app .gravity-stage{max-width:640px;width:calc(100% - 40px);margin:20px auto}</style></head><body><main id="gravity-app" class="sim-app sim-app--gravity-app">
-<div class="sim-workspace"><section class="sim-stage-panel sim-panel"><div class="sim-panel-heading"><div><span class="sim-section-title">ORBIT LAB</span><h2>초기 속도가 만드는 경로</h2></div><span class="gravity-chip">뉴턴 중력 · 시험 입자</span></div>
-<div class="sim-toolbar"><button class="sim-primary" id="start-btn" onclick="startSim()">자동 재생</button><button class="sim-primary" id="pause-btn" onclick="pauseSim()" style="display:none">일시정지</button><button onclick="stepSim()">한 단계 · 0.1 t</button><button onclick="resetScene()">초기화</button></div><div class="gravity-stage"><canvas id="sim-canvas" aria-label="중력원과 위성의 경로" width="700" height="700"></canvas><div id="drag-indicator"></div></div>
-
+#gravity-app .sim-stage-panel { --orbit-gap: 18px; }
+#gravity-app .sim-panel-heading h2 { margin: 0; }
+#gravity-app .orbit-toolbar { display: flex; align-items: center; gap: 10px; padding: 14px var(--orbit-gap) 0; }
+#gravity-app .orbit-toolbar label { font-size: 13px; font-weight: 650; flex-shrink: 0; }
+#gravity-app .orbit-toolbar select { flex: 1; width: 0; min-height: 42px; padding-inline: 8px; }
+#gravity-app .sim-toolbar { border: 0; }
+#gravity-app .run-orbit { padding: 10px var(--orbit-gap) 14px; }
+#gravity-app .run-orbit button { flex: 1; white-space: nowrap; padding-inline: 6px; }
+#gravity-app #night-view { flex-shrink: 0; }
+#gravity-app #night-view svg { width: 16px; height: 16px; fill: currentColor; }
+#gravity-app .gravity-stage {
+  position: relative;
+  background: #08102a;
+  border-radius: var(--sim-radius);
+  overflow: hidden;
+  max-width: min(660px, max(480px, 70vh));
+  width: calc(100% - 2 * var(--orbit-gap));
+  margin-inline: auto;
+}
+#gravity-app canvas { display: block; width: 100%; height: auto; aspect-ratio: 1; touch-action: pan-y; }
+#gravity-app #drag-indicator { position: absolute; pointer-events: none; border: 2px dashed #ad94ff; border-radius: 50%; opacity: 0; }
+#gravity-app .orbit-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 16px; margin: 8px var(--orbit-gap); color: var(--sim-muted); font-size: 12px; }
+#gravity-app .orbit-legend label { display: inline-flex; align-items: center; gap: 5px; min-height: 40px; cursor: pointer; }
+#gravity-app .orbit-legend input { margin: 0; }
+#gravity-app .orbit-legend span::before { content: ''; display: inline-block; width: 16px; margin-right: 6px; border-top: 2px solid var(--sim-accent); vertical-align: middle; }
+#gravity-app .orbit-legend #forecast-caption::before { border-top-style: dashed; }
+#gravity-app .sim-stage-panel .sim-stat-grid { margin: 8px var(--orbit-gap) 15px; grid-template-columns: repeat(4,minmax(0,1fr)); }
+#gravity-app .sim-stage-panel .sim-stat strong { font-size: clamp(16px,1.4vw,20px); }
+#gravity-app .sim-control output { float: right; }
+#gravity-app .sim-control input[type=range] { min-height: 28px; margin: 4px 0 0; }
+#gravity-app #orbit-preset-note { color: var(--sim-muted); margin: 0 0 12px; font-size: 13px; line-height: 1.7; word-break: keep-all; }
+#gravity-app #pattern-options { margin-bottom: 16px; padding: 14px; border-radius: 10px; background: var(--sim-bg); }
+#gravity-app #pattern-options .sim-control { margin-bottom: 8px; }
+#gravity-app #pattern-options small { display: block; margin-bottom: 10px; color: var(--sim-muted); font-size: 12px; word-break: keep-all; }
+#gravity-app .button-row { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 7px; margin-block: 8px; }
+#gravity-app .button-row button { padding-inline: 6px; }
+#gravity-app .sim-explainer summary { min-height: 42px; }
+@media(max-width: 600px) {
+  #gravity-app .sim-stage-panel { --orbit-gap: 12px; }
+  #gravity-app .sim-stage-panel .sim-stat-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  #gravity-app .sim-stage-panel .sim-stat { padding: 8px 12px; }
+  #gravity-app .sim-stage-panel .sim-stat strong { margin-block: 2px; }
+  #gravity-app .run-orbit { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
+  #gravity-app .orbit-toolbar { gap: 8px; }
+  #gravity-app .orbit-toolbar label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  #gravity-app .orbit-toolbar select { padding-inline: 5px; }
+  #gravity-app .orbit-legend { gap: 0 12px; font-size: 11px; }
+}
+</style></head>
+<body><main id="gravity-app" class="sim-app sim-app--gravity-app">
+<div class="sim-workspace">
+<section class="sim-stage-panel sim-panel" aria-label="궤도 실험">
+  <div class="orbit-toolbar">
+    <label for="orbit-preset">궤도 그림</label>
+    <select id="orbit-preset" aria-describedby="orbit-preset-note">
+      <optgroup label="직접 조절하는 궤도">
+        <option value="rosette" selected>교차하는 꽃고리</option>
+        <option value="spiral">나선 부채</option>
+        <option value="twins">두 별의 소용돌이</option>
+        <option value="triangle">삼각형 별무리</option>
+      </optgroup>
+      <optgroup label="기본 실험">
+        <option value="circle">한 개의 원궤도</option>
+        <option value="rings">겹겹의 역회전 고리</option>
+        <option value="petals">다섯 장의 타원 꽃잎</option>
+        <option value="binary">두 중력원 사이의 곡선</option>
+      </optgroup>
+    </select>
+    <button id="night-view" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 14a9.3 9.3 0 0 1-11-11A9.5 9.5 0 1 0 21 14Z"/></svg>밤하늘</button>
+  </div>
+  <div class="sim-toolbar run-orbit">
+    <button class="sim-primary" id="start-btn" onclick="startSim()">자동 재생</button>
+    <button class="sim-primary" id="pause-btn" onclick="pauseSim()" style="display:none">일시정지</button>
+    <button onclick="stepSim()">한 단계 · 0.1 t</button>
+    <button id="skip-orbit" title="모형 시간 30 t만큼 진행한 뒤 멈춥니다">30 t 진행</button>
+    <button onclick="resetScene()">초기화</button>
+  </div>
+  <div class="gravity-stage">
+    <canvas id="sim-canvas" aria-label="고정된 중력원과 위성의 궤도" aria-describedby="orbit-legend status-bar" width="700" height="700"></canvas>
+    <div id="drag-indicator"></div>
+  </div>
+  <div class="orbit-legend" id="orbit-legend">
+    <label><input id="predict" type="checkbox" checked> 예상 궤도</label>
+    <span id="forecast-caption"></span>
+    <span id="trail-caption">지나온 길</span>
+    <b id="vector-caption">→ 속도</b>
+  </div>
 <div class="sim-stat-grid"><div class="sim-stat"><span>남은 위성</span><strong id="satellite-stat">0</strong></div><div class="sim-stat"><span>모형 시간</span><strong id="time-stat">0 t</strong></div><div class="sim-stat"><span>포획 / 화면 이탈</span><strong id="capture-stat">0 / 0</strong></div><div class="sim-stat"><span>평균 속도</span><strong id="speed-stat">0 u/t</strong></div></div><p id="status-bar" class="sim-note" role="status"></p></section>
-<aside class="sim-controls-panel sim-panel"><div class="sim-panel-heading"><div><span class="sim-section-title">SET THE MOTION</span><h2>실험 조건</h2></div></div><div class="sim-toolbar"><button onclick="orbitExample()">원궤도 예제</button><button onclick="addRandomSatellite()">무작위 위성</button><button onclick="addRandomPlanet()">중력원 추가</button><button onclick="clearSatellites()">위성 지우기</button></div>
-<label class="sim-control" for="orbit-preset">궤도 그림<select id="orbit-preset"><option value="circle">한 개의 원궤도</option><option value="rings">겹겹의 역회전 고리</option><option value="petals">다섯 장의 타원 꽃잎</option><option value="binary">두 중력원 사이의 곡선</option></select><small id="orbit-preset-note">모양을 고른 뒤 자동 재생을 눌러 궤적이 그려지는 모습을 보세요.</small></label><label class="sim-control" for="speed-mult">재생 속도 <output id="speed-mult-value">1.0</output> ×<input id="speed-mult" type="range" min="0.5" max="3" step="0.1" value="1"></label><label class="sim-control" for="gravity-strength">중력 강도 <output id="gravity-value">1.0</output> ×<input id="gravity-strength" type="range" min="0.5" max="2" step="0.1" value="1"></label><label class="sim-control" for="random-satellite-count">한 번에 추가할 위성 <output id="random-count-value">20</output>개<input id="random-satellite-count" type="range" min="1" max="50" value="20"></label>
-<div class="button-row"><button id="edit-gravity" aria-pressed="false">발사·이동 켜기</button><button id="undo-launch" disabled>마지막 발사 지우기</button></div><p class="sim-note" id="launch-note">발사·이동을 켜고 끌면 보라 점선으로 예상 경로를 미리 볼 수 있습니다.</p><details class="sim-explainer"><summary>숫자로 위성 발사하기</summary><label class="sim-control" for="launch-x">가로 위치 <output id="launch-x-value">530 u</output><input id="launch-x" type="range" min="20" max="680" value="530"></label><label class="sim-control" for="launch-y">세로 위치 <output id="launch-y-value">350 u</output><input id="launch-y" type="range" min="20" max="680" value="350"></label><label class="sim-control" for="launch-angle">발사 방향 · 0° 오른쪽, 90° 아래 <output id="launch-angle-value">90°</output><input id="launch-angle" type="range" min="0" max="359" value="90"></label><label class="sim-control" for="launch-speed">발사 속도 <output id="launch-speed-value">20 u/t</output><input id="launch-speed" type="range" min="0" max="60" value="20"></label><div class="button-row"><button id="preview-launch">경로 미리보기</button><button id="launch-input">이 조건으로 발사</button></div></details><h3 class="sim-section-title">보이는 정보</h3><div class="sim-toolbar"><button id="collision-btn" onclick="toggleCollision()">충돌: 켜짐</button><button id="orbit-btn" onclick="toggleOrbit()">궤도: 켜짐</button><button id="velocity-btn" onclick="toggleVelocity()">방향: 켜짐</button></div>
-<p class="sim-note">빈 공간에서 끌어 놓으면 시작점에서 드래그 방향으로 발사됩니다. 긴 드래그는 빠른 속도입니다. 중력원은 끌어서 옮기고 두 번 눌러 삭제할 수 있습니다.</p><p class="sim-note">u와 t는 모형의 거리·시간 단위입니다. 검은 원은 고정된 중력원과 포획 경계이며, 빛·시공간을 계산하는 블랙홀 모형은 아닙니다.</p><p class="sim-note">먼 곳에서는 거리가 두 배가 되면 인력이 약 ¼이 됩니다. 중심 가까이서는 수치 발산을 줄이는 완화 길이 10 u를 적용합니다.</p></aside></div></main>    <script>
+<aside class="sim-controls-panel sim-panel">
+  <div class="sim-panel-heading"><h2>실험 조건</h2></div>
+  <p id="orbit-preset-note"></p>
+  <div id="pattern-options" role="group" aria-label="궤도 배치 조절">
+    <label class="sim-control" for="pattern-count">위성 수 <output id="pattern-count-value"></output><input id="pattern-count" type="range" min="6" max="18" value="12"></label>
+    <label class="sim-control" for="pattern-factor">원궤도 대비 출발 속도 <output id="pattern-factor-value"></output><input id="pattern-factor" type="range" min="65" max="100" value="73"></label>
+    <label class="sim-control" for="pattern-angle">출발 각도 <output id="pattern-angle-value"></output><input id="pattern-angle" type="range" min="0" max="345" step="15" value="0"></label>
+    <small>세 값을 바꾸면 새 배치로 돌아가 시간이 0부터 시작합니다.</small>
+    <button id="pattern-defaults">기본 배치 복원</button>
+  </div>
+  <label class="sim-control" for="speed-mult">재생 속도 <output id="speed-mult-value">1.0 ×</output><input id="speed-mult" type="range" min="0.5" max="3" step="0.1" value="1"></label>
+  <label class="sim-control" for="gravity-strength">중력 강도 <output id="gravity-value">1.0 ×</output><input id="gravity-strength" type="range" min="0.5" max="2" step="0.1" value="1"></label>
+  <h3 class="sim-section-title">위성과 중력원</h3>
+  <div class="button-row"><button onclick="orbitExample()">원궤도 예제</button><button onclick="addRandomSatellite()">무작위 위성</button><button onclick="addRandomPlanet()">중력원 추가</button><button onclick="clearSatellites()">위성 지우기</button></div>
+  <label class="sim-control" for="random-satellite-count">한 번에 추가할 위성 <output id="random-count-value">20개</output><input id="random-satellite-count" type="range" min="1" max="50" value="20"></label>
+<div class="button-row"><button id="edit-gravity" aria-pressed="false">발사·이동 켜기</button><button id="undo-launch" disabled>마지막 발사 지우기</button></div><p class="sim-note" id="launch-note">발사·이동을 켜고 끌면 보라 점선으로 예상 경로를 미리 볼 수 있습니다.</p><details class="sim-explainer" id="launch-panel"><summary>숫자로 위성 발사하기</summary><label class="sim-control" for="launch-x">가로 위치 <output id="launch-x-value">530 u</output><input id="launch-x" type="range" min="20" max="680" value="530"></label><label class="sim-control" for="launch-y">세로 위치 <output id="launch-y-value">350 u</output><input id="launch-y" type="range" min="20" max="680" value="350"></label><label class="sim-control" for="launch-angle">발사 방향 · 0° 오른쪽, 90° 아래 <output id="launch-angle-value">90°</output><input id="launch-angle" type="range" min="0" max="359" value="90"></label><label class="sim-control" for="launch-speed">발사 속도 <output id="launch-speed-value">20 u/t</output><input id="launch-speed" type="range" min="0" max="60" value="20"></label><div class="button-row"><button id="preview-launch">경로 미리보기</button><button id="launch-input">이 조건으로 발사</button></div></details><h3 class="sim-section-title">보이는 정보</h3><div class="button-row"><button id="collision-btn" onclick="toggleCollision()">충돌: 켜짐</button><button id="orbit-btn" onclick="toggleOrbit()">궤도: 켜짐</button><button id="velocity-btn" onclick="toggleVelocity()">방향: 켜짐</button></div>
+<p class="sim-note">발사·이동을 켜고 빈 공간을 끌어 놓으세요. 길게 끌수록 더 빠르게 발사됩니다. 중력원은 끌어서 옮기고 두 번 눌러 삭제할 수 있습니다.</p>
+  <p class="sim-note">별 모양의 원은 고정된 중력원입니다. 원의 가장자리에서 위성이 닿으면 포획됩니다. 빛이나 시공간의 휘어짐은 계산하지 않습니다.</p>
+  <p class="sim-note">u와 t는 모형의 거리·시간 단위입니다. 먼 곳에서는 거리가 두 배가 되면 인력이 약 ¼이 됩니다. 중심 가까이서는 수치 발산을 줄이는 완화 길이 10 u를 적용합니다.</p>
+</aside></div></main>
+<script>
         const canvas = document.getElementById('sim-canvas');
         const ctx = canvas.getContext('2d');
         const statusBar = document.getElementById('status-bar');
         const dragIndicator = document.getElementById('drag-indicator');
-        
+
         let width, height;
         let planets = [];
         let satellites = [];
@@ -24,8 +123,7 @@
         let dragCurrent = null;
         let simRunning = false;
         let simTime = 0;
-        let animationId = null;
-        let showOrbit = true; // 궤도 기본값 off
+        let showOrbit = true;
         let showVelocity = true;
         let dragMode = 'satellite'; // 'satellite' 또는 'blackhole'
         let selectedPlanet = null;
@@ -36,8 +134,20 @@
         let previousFrame = null;
         const FIXED_DT = 1/120;
         const SOFTENING = 10;
-        let lastClickTime = 0; // 더블클릭 감지용
-        
+        let lastClickTime = 0, lastClickedPlanet = null;
+        const byId = id => document.getElementById(id);
+        const TAU = Math.PI * 2;
+        let night = true, backdrop = null, predictionLayer = null;
+        let predictionUntil = 0, predictionDue = 0, needsPaint = true;
+
+        // Only physical edits change the forecast. Scene rendering never moves model bodies.
+        function invalidatePrediction(delay = 0) {
+            predictionLayer = null;
+            predictionDue = performance.now() + delay;
+            byId('forecast-caption').hidden = true;
+            needsPaint = true;
+        }
+
         // 초기 설정
         function init() {
             resizeCanvas();
@@ -46,27 +156,18 @@
             updateUI();
             requestAnimationFrame(loop);
         }
-        
+
         function resizeCanvas() {
-            const container = canvas.parentElement;
-            const oldWidth = width;
-            const oldHeight = height;
-            width = 700;
-            height = 700;
-            canvas.width = width;
-            canvas.height = height;
-            if (oldWidth > 0 && oldHeight > 0) {
-                for (const body of [...planets, ...satellites]) {
-                    body.x *= width / oldWidth;
-                    body.y *= height / oldHeight;
-                    if (body.orbit) body.orbit.forEach(p => { p.x *= width / oldWidth; p.y *= height / oldHeight; });
-                }
-            }
+            // CSS scales the viewport; model dimensions never change.
+            width = canvas.width;
+            height = canvas.height;
         }
-        
+
         function setupEventListeners() {
-            window.addEventListener('resize', resizeCanvas);
-            
+            window.addEventListener('resize', () => {
+                if (dragging && dragCurrent) updateDragIndicator(dragStart,dragCurrent);
+            });
+
             // 마우스 이벤트
             canvas.addEventListener('mousedown', handleMouseDown);
             canvas.addEventListener('mousemove', handleMouseMove);
@@ -77,46 +178,50 @@
                 selectedPlanet = null;
                 hideDragIndicator();
             });
-            
+
             // 터치 이벤트 (모바일 지원)
             canvas.addEventListener('touchstart', handleTouchStart, {passive: false});
             canvas.addEventListener('touchmove', handleTouchMove, {passive: false});
             canvas.addEventListener('touchend', handleTouchEnd, {passive: false});
-            
+
             // 설정 슬라이더 이벤트
             document.getElementById('speed-mult').addEventListener('input', updateSpeedMult);
             document.getElementById('gravity-strength').addEventListener('input', updateGravityStrength);
             document.getElementById('random-satellite-count').addEventListener('input', updateRandomCount);
         }
-        
+
         function handleMouseDown(e) {
             if(!editing)return;
             const rect = canvas.getBoundingClientRect();
             const mouseX = (e.clientX - rect.left) * (canvas.width / rect.width);
             const mouseY = (e.clientY - rect.top) * (canvas.height / rect.height);
-            
+
             // 더블클릭 감지
+            if (draft) hideDragIndicator();
             const currentTime = Date.now();
+            needsPaint = true;
             const isDoubleClick = currentTime - lastClickTime < 300;
             lastClickTime = currentTime;
-            
-            // 블랙홀 클릭 체크 (블랙홀이 위성보다 우선)
+
+            // 중력원 클릭 체크 (중력원이 위성보다 우선)
             selectedPlanet = null;
             for (let i = 0; i < planets.length; i++) {
                 const planet = planets[i];
                 const dx = mouseX - planet.x;
                 const dy = mouseY - planet.y;
                 const distance = Math.sqrt(dx * dx + dy * dy);
-                
+
                 if (distance <= planet.radius * 2) { // 클릭 영역을 조금 넓게
-                    if (isDoubleClick && planets.length > 1) {
-                        // 더블클릭으로 블랙홀 삭제 (최소 1개는 유지)
+                    if (isDoubleClick && lastClickedPlanet === planet && planets.length > 1) {
+                        // 더블클릭으로 중력원 삭제 (최소 1개는 유지)
                         planets.splice(i, 1);
+                        lastClickedPlanet = null;
+                        invalidatePrediction();
                         updateStatus();
                         return;
                     }
-                    
-                    selectedPlanet = planet;
+
+                    selectedPlanet = lastClickedPlanet = planet;
                     dragMode = 'blackhole';
                     dragging = true;
                     dragStart = { x: mouseX, y: mouseY };
@@ -124,13 +229,14 @@
                     return;
                 }
             }
-            
-            // 블랙홀이 클릭되지 않았으면 위성 발사 모드
+
+            // 중력원이 클릭되지 않았으면 위성 발사 모드
             dragMode = 'satellite';
+            lastClickedPlanet = null;
             dragging = true;
             dragStart = { x: mouseX, y: mouseY };
         }
-        
+
         function handleMouseMove(e) {
             if(!editing)return;
             if (!dragging) {
@@ -138,86 +244,88 @@
                 const rect = canvas.getBoundingClientRect();
                 const mouseX = (e.clientX - rect.left) * (canvas.width / rect.width);
                 const mouseY = (e.clientY - rect.top) * (canvas.height / rect.height);
-                
+
                 let overPlanet = false;
                 for (const planet of planets) {
                     const dx = mouseX - planet.x;
                     const dy = mouseY - planet.y;
                     const distance = Math.sqrt(dx * dx + dy * dy);
-                    
+
                     if (distance <= planet.radius * 2) {
                         overPlanet = true;
                         break;
                     }
                 }
-                
+
                 canvas.style.cursor = overPlanet ? 'grab' : 'crosshair';
                 return;
             }
-            
+
             const rect = canvas.getBoundingClientRect();
             const currentX = (e.clientX - rect.left) * (canvas.width / rect.width);
             const currentY = (e.clientY - rect.top) * (canvas.height / rect.height);
-            
+
             if (dragMode === 'blackhole' && selectedPlanet) {
-                // 블랙홀 이동
+                // 중력원 이동
                 selectedPlanet.x = currentX;
                 selectedPlanet.y = currentY;
+                invalidatePrediction(120);
             } else if (dragMode === 'satellite') {
                 // 위성 발사 표시
                 const currentPos = { x: currentX, y: currentY };
                 updateDragIndicator(dragStart, currentPos);
             }
         }
-        
+
         function handleMouseUp(e) {
             if (!dragging) return;
-            
+
             const rect = canvas.getBoundingClientRect();
             const endX = (e.clientX - rect.left) * (canvas.width / rect.width);
             const endY = (e.clientY - rect.top) * (canvas.height / rect.height);
-            
+
             if (dragMode === 'satellite') {
                 // 위성 발사
                 const endPos = { x: endX, y: endY };
                 launchSatellite(dragStart, endPos);
                 hideDragIndicator();
             }
-            
+
             // 드래그 상태 초기화
             dragging = false;
+            needsPaint = true;
             selectedPlanet = null;
             dragMode = 'satellite';
             canvas.style.cursor = 'crosshair';
         }
-        
+
         function handleTouchStart(e) {
             if(!editing)return;
             e.preventDefault();
             const touch = e.touches[0];
             handleMouseDown({clientX: touch.clientX, clientY: touch.clientY});
         }
-        
+
         function handleTouchMove(e) {
             if(!editing)return;
             e.preventDefault();
             const touch = e.touches[0];
             handleMouseMove({clientX: touch.clientX, clientY: touch.clientY});
         }
-        
+
         function handleTouchEnd(e) {
             if(!editing)return;
             e.preventDefault();
             const touch = e.changedTouches[0];
             handleMouseUp({clientX: touch.clientX, clientY: touch.clientY});
         }
-        
+
         function updateDragIndicator(start, current) {
             dragCurrent = current;
             const dx = current.x - start.x;
             const dy = current.y - start.y;
             const distance = Math.sqrt(dx * dx + dy * dy);
-            
+
             const scale = canvas.clientWidth / width;
             dragIndicator.style.left = ((start.x - distance/2) * scale) + 'px';
             dragIndicator.style.top = ((start.y - distance/2) * scale) + 'px';
@@ -225,112 +333,113 @@
             dragIndicator.style.height = (distance * scale) + 'px';
             dragIndicator.style.opacity = '0.5';
         }
-        
+
         function hideDragIndicator() {
-            dragCurrent = null;draft=false;
+            dragCurrent = null;draft=false;forecastPoints=[];needsPaint=true;
             dragIndicator.style.opacity = '0';
+            byId('launch-note').textContent='발사·이동을 켜고 끌면 보라 점선으로 예상 경로를 미리 볼 수 있습니다.';
         }
-        
+
         function launchSatellite(start, end) {
             const dx = (end.x - start.x) * 0.1;
             const dy = (end.y - start.y) * 0.1;
-            
+
             const newSatellite = {
                 x: start.x,
                 y: start.y,
                 vx: dx,
                 vy: dy,
                 orbit: [],
-                color: `hsl(${Math.random() * 360}, 70%, 60%)`,
+                hue: Math.random() * 360,
                 id: Date.now() + Math.random()
             };
-            
-            satellites.push(newSatellite);lastLaunch=newSatellite.id;document.getElementById("undo-launch").disabled=false;
-            
+
+            satellites.push(newSatellite);
+            invalidatePrediction();
+            lastLaunch=newSatellite.id;document.getElementById("undo-launch").disabled=false;
+
             updateStatus();
         }
-        
+
         function updatePlanetCount() {
-            const gravityStrength = parseFloat(document.getElementById('gravity-strength').value);
-            
+
             planets = [];
-            
-            // 기본 블랙홀 1개 생성 (중앙에 배치, 통일된 크기)
+
+            // 기본 중력원 1개 생성 (중앙에 배치, 통일된 크기)
             planets.push({
                 x: width / 2,
                 y: height / 2,
                 mass: 15000,
-                radius: 20, // 통일된 크기
-                color: '#000000'
+                radius: 20
             });
-            
+
             updateStatus();
         }
-        
+
         function updateSpeedMult() {
             const value = parseFloat(document.getElementById('speed-mult').value);
-            document.getElementById('speed-mult-value').textContent = value.toFixed(1);
+            document.getElementById('speed-mult-value').textContent = value.toFixed(1) + ' ×';
         }
-        
+
         function updateGravityStrength() {
             const value = parseFloat(document.getElementById('gravity-strength').value);
-            document.getElementById('gravity-value').textContent = value.toFixed(1);
+            document.getElementById('gravity-value').textContent = value.toFixed(1) + ' ×';
+            invalidatePrediction(100);
         }
-        
+
         function updateRandomCount() {
             const value = parseInt(document.getElementById('random-satellite-count').value);
-            document.getElementById('random-count-value').textContent = value;
+            document.getElementById('random-count-value').textContent = value + '개';
         }
-        
+
         function addRandomPlanet() {
             if (planets.length >= 3) {
-                statusBar.textContent = ('최대 3개의 블랙홀까지만 추가할 수 있습니다.');
+                statusBar.textContent = ('최대 3개의 중력원까지만 추가할 수 있습니다.');
                 return;
             }
-            
-            const gravityStrength = parseFloat(document.getElementById('gravity-strength').value);
+
             let attempts = 0;
             let validPosition = false;
             let newPlanet;
-            
-            // 기존 블랙홀과 너무 가깝지 않은 위치 찾기
+
+            // 기존 중력원과 너무 가깝지 않은 위치 찾기
             while (!validPosition && attempts < 20) {
                 newPlanet = {
                     x: Math.random() * (width - 100) + 50,
                     y: Math.random() * (height - 100) + 50,
                     mass: 8000 + Math.random() * 4000,
-                    radius: 20, // 통일된 크기
-                    color: '#000000'
+                    radius: 20
                 };
-                
+
                 validPosition = true;
-                
-                // 기존 블랙홀들과의 거리 체크
+
+                // 기존 중력원들과의 거리 체크
                 for (const planet of planets) {
                     const dx = newPlanet.x - planet.x;
                     const dy = newPlanet.y - planet.y;
                     const distance = Math.sqrt(dx * dx + dy * dy);
-                    
+
                     if (distance < (newPlanet.radius + planet.radius + 50)) {
                         validPosition = false;
                         break;
                     }
                 }
-                
+
                 attempts++;
             }
-            
+
             if (validPosition) {
                 planets.push(newPlanet);
+                invalidatePrediction();
                 updateStatus();
             } else {
                 statusBar.textContent = ('적절한 위치를 찾을 수 없습니다. 다시 시도해주세요.');
             }
         }
-        
+
         function addRandomSatellite() {
             const satelliteCount = parseInt(document.getElementById('random-satellite-count').value);
-            
+
             // 설정된 개수만큼 위성을 생성
             for (let count = 0; count < satelliteCount; count++) {
                 // 화면 가장자리에서 무작위 위치 선택
@@ -344,59 +453,69 @@
                     // 우측 가장자리
                     { x: width - 50, y: Math.random() * height }
                 ];
-                
+
                 const startPos = edgePositions[Math.floor(Math.random() * edgePositions.length)];
-                
+
                 // 무작위 방향과 속도 생성
                 const angle = Math.random() * Math.PI * 2; // 0 ~ 2π 랜덤 각도
                 const speed = 2 + Math.random() * 8; // 2 ~ 10 랜덤 속도
-                
+
                 const vx = Math.cos(angle) * speed;
                 const vy = Math.sin(angle) * speed;
-                
+
                 const newSatellite = {
                     x: startPos.x,
                     y: startPos.y,
                     vx: vx,
                     vy: vy,
                     orbit: [],
-                    color: `hsl(${Math.random() * 360}, 70%, 60%)`,
+                    hue: Math.random() * 360,
                     id: Date.now() + Math.random() + count
                 };
-                
+
                 satellites.push(newSatellite);
             }
-            
+
+            invalidatePrediction();
             updateStatus();
         }
-        
+
         function clearSatellites() {
+            if (draft) hideDragIndicator();
             satellites = [];
+            pauseSim();
+            invalidatePrediction();
             updateStatus();
         }
-        
+
         function toggleCollision() {
             collisionEnabled = !collisionEnabled;
+            invalidatePrediction();
             const btn = document.getElementById('collision-btn');
             btn.textContent = collisionEnabled ? '충돌: 켜짐' : '충돌: 꺼짐';
             btn.setAttribute('aria-pressed', String(collisionEnabled));
         }
-        
+
         function toggleOrbit() {
             showOrbit = !showOrbit;
+            needsPaint = true;
             const btn = document.getElementById('orbit-btn');
             btn.textContent = showOrbit ? '궤도: 켜짐' : '궤도: 꺼짐';
             btn.setAttribute('aria-pressed', String(showOrbit));
         }
-        
+
         function toggleVelocity() {
             showVelocity = !showVelocity;
+            needsPaint = true;
             const btn = document.getElementById('velocity-btn');
             btn.textContent = showVelocity ? '방향: 켜짐' : '방향: 꺼짐';
             btn.setAttribute('aria-pressed', String(showVelocity));
         }
-        
+
         function resetSim() {
+            invalidatePrediction();
+            selectedPlanet = lastClickedPlanet = null;
+            dragMode = 'satellite';
             lastLaunch=null;forecastPoints=[];dragging=false;hideDragIndicator();document.getElementById("undo-launch").disabled=true;
             satellites = [];
             simRunning = false;
@@ -405,25 +524,27 @@
             accumulator = 0;
             document.getElementById('start-btn').style.display = 'inline-flex';
             document.getElementById('pause-btn').style.display = 'none';
-            
+
             updatePlanetCount();
             updateStatus();
         }
-        
+
         function startSim() {
             if (satellites.length > 0) {
+                if (draft) hideDragIndicator();
                 simRunning = true;accumulator=0;previousFrame=null;
                 document.getElementById('start-btn').style.display = 'none';
                 document.getElementById('pause-btn').style.display = 'inline-flex';
             }
         }
-        
+
         function pauseSim() {
             simRunning = false;accumulator=0;previousFrame=null;
+            needsPaint = true;
             document.getElementById('start-btn').style.display = 'inline-flex';
             document.getElementById('pause-btn').style.display = 'none';
         }
-        
+
         function updateStatus() {
             document.getElementById("undo-launch").disabled=!satellites.some(s=>s.id===lastLaunch);
             let totalSpeed = 0;
@@ -431,14 +552,20 @@
                 totalSpeed += Math.sqrt(satellite.vx ** 2 + satellite.vy ** 2);
             }
             const avgSpeed = satellites.length > 0 ? (totalSpeed / satellites.length).toFixed(2) : 0;
-            
-            statusBar.textContent = simRunning ? '실행 중 · 끌어 놓는 방향으로 위성을 발사할 수 있습니다.' : '일시정지 · 빈 공간을 끌어 위성을 발사하거나 원궤도 예제를 선택하세요.';
+
+            byId('start-btn').disabled = !satellites.length;
+            byId('skip-orbit').disabled = !satellites.length;
+            const status = !satellites.length ? '남은 위성이 없습니다. 초기화하거나 새 위성을 발사하세요.'
+                : editing ? '빈 공간을 끌어 발사하거나 중력원을 끌어 옮기세요.'
+                : simRunning ? '실행 중 · 중력 강도를 바꾸면 궤도가 어떻게 달라질까요?'
+                : '일시정지 · 자동 재생으로 움직이거나 30 t씩 진행해 경로를 비교하세요.';
+            if (statusBar.textContent !== status) statusBar.textContent = status;
             document.getElementById('satellite-stat').textContent=satellites.length;
             document.getElementById('time-stat').textContent=simTime.toFixed(2)+' t';
             document.getElementById('capture-stat').textContent=capturedCount+' / '+escapedCount;
             document.getElementById('speed-stat').textContent=avgSpeed+' u/t';
         }
-        
+
         function updateUI() {
             updateSpeedMult();
             updateGravityStrength();
@@ -449,194 +576,442 @@
                 button.setAttribute('aria-pressed', String(on));
             });
         }
-        
-        function acceleration(x,y) {
-            const strength=Number(document.getElementById('gravity-strength').value);
-            let ax=0,ay=0;
-            for(const p of planets){const dx=p.x-x,dy=p.y-y;const den=Math.pow(dx*dx+dy*dy+SOFTENING*SOFTENING,1.5);ax+=p.mass*strength*dx/den;ay+=p.mass*strength*dy/den;}
-            return {ax,ay};
+
+        function acceleration(x, y, strength=Number(byId('gravity-strength').value)) {
+            let ax = 0, ay = 0;
+            for (const p of planets) {
+                const dx = p.x - x, dy = p.y - y;
+                const den = Math.pow(dx * dx + dy * dy + SOFTENING * SOFTENING, 1.5);
+                ax += p.mass * strength * dx / den;
+                ay += p.mass * strength * dy / den;
+            }
+            return {ax, ay};
         }
-        function physics(dt) {
-            if (satellites.length === 0) return;
-            
-            const gravityStrength = parseFloat(document.getElementById('gravity-strength').value);
-            
-            for (let i = satellites.length - 1; i >= 0; i--) {
-                const satellite = satellites[i];
-                let absorbed = false;
-                
-                const oldX=satellite.x, oldY=satellite.y;
-                const a=acceleration(oldX,oldY);
-                satellite.vx+=a.ax*dt/2; satellite.vy+=a.ay*dt/2;
-                satellite.x+=satellite.vx*dt; satellite.y+=satellite.vy*dt;
-                const b=acceleration(satellite.x,satellite.y);
-                satellite.vx+=b.ax*dt/2; satellite.vy+=b.ay*dt/2;
-                if(collisionEnabled){
-                    for(const p of planets){
-                        const sx=satellite.x-oldX,sy=satellite.y-oldY;
-                        const t=Math.max(0,Math.min(1,((p.x-oldX)*sx+(p.y-oldY)*sy)/(sx*sx+sy*sy||1)));
-                        if(Math.hypot(oldX+t*sx-p.x,oldY+t*sy-p.y)<=p.radius+2){satellites.splice(i,1);capturedCount++;absorbed=true;break;}
-                    }
+
+        // One kick–drift–kick step and the same segment test for live and predicted paths.
+        function integrate(s, dt, strength) {
+            const x = s.x, y = s.y;
+            const a = acceleration(x, y, strength);
+            s.vx += a.ax * dt / 2;
+            s.vy += a.ay * dt / 2;
+            s.x += s.vx * dt;
+            s.y += s.vy * dt;
+            const b = acceleration(s.x, s.y, strength);
+            s.vx += b.ax * dt / 2;
+            s.vy += b.ay * dt / 2;
+            if (collisionEnabled) {
+                const dx = s.x - x, dy = s.y - y;
+                for (const p of planets) {
+                    const t = Math.max(0, Math.min(1, ((p.x-x)*dx + (p.y-y)*dy) / (dx*dx + dy*dy || 1)));
+                    if (Math.hypot(x + t*dx - p.x, y + t*dy - p.y) <= p.radius + 2) return 'captured';
                 }
-                if(absorbed) continue;
-                // 궤도 추적
-                const lastPoint=satellite.orbit.at(-1);
-                if(!lastPoint||Math.hypot(satellite.x-lastPoint.x,satellite.y-lastPoint.y)>=2) satellite.orbit.push({ x: satellite.x, y: satellite.y });
-                if (satellite.orbit.length > 2000) satellite.orbit.shift();
-                
-                // 경계 체크
-                if (satellite.x < -100 || satellite.x > width + 100 || 
-                    satellite.y < -100 || satellite.y > height + 100) {
+            }
+            if (s.x < -100 || s.x > width + 100 || s.y < -100 || s.y > height + 100) return 'escaped';
+            return null;
+        }
+
+        function physics(dt) {
+            if (!satellites.length) return;
+            const strength = Number(byId('gravity-strength').value);
+            for (let i = satellites.length - 1; i >= 0; i--) {
+                const s = satellites[i], result = integrate(s, dt, strength);
+                if (result) {
                     satellites.splice(i, 1);
-                    escapedCount++;
+                    if (result === 'captured') capturedCount++; else escapedCount++;
                     continue;
                 }
+                const last = s.orbit.at(-1);
+                if (!last || Math.hypot(s.x - last.x, s.y - last.y) >= 2) {
+                    s.orbit.push({x:s.x, y:s.y});
+                    if (s.orbit.length > 2000) s.orbit.shift();
+                }
             }
-            
             simTime += dt;
-            if(!satellites.length) pauseSim();
+            if (!satellites.length) pauseSim();
         }
-        
-        function draw() {
-            const paper=ctx.createRadialGradient(width/2,height/2,0,width/2,height/2,width*.7);paper.addColorStop(0,"#fbfcfa");paper.addColorStop(1,"#edf2e8");ctx.fillStyle=paper;ctx.fillRect(0,0,width,height);
-            
-            // 블랙홀 그리기
-            for (const planet of planets) {
-                // 사건의 지평선 (어두운 그라데이션)
-                const gradient = ctx.createRadialGradient(
-                    planet.x, planet.y, 0,
-                    planet.x, planet.y, planet.radius * 3
-                );
-                gradient.addColorStop(0, '#000000');
-                gradient.addColorStop(0.4, 'rgba(50, 50, 50, 0.8)');
-                gradient.addColorStop(0.7, 'rgba(100, 100, 100, 0.4)');
-                gradient.addColorStop(1, 'rgba(150, 150, 150, 0.1)');
-                
-                ctx.fillStyle = gradient;
-                ctx.beginPath();
-                ctx.arc(planet.x, planet.y, planet.radius * 3, 0, Math.PI * 2);
-                ctx.fill();
-                
-                // 블랙홀 본체 (완전한 검은색)
-                ctx.fillStyle = '#000000';
-                ctx.beginPath();
-                ctx.arc(planet.x, planet.y, planet.radius, 0, Math.PI * 2);
-                ctx.fill();
-                
-                // 어크리션 디스크 효과 (회전하는 링)
-                const time = (window.WebSimAmbient?.now() || 0) * 0.001;
-                for (let i = 0; i < 8; i++) {
-                    const angle = (time + i * Math.PI / 4) % (Math.PI * 2);
-                    const ringRadius = planet.radius * (1.5 + i * 0.2);
-                    const alpha = 0.3 - i * 0.03;
-                    
-                    ctx.strokeStyle = `rgba(255, 150, 50, ${alpha})`;
-                    ctx.lineWidth = 2;
+
+        function predictPath(body, duration, stride) {
+            const s = {x:body.x, y:body.y, vx:body.vx, vy:body.vy};
+            const strength = Number(byId('gravity-strength').value);
+            const points = [{x:s.x, y:s.y}];
+            const steps = Math.round(duration / FIXED_DT);
+            let outcome = duration + ' t 뒤', elapsed = 0;
+            for (let i = 1; i <= steps; i++) {
+                const hit = integrate(s, FIXED_DT, strength);
+                elapsed = i * FIXED_DT;
+                if (i % stride === 0 || i === steps || hit) points.push({x:s.x, y:s.y});
+                if (hit) {
+                    outcome = hit === 'captured' ? '포획 예상' : '화면 이탈 예상';
+                    break;
+                }
+            }
+            return {points, elapsed, outcome};
+        }
+
+        function forecast(start, end) {
+            return predictPath({x:start.x, y:start.y, vx:(end.x-start.x)*.1, vy:(end.y-start.y)*.1}, 10, 4);
+        }
+
+        function layer() {
+            const sheet = document.createElement('canvas');
+            sheet.width = width;
+            sheet.height = height;
+            return sheet;
+        }
+
+        function disc(g, x, y, r, fill) {
+            g.beginPath();
+            g.arc(x, y, r, 0, TAU);
+            g.fillStyle = fill;
+            g.fill();
+        }
+
+        function glow(g, x, y, r, colors) {
+            const gradient = g.createRadialGradient(x,y,0,x,y,r);
+            colors.forEach(([t,color]) => gradient.addColorStop(t,color));
+            disc(g, x, y, r, gradient);
+        }
+
+        function drawBackdrop() {
+            backdrop = layer();
+            const sky = backdrop.getContext('2d');
+            sky.fillStyle = night ? '#03071a' : '#f7f9ff';
+            sky.fillRect(0, 0, width, height);
+            if (!night) {
+                sky.fillStyle = '#c3cfe3';
+                for (let x=0; x<width; x+=25) for (let y=0; y<height; y+=25) sky.fillRect(x,y,1.5,1.5);
+                return;
+            }
+            // Local seeded stars keep the scene stable without consuming the lab's random sequence.
+            let seed = 271828;
+            const random = () => ((seed = (Math.imul(1664525,seed)+1013904223)>>>0) / 4294967296);
+            glow(sky,240,350,465,[[0,'#192a54'],[1,'#0c143100']]);
+            glow(sky,610,130,430,[[0,'#3e276763'],[1,'#28183a00']]);
+            glow(sky,80,570,340,[[0,'#00436253'],[1,'#08254400']]);
+            sky.save();
+            sky.translate(350,350);
+            sky.rotate(-0.67);
+            sky.scale(1,0.34);
+            for (let i=0;i<65;i++) {
+                const x=random()*1000-500, y=random()*500-250;
+                glow(sky,x,y,random()*140+60,[[0,i%2?'#6a75e214':'#91d3ff10'],[1,'#99b5ff00']]);
+            }
+            sky.restore();
+            for (let i=0;i<920;i++) {
+                const x=random()*width, y=random()*height, size=0.3+random()**5;
+                sky.globalAlpha=.2+random()*.58;
+                if (size>1.25) glow(sky,x,y,6,[[0,'#83cfff88'],[1,'#70bfff00']]);
+                disc(sky,x,y,size,i%3?'#c8dcff':'#fff0dc');
+            }
+        }
+
+        function paintSource(p) {
+            const {x,y,radius:r} = p;
+            if (night) glow(ctx,x,y,r*4.2,[[0,'#fff9c9'],[.23,'#ffb744c9'],[.46,'#fa7c2938'],[1,'#f40d1000']]);
+            const body = ctx.createRadialGradient(x-r*.25,y-r*.32,1,x,y,r);
+            body.addColorStop(0,night?'#ffffff':'#fff6b9');
+            body.addColorStop(.55,night?'#fff5a5':'#ffb64a');
+            body.addColorStop(1,night?'#ffa436':'#d7581a');
+            disc(ctx,x,y,r,body);
+            ctx.strokeStyle = night ? '#fff6d6' : '#95360f';
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+            if (night) {
+                const phase = (window.WebSimAmbient?.now() || 0)*.00025;
+                ctx.lineWidth = 1;
+                ctx.strokeStyle = '#ffe8ab88';
+                for (let j=0;j<7;j++) {
+                    const angle = phase + j*TAU/7;
                     ctx.beginPath();
-                    ctx.arc(planet.x, planet.y, ringRadius, angle, angle + Math.PI / 3);
+                    ctx.arc(x,y,r+2+(j%3),angle,angle+.44);
                     ctx.stroke();
                 }
             }
-            
-            // 궤도 그리기
-            if (showOrbit) {
-                for (const satellite of satellites) {
-                    if (satellite.orbit.length > 1) {
-                        ctx.strokeStyle = satellite.color;
-                        ctx.lineWidth = 2;
-                        ctx.globalAlpha = 0.7;
-                        ctx.beginPath();
-                        ctx.moveTo(satellite.orbit[0].x, satellite.orbit[0].y);
-                        
-                        for (let i = 1; i < satellite.orbit.length; i++) {
-                            ctx.lineTo(satellite.orbit[i].x, satellite.orbit[i].y);
-                        }
-                        ctx.stroke();
-                        ctx.globalAlpha = 1;
+        }
+
+        function orbitColor(s, offset=0) {
+            return 'hsl(' + (s.hue+offset) + ', ' + (night ? '96%, 71%' : '76%, 34%') + ')';
+        }
+
+        function paintPath(g, s, points, preview) {
+            if (points.length<2) return;
+            g.beginPath();
+            g.moveTo(points[0].x,points[0].y);
+            for (let i=1;i<points.length;i++) g.lineTo(points[i].x,points[i].y);
+            if (!preview) g.lineTo(s.x,s.y);
+            g.lineCap = 'round';
+            g.lineJoin = 'round';
+            const color = g.createLinearGradient(80,60,610,640);
+            color.addColorStop(0,orbitColor(s,-22));
+            color.addColorStop(.5,orbitColor(s));
+            color.addColorStop(1,orbitColor(s,26));
+            g.strokeStyle = color;
+            if (night && satellites.length<=24) {
+                g.lineWidth = preview ? 6 : 8;
+                g.globalAlpha = preview ? .055 : .115;
+                g.stroke();
+            }
+            if (preview) g.setLineDash([7,5]);
+            g.lineWidth = preview ? 1.6 : 2.35;
+            g.globalAlpha = preview ? .66 : .97;
+            g.stroke();
+            g.setLineDash([]);
+            g.globalAlpha = 1;
+        }
+
+        function drawPredictions() {
+            const caption = byId('forecast-caption');
+            if (!byId('predict').checked || !showOrbit || !satellites.length || dragging || draft) {
+                caption.hidden = true;
+                return;
+            }
+            if (!predictionLayer || simTime >= predictionUntil) {
+                if (performance.now() < predictionDue) return;
+                // Limit forecast work when many random particles are added.
+                const duration = Math.min(180, Math.max(1,Math.floor(2400/satellites.length)));
+                predictionLayer = layer();
+                const g = predictionLayer.getContext('2d');
+                for (const s of satellites) paintPath(g,s,predictPath(s,duration,16).points,true);
+                predictionUntil = simTime + duration;
+                caption.textContent = simTime.toFixed(1) + '–' + predictionUntil.toFixed(1) + ' t 예상';
+            }
+            caption.hidden = false;
+            ctx.drawImage(predictionLayer,0,0);
+        }
+
+        function paintSatellite(s) {
+            const color = orbitColor(s);
+            if (night && satellites.length <= 64) glow(ctx,s.x,s.y,17,[[0,color],[1,'#499fff00']]);
+            if (showVelocity) {
+                const x=s.x+s.vx*2, y=s.y+s.vy*2, angle=Math.atan2(s.vy,s.vx);
+                ctx.lineWidth=2.2;
+                ctx.strokeStyle=color;
+                ctx.beginPath();
+                ctx.moveTo(s.x,s.y);
+                ctx.lineTo(x,y);
+                if (Math.hypot(s.vx,s.vy)>1) {
+                    for (const sign of [-1,1]) {
+                        ctx.moveTo(x,y);
+                        ctx.lineTo(x-8*Math.cos(angle+sign*.4),y-8*Math.sin(angle+sign*.4));
                     }
                 }
-            }
-            
-            // 위성들 그리기
-            for (const satellite of satellites) {
-                // 위성 본체
-                ctx.fillStyle = satellite.color;
-                ctx.beginPath();
-                ctx.arc(satellite.x, satellite.y, 4, 0, Math.PI * 2);
-                ctx.fill();
-                
-                ctx.strokeStyle = '#ffffff';
-                ctx.lineWidth = 2;
                 ctx.stroke();
-                
-                // 속도 벡터 표시
-                if (showVelocity) {
-                    const scale = 2;
-                    ctx.strokeStyle = satellite.color;
-                    ctx.lineWidth = 2;
-                    ctx.beginPath();
-                    ctx.moveTo(satellite.x, satellite.y);
-                    ctx.lineTo(satellite.x + satellite.vx * scale, satellite.y + satellite.vy * scale);
-                    ctx.stroke();
-                    
-                    // 화살표 끝
-                    const angle = Math.atan2(satellite.vy, satellite.vx);
-                    const arrowLength = 8;
-                    ctx.beginPath();
-                    ctx.moveTo(satellite.x + satellite.vx * scale, satellite.y + satellite.vy * scale);
-                    ctx.lineTo(
-                        satellite.x + satellite.vx * scale - arrowLength * Math.cos(angle - 0.3),
-                        satellite.y + satellite.vy * scale - arrowLength * Math.sin(angle - 0.3)
-                    );
-                    ctx.moveTo(satellite.x + satellite.vx * scale, satellite.y + satellite.vy * scale);
-                    ctx.lineTo(
-                        satellite.x + satellite.vx * scale - arrowLength * Math.cos(angle + 0.3),
-                        satellite.y + satellite.vy * scale - arrowLength * Math.sin(angle + 0.3)
-                    );
-                    ctx.stroke();
-                }
             }
+            disc(ctx,s.x,s.y,5.5,color);
+            disc(ctx,s.x,s.y,2.9,'white');
+        }
+
+        function draw() {
+            if (!backdrop) drawBackdrop();
+            ctx.drawImage(backdrop,0,0);
+            byId('trail-caption').hidden = !showOrbit;
+            byId('vector-caption').hidden = !showVelocity;
+            byId('predict').disabled = !showOrbit;
+            drawPredictions();
+            if (showOrbit) for (const s of satellites) paintPath(ctx,s,s.orbit,false);
+            for (const p of planets) paintSource(p);
+            for (const s of satellites) paintSatellite(s);
             if ((!dragging&&!draft) || dragMode !== 'satellite' || !dragStart || !dragCurrent) return;
             drawForecast(dragStart,dragCurrent);
             const angle = Math.atan2(dragCurrent.y - dragStart.y, dragCurrent.x - dragStart.x);
-            ctx.strokeStyle = '#1f6b50'; ctx.lineWidth = 3;
+            ctx.strokeStyle = night ? '#92fbff' : '#3456e7'; ctx.lineWidth = 3;
             ctx.beginPath(); ctx.moveTo(dragStart.x, dragStart.y); ctx.lineTo(dragCurrent.x, dragCurrent.y);
             ctx.lineTo(dragCurrent.x - 12 * Math.cos(angle - 0.4), dragCurrent.y - 12 * Math.sin(angle - 0.4));
             ctx.moveTo(dragCurrent.x, dragCurrent.y);
             ctx.lineTo(dragCurrent.x - 12 * Math.cos(angle + 0.4), dragCurrent.y - 12 * Math.sin(angle + 0.4)); ctx.stroke();
         }
-        function forecast(start,end){const s={x:start.x,y:start.y,vx:(end.x-start.x)*.1,vy:(end.y-start.y)*.1},points=[{x:s.x,y:s.y}];let outcome='10 t 뒤',elapsed=0;for(let i=0;i<1200;i++){const old={x:s.x,y:s.y},a=acceleration(s.x,s.y);s.vx+=a.ax*FIXED_DT/2;s.vy+=a.ay*FIXED_DT/2;s.x+=s.vx*FIXED_DT;s.y+=s.vy*FIXED_DT;const b=acceleration(s.x,s.y);s.vx+=b.ax*FIXED_DT/2;s.vy+=b.ay*FIXED_DT/2;elapsed=(i+1)*FIXED_DT;const hit=collisionEnabled&&planets.some(p=>{const dx=s.x-old.x,dy=s.y-old.y,t=Math.max(0,Math.min(1,((p.x-old.x)*dx+(p.y-old.y)*dy)/(dx*dx+dy*dy||1)));return Math.hypot(old.x+t*dx-p.x,old.y+t*dy-p.y)<=p.radius+2;});if(i%4===3||hit)points.push({x:s.x,y:s.y});if(hit){outcome='포획 예상';break;}if(s.x < -100||s.x>width+100||s.y < -100||s.y>height+100){outcome='화면 이탈 예상';break;}}return{points,outcome,elapsed};}
-        function drawForecast(start,end){const f=forecast(start,end);forecastPoints=f.points;ctx.save();ctx.strokeStyle='#8a6fa0';ctx.setLineDash([5,5]);ctx.lineWidth=2;ctx.beginPath();f.points.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.stroke();ctx.restore();document.getElementById('launch-note').textContent='발사 속도 '+(Math.hypot(end.x-start.x,end.y-start.y)*.1).toFixed(1)+' u/t · '+f.outcome+' ('+f.elapsed.toFixed(1)+' t) · 현재 중력원이 그대로일 때';}
-        document.getElementById('edit-gravity').onclick=function(){editing=!editing;this.setAttribute('aria-pressed',String(editing));this.textContent=editing?'발사·이동 켜짐':'발사·이동 켜기';canvas.style.touchAction=editing?'none':'pan-y';dragging=false;hideDragIndicator();};
-        document.getElementById('undo-launch').onclick=function(){satellites=satellites.filter(s=>s.id!==lastLaunch);lastLaunch=null;this.disabled=true;updateStatus();draw();};
-        function launchInput(){const x=Number(document.getElementById('launch-x').value),y=Number(document.getElementById('launch-y').value),angle=Number(document.getElementById('launch-angle').value)*Math.PI/180,speed=Number(document.getElementById('launch-speed').value);return[{x,y},{x:x+Math.cos(angle)*speed*10,y:y+Math.sin(angle)*speed*10}];}
-        document.getElementById('preview-launch').onclick=()=>{pauseSim();const [a,b]=launchInput();dragStart=a;dragCurrent=b;dragMode='satellite';draft=true;draw();};
-        document.getElementById('launch-input').onclick=()=>{const [a,b]=launchInput();launchSatellite(a,b);hideDragIndicator();draw();};
-        for(const id of ['launch-x','launch-y','launch-angle','launch-speed'])document.getElementById(id).addEventListener('input',()=>{document.getElementById(id+'-value').textContent=document.getElementById(id).value+(id==='launch-angle'?'°':id==='launch-speed'?' u/t':' u');});
+        function drawForecast(start,end) {
+            const f=forecast(start,end);
+            forecastPoints=f.points;
+            ctx.save();
+            ctx.strokeStyle=night?'#f0bcff':'#7649ac';
+            ctx.setLineDash([5,5]);
+            ctx.lineWidth=2;
+            ctx.beginPath();
+            f.points.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));
+            ctx.stroke();
+            ctx.restore();
+            const speed=(Math.hypot(end.x-start.x,end.y-start.y)*.1).toFixed(1);
+            byId('launch-note').textContent='발사 속도 '+speed+' u/t · '+f.outcome+' ('+f.elapsed.toFixed(1)+' t) · 현재 중력원이 그대로일 때';
+        }
+
+        byId('edit-gravity').onclick=function() {
+            editing=!editing;
+            this.setAttribute('aria-pressed',String(editing));
+            this.textContent=editing?'발사·이동 켜짐':'발사·이동 켜기';
+            canvas.style.touchAction=editing?'none':'pan-y';
+            canvas.style.cursor=editing?'crosshair':'default';
+            dragging=false;
+            hideDragIndicator();
+        };
+        byId('undo-launch').onclick=function() {
+            satellites=satellites.filter(s=>s.id!==lastLaunch);
+            lastLaunch=null;
+            this.disabled=true;
+            if (!satellites.length) pauseSim();
+            invalidatePrediction();
+            updateStatus();
+            draw();
+        };
+        function launchInput() {
+            const x=Number(byId('launch-x').value),y=Number(byId('launch-y').value);
+            const angle=Number(byId('launch-angle').value)*Math.PI/180,speed=Number(byId('launch-speed').value);
+            return [{x,y},{x:x+Math.cos(angle)*speed*10,y:y+Math.sin(angle)*speed*10}];
+        }
+        byId('launch-panel').addEventListener('toggle', event => {
+            if (!event.currentTarget.open && draft) hideDragIndicator();
+        });
+        byId('preview-launch').onclick=()=>{
+            pauseSim();
+            [dragStart,dragCurrent]=launchInput();
+            dragMode='satellite';
+            draft=true;
+            draw();
+        };
+        byId('launch-input').onclick=()=>{
+            launchSatellite(...launchInput());
+            hideDragIndicator();
+            draw();
+        };
+        for (const id of ['launch-x','launch-y','launch-angle','launch-speed']) {
+            byId(id).addEventListener('input',()=>{
+                byId(id+'-value').textContent=byId(id).value+(id==='launch-angle'?'°':id==='launch-speed'?' u/t':' u');
+                if (draft) {
+                    [dragStart,dragCurrent]=launchInput();
+                    needsPaint=true;
+                }
+            });
+        }
         canvas.style.touchAction='pan-y';
-        window.render_game_to_text=()=>JSON.stringify({coordinateSystem:'700×700 u; origin top-left; x right; y down',running:simRunning,time:simTime,editing,planets:planets.map(p=>({x:p.x,y:p.y,mass:p.mass,radius:p.radius})),satellites:satellites.map(s=>({x:s.x,y:s.y,vx:s.vx,vy:s.vy})),captured:capturedCount,escaped:escapedCount,forecast:forecastPoints,canRemoveLaunch:satellites.some(s=>s.id===lastLaunch)});
-        window.advanceTime=ms=>{pauseSim();for(let i=0;i<Math.round(ms/1000/FIXED_DT);i++)physics(FIXED_DT);updateStatus();draw();};
-        function stepSim(){pauseSim();for(let i=0;i<12;i++) physics(FIXED_DT);updateStatus();draw();}
+        window.render_game_to_text=()=>JSON.stringify({coordinateSystem:'700×700 u; origin top-left; x right; y down',preset:byId('orbit-preset').value,night,predict:byId('predict').checked,running:simRunning,time:simTime,editing,planets:planets.map(p=>({x:p.x,y:p.y,mass:p.mass,radius:p.radius})),satellites:satellites.map(s=>({x:s.x,y:s.y,vx:s.vx,vy:s.vy})),captured:capturedCount,escaped:escapedCount,forecast:forecastPoints,canRemoveLaunch:satellites.some(s=>s.id===lastLaunch)});
+        window.advanceTime=ms=>{
+            if (draft) hideDragIndicator();
+            pauseSim();
+            const steps=Math.round(ms/1000/FIXED_DT);
+            for (let i=0;i<steps && satellites.length;i++) physics(FIXED_DT);
+            updateStatus();
+            draw();
+        };
+        function stepSim(){window.advanceTime(100);}
+
+        byId('skip-orbit').onclick=()=>window.advanceTime(30000);
+        byId('night-view').onclick=function() {
+            night=!night;
+            this.setAttribute('aria-pressed',String(night));
+            backdrop=null;
+            invalidatePrediction();
+        };
+        byId('predict').onchange=()=>invalidatePrediction();
+        window.addEventListener('websim:ambient-change',()=>{needsPaint=true;});
         function loop(timestamp) {
-            if(previousFrame===null) previousFrame=timestamp;
-            const elapsed=Math.min((timestamp-previousFrame)/1000,0.1);previousFrame=timestamp;
-            if(simRunning){accumulator+=elapsed*Number(document.getElementById('speed-mult').value);while(accumulator>=FIXED_DT&&simRunning){physics(FIXED_DT);accumulator-=FIXED_DT;}}
-            else accumulator=0;
-            draw();updateStatus();animationId=requestAnimationFrame(loop);
+            if (previousFrame===null) previousFrame=timestamp;
+            const elapsed=Math.min((timestamp-previousFrame)/1000,0.1);
+            previousFrame=timestamp;
+            if (simRunning) {
+                accumulator+=elapsed*Number(byId('speed-mult').value);
+                while(accumulator>=FIXED_DT && simRunning) {
+                    physics(FIXED_DT);
+                    accumulator-=FIXED_DT;
+                }
+                needsPaint=true;
+            } else accumulator=0;
+            const pendingForecast = !predictionLayer && byId('predict').checked && showOrbit &&
+                satellites.length && !draft && !dragging && performance.now()>=predictionDue;
+            if (needsPaint || dragging || pendingForecast) {
+                draw();
+                updateStatus();
+                needsPaint=false;
+            }
+            requestAnimationFrame(loop);
         }
-        function orbitExample(){document.getElementById("orbit-preset").value="circle";document.getElementById("orbit-preset-note").textContent="하나의 중력원 주위를 도는 원궤도입니다. 자동 재생으로 같은 거리를 유지하는지 보세요.";resetSim();const p=planets[0],r=180;const mu=p.mass*Number(document.getElementById('gravity-strength').value);const v=Math.sqrt(mu*r*r/Math.pow(r*r+SOFTENING*SOFTENING,1.5));satellites.push({x:p.x+r,y:p.y,vx:0,vy:v,orbit:[],color:'#1f6b50',id:Date.now()});updateStatus();}
-        function resetScene(){loadOrbitPreset(document.getElementById('orbit-preset').value);}
-        function loadOrbitPreset(kind){
-            if(kind==='circle'){orbitExample();return;}resetSim();showOrbit=true;document.getElementById('orbit-btn').textContent='궤도: 켜짐';document.getElementById('orbit-btn').setAttribute('aria-pressed','true');
-            const strength=Number(document.getElementById('gravity-strength').value),colors=['#21654f','#9271a3','#c28251','#548bab','#b86569'];
-            function satellite(r,a,factor,index,center=planets[0]){const v=Math.sqrt(center.mass*strength*r*r/Math.pow(r*r+SOFTENING*SOFTENING,1.5))*factor;satellites.push({x:center.x+r*Math.cos(a),y:center.y+r*Math.sin(a),vx:-Math.sin(a)*v,vy:Math.cos(a)*v,orbit:[],color:colors[index%colors.length],id:1000+index});}
-            if(kind==='rings')for(let i=0;i<4;i++)satellite(95+i*52,i*Math.PI/2,i%2?-1:1,i);
-            if(kind==='petals')for(let i=0;i<5;i++)satellite(240,i*Math.PI*2/5,.67,i);
-            if(kind==='binary'){planets=[{x:255,y:350,mass:11000,radius:20,color:'#000'},{x:445,y:350,mass:11000,radius:20,color:'#000'}];for(let i=0;i<4;i++)satellites.push({x:350,y:95+i*24,vx:9.8,vy:0,orbit:[],color:colors[i],id:1000+i});}
-            document.getElementById('orbit-preset-note').textContent={rings:'안쪽과 바깥쪽의 한 바퀴 시간이 다릅니다. 이웃한 고리는 반대 방향으로 돕니다.',petals:'다섯 방향에서 느리게 출발해 타원 궤적을 그립니다. 중심 가까이 휘는 꽃잎을 보세요.',binary:'두 중력원은 고정되어 있습니다. 출발 위치가 조금 다른 위성들의 곡선이 갈라지는지 살펴보세요.'}[kind];updateStatus();draw();
+
+        const layouts = {
+            rosette: {count:12, factor:73, angle:0, note:'같은 거리에서 이웃한 위성을 반대 방향으로 보냅니다. 30 t씩 네 번 진행한 뒤 출발 속도를 바꿔 보세요.'},
+            spiral: {count:14, factor:78, angle:15, note:'안에서 밖으로 출발 반지름을 넓힌 나선입니다. 안쪽 위성이 바깥쪽 위성을 얼마나 빨리 앞지르는지 보세요.'},
+            twins: {count:12, factor:86, angle:30, note:'두 고정된 별 주위를 서로 반대 방향으로 돕니다. 이웃 별의 인력이 가까운 위성의 길을 어떻게 바꾸는지 살펴보세요.'},
+            triangle: {count:15, factor:90, angle:0, note:'정삼각형의 세 꼭짓점에 중력원을 두었습니다. 출발 각도를 바꿔 어느 위성이 먼저 포획되는지 비교하세요.'}
+        };
+        const examples = {
+            circle:'한 중력원 주위를 도는 위성입니다. 자동 재생으로 같은 거리를 유지하는지 보세요.',
+            rings:'안쪽과 바깥쪽의 한 바퀴 시간이 다릅니다. 이웃한 고리는 반대 방향으로 돕니다.',
+            petals:'다섯 방향에서 느리게 출발해 타원 궤적을 그립니다. 중심 가까이 휘는 꽃잎을 보세요.',
+            binary:'두 중력원은 고정되어 있습니다. 출발 위치가 조금 다른 위성들의 곡선이 갈라지는지 살펴보세요.'
+        };
+
+        function makeSatellite(x,y,vx,vy,index,count) {
+            const hue = (180 + 250 * index / Math.max(1,count-1)) % 360;
+            satellites.push({x,y,vx,vy,orbit:[],hue,id:1000+index});
         }
-        document.getElementById('orbit-preset').onchange=e=>loadOrbitPreset(e.target.value);
-        // 초기화
+        function tangent(center,r,angle,factor,index,count) {
+            const mu=center.mass*Number(byId('gravity-strength').value);
+            const v=Math.sqrt(mu*r*r/Math.pow(r*r+SOFTENING*SOFTENING,1.5))*factor;
+            const c=Math.cos(angle), s=Math.sin(angle);
+            makeSatellite(center.x+r*c,center.y+r*s,-s*v,c*v,index,count);
+        }
+        function buildPattern(kind) {
+            const count=Number(byId('pattern-count').value);
+            const factor=Number(byId('pattern-factor').value)/100;
+            const turn=Number(byId('pattern-angle').value)*Math.PI/180;
+            byId('pattern-count-value').textContent=count+'개';
+            byId('pattern-factor-value').textContent=Math.round(factor*100)+'%';
+            byId('pattern-angle-value').textContent=byId('pattern-angle').value+'°';
+            if (kind==='twins') {
+                planets=[205,495].map(x=>({x,y:350,mass:12500,radius:20}));
+            } else if (kind==='triangle') {
+                planets=[0,1,2].map(i=>{
+                    const a=i*TAU/3-Math.PI/2;
+                    return {x:350+164*Math.cos(a),y:350+164*Math.sin(a),mass:10000,radius:20};
+                });
+            }
+            for (let i=0;i<count;i++) {
+                if (kind==='rosette') {
+                    tangent(planets[0],285,turn+i*TAU/count,(i%2?-1:1)*factor,i,count);
+                } else if (kind==='spiral') {
+                    const t=i/(count-1);
+                    tangent(planets[0],108+188*t,turn+t*TAU*1.28,factor,i,count);
+                } else {
+                    const group=i%planets.length;
+                    const slot=Math.floor(i/planets.length);
+                    const slots=Math.ceil((count-group)/planets.length);
+                    const r=66+(kind==='twins'?39:31)*slot/Math.max(1,slots-1);
+                    const a=turn+TAU*(slot/slots+group/planets.length);
+                    tangent(planets[group],r,a,(group%2?-1:1)*factor,i,count);
+                }
+            }
+        }
+        function loadOrbitPreset(kind, defaults=true, delay=0) {
+            byId('orbit-preset').value=kind;
+            resetSim();
+            showOrbit=true;
+            byId('orbit-btn').textContent='궤도: 켜짐';
+            byId('orbit-btn').setAttribute('aria-pressed','true');
+            const layout=layouts[kind];
+            byId('pattern-options').hidden=!layout;
+            if (layout) {
+                if (defaults) for (const name of ['count','factor','angle']) byId('pattern-'+name).value=layout[name];
+                buildPattern(kind);
+            } else if (kind==='circle') {
+                tangent(planets[0],180,0,1,0,1);
+            } else if (kind==='rings') {
+                for (let i=0;i<4;i++) tangent(planets[0],95+i*52,i*Math.PI/2,i%2?-1:1,i,4);
+            } else if (kind==='petals') {
+                for (let i=0;i<5;i++) tangent(planets[0],240,i*TAU/5,.67,i,5);
+            } else if (kind==='binary') {
+                planets=[255,445].map(x=>({x,y:350,mass:11000,radius:20}));
+                for (let i=0;i<4;i++) makeSatellite(350,95+i*24,9.8,0,i,4);
+            }
+            byId('orbit-preset-note').textContent=layout?.note || examples[kind];
+            invalidatePrediction(delay);
+            updateStatus();
+            draw();
+        }
+        function orbitExample(){loadOrbitPreset('circle');}
+        function resetScene(){loadOrbitPreset(byId('orbit-preset').value,false);}
+        byId('orbit-preset').onchange=e=>loadOrbitPreset(e.target.value);
+        byId('pattern-defaults').onclick=()=>loadOrbitPreset(byId('orbit-preset').value);
+        for (const field of ['pattern-count','pattern-factor','pattern-angle']) {
+            byId(field).addEventListener('input',()=>loadOrbitPreset(byId('orbit-preset').value,false,120));
+        }
         init();
-        orbitExample();
-    </script></body></html>
+        loadOrbitPreset('rosette');
+</script></body></html>

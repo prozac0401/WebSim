@@ -7,7 +7,68 @@
   const { COLS, ROWS, policies, labels, random } = B, DAYS = 60;
   const terrainLabels = { plain: '평지 · 이동 1일', mountain: '산지 · 이동 3일', river: '강 · 통행 불가', bridge: '다리 · 이동 1일', rock: '절벽 · 통행 불가', pass: '고개 · 이동 1일' };
   const costOf = type => ({ plain: 1, mountain: 3, bridge: 1, pass: 1 }[type] || Infinity);
-  function geography(kind) {
+  const starts = Array.from({ length: 6 }, (_, id) => (4 + Math.floor(id / 2)) * COLS + id % 2 + 1);
+  const separation = (a, b) => Math.abs(a % COLS - b % COLS) + Math.abs(Math.floor(a / COLS) - Math.floor(b / COLS));
+  function neighbors(cell) {
+    const x = cell % COLS, y = Math.floor(cell / COLS);
+    return [x > 0 ? cell - 1 : -1, x < COLS - 1 ? cell + 1 : -1, y > 0 ? cell - COLS : -1, y < ROWS - 1 ? cell + COLS : -1];
+  }
+  function connected(terrain) {
+    const seen = new Set([starts[0]]);
+    for (const cell of seen) {
+      for (const next of neighbors(cell)) if (Number.isFinite(costOf(terrain[next]))) seen.add(next);
+    }
+    return terrain.every((type, i) => !Number.isFinite(costOf(type)) || seen.has(i));
+  }
+  function frontier(seed) {
+    // Named streams separate geography, deposits and the agents' choices.
+    seed = Math.imul(seed, 0x9e3779b1) >>> 0;
+    const pick = (key, count) => Math.floor(random(seed, key, 211) * count);
+    const terrain = Array(COLS * ROWS).fill('plain');
+    const bend = x => x < 6 ? x + 1 + pick(x, 2) : x - 1 - pick(x, 2);
+    const north = 4 + pick(10, 4), center = bend(north), south = bend(center);
+    const upper = 2 + pick(11, 2), lower = 5 + pick(12, 2);
+    const crossings = [pick(13, upper), lower + 1 + pick(14, ROWS - lower - 1)];
+    if (pick(15, 2)) crossings.push(upper + 1 + pick(16, lower - upper - 1));
+    const fork = pick(17, 3) ? (pick(18, 2) ? upper : lower) : -1;
+    for (let y = 0; y < ROWS; y++) {
+      const x = y <= upper ? north : y <= lower ? center : south;
+      const end = y === upper ? center : y === lower ? south : x;
+      const row = y * COLS;
+      terrain.fill('river', row + Math.min(x, end), row + (y === fork ? COLS : Math.max(x, end) + 1));
+      if (crossings.includes(y)) terrain[row + x] = 'bridge';
+      if (y === fork) terrain[row + 9 + pick(19, 2)] = 'bridge';
+    }
+
+    // Two bends in the eastern ridge, with a pass in each half.
+    const gaps = [pick(20, upper), lower + 1 + pick(21, ROWS - lower - 1)];
+    let ridge = 8 + pick(22, 3);
+    for (let y = 0; y < ROWS; y++) {
+      const next = (y === upper || y === lower) ? (ridge === 9 ? 8 + 2 * pick(23 + y, 2) : 9) : ridge;
+      if (y !== fork) {
+        for (let x = Math.min(next, ridge); x <= Math.max(next, ridge); x++) {
+          terrain[y * COLS + x] = gaps.includes(y) ? 'pass' : 'mountain';
+        }
+      }
+      ridge = next;
+    }
+
+    // Only add a cliff if every walkable tile is still connected. Protect
+    // the camp, bridge approaches and the outer edge of the eastern bank.
+    const candidates = terrain.map((_, i) => i).filter(i => terrain[i] === 'plain'
+      && i % COLS !== COLS - 1 && !starts.includes(i) && !neighbors(i).some(n => terrain[n] === 'bridge'));
+    const rank = i => random(seed, i, 212);
+    candidates.sort((a, b) => rank(a) - rank(b));
+    let rocks = 5 + pick(32, 6);
+    for (const cell of candidates) {
+      terrain[cell] = 'rock';
+      if (!connected(terrain)) terrain[cell] = 'plain';
+      else if (--rocks === 0) break;
+    }
+    return terrain;
+  }
+  function geography(kind, seed = 31) {
+    if (kind === 'generated') return frontier(seed);
     return Array.from({ length: COLS * ROWS }, (_, cell) => {
       const x = cell % COLS, y = Math.floor(cell / COLS);
       if (kind === 'meander') {
@@ -38,33 +99,53 @@
       let cell = -1, best = Infinity;
       for (const id of open) if (distance[id] < best) { cell = id; best = distance[id]; }
       if (cell < 0) break; open.delete(cell); if (cell === to) break;
-      const x = cell % COLS, y = Math.floor(cell / COLS);
-      const neighbors = [x > 0 ? cell - 1 : -1, x < COLS - 1 ? cell + 1 : -1, y > 0 ? cell - COLS : -1, y < ROWS - 1 ? cell + COLS : -1];
-      for (const next of neighbors) if (open.has(next)) { const d = best + costOf(terrain[next]); if (d < distance[next]) { distance[next] = d; previous[next] = cell; } }
+      for (const next of neighbors(cell)) if (open.has(next)) { const d = best + costOf(terrain[next]); if (d < distance[next]) { distance[next] = d; previous[next] = cell; } }
     }
     if (!Number.isFinite(distance[to])) return null;
     const path = [to]; while (path[0] !== from) path.unshift(previous[path[0]]);
     return { path, cost: distance[to] };
   }
+  function generatedDeposits(terrain, seed) {
+    seed = Math.imul(seed, 0x9e3779b1) >>> 0;
+    const land = terrain.map((_, i) => i).filter(i => terrain[i] === 'plain' && !starts.includes(i));
+    const centers = [];
+    // Spread clues across both banks. Pick sites before calculating any yield.
+    for (const region of [i => i % COLS < 4, i => i % COLS >= 8, () => true, () => true]) {
+      const score = i => Math.min(...[...starts, ...centers].map(j => separation(i, j))) + 3 * random(seed, i, 213);
+      const pool = land.filter(i => region(i) && !centers.includes(i));
+      centers.push(pool.reduce((best, i) => score(i) > score(best) ? i : best));
+    }
+    const peaks = centers.map((i, n) => ({
+      x: i % COLS, y: Math.floor(i / COLS),
+      height: 26 + 71 * random(seed, n, 214), spread: 2 + 5 * random(seed, n, 215)
+    }));
+    const field = terrain.map((type, i) => {
+      if (!Number.isFinite(costOf(type))) return 0;
+      const x = i % COLS, y = Math.floor(i / COLS);
+      return Math.round(Math.max(...peaks.map(p => p.height * Math.exp(-((x - p.x) ** 2 + (y - p.y) ** 2) / p.spread))) + 3 * random(seed, i, 216));
+    });
+    // The last vein is deliberately unmarked, so exploration can still pay off.
+    return { prospects: centers.slice(0, 3), field };
+  }
   function create(options = {}) {
     const config = Object.assign({ seed: 31, expeditionMap: 'river', budget: 42, exploration: .5, period: 8 }, options);
     config.seed = Number(config.seed) >>> 0; config.budget = Math.max(1, Math.min(60, Math.round(Number(config.budget) || 42))); config.period = Math.max(1, Math.round(Number(config.period) || 8)); config.exploration = Math.max(0, Math.min(1, Number(config.exploration))); config.depletion = true;
-    const terrain = geography(config.expeditionMap);
-    const field = terrain.map((type, cell) => {
+    const terrain = geography(config.expeditionMap, config.seed);
+    const generated = config.expeditionMap === 'generated' ? generatedDeposits(terrain, config.seed) : null;
+    const field = generated ? generated.field : terrain.map((type, cell) => {
       if (!Number.isFinite(costOf(type))) return 0;
       const x = cell % COLS, y = Math.floor(cell / COLS);
       return Math.round(Math.max(38 * Math.exp(-((x - 2) ** 2 + (y - 6) ** 2) / 5), 98 * Math.exp(-((x - 10) ** 2 + (y - 1) ** 2) / 5), 62 * Math.exp(-((x - 9) ** 2 + (y - 7) ** 2) / 4)) + random(config.seed, cell, 41) * 3);
     });
     const worlds = policies.map(policy => {
-      const agents = Array.from({ length: 6 }, (_, id) => {
-        const cell = (4 + Math.floor(id / 2)) * COLS + id % 2 + 1;
+      const agents = starts.map((cell, id) => {
         return { id, cell, previous: cell, known: { [cell]: field[cell] }, observed: { [cell]: 0 }, budget: config.budget, target: cell, route: [], edgeDays: 0, action: '출발', reason: '현재 위치를 조사했습니다. 가까운 후보지와 먼 후보지를 비교하세요.', earned: 0, journey: [cell] };
       });
       const visited = {}; agents.forEach(a => { visited[a.cell] = field[a.cell]; });
       const w = { policy, agents, visited, remaining: field.map(() => 1), total: 0, best: Math.max(...Object.values(visited)), history: [], lastShared: 0 };
       if (policy === 'instant') B.share(w, 0); return w;
     });
-    return { config, terrain, field, worlds, day: 0, order: null, orderAgent: 0, interventions: [], prospects: [6 * COLS + 2, 1 * COLS + 10, 7 * COLS + 9] };
+    return { config, terrain, field, worlds, day: 0, order: null, orderAgent: 0, interventions: [], prospects: generated ? generated.prospects : [6 * COLS + 2, 1 * COLS + 10, 7 * COLS + 9] };
   }
   function preview(state, worldIndex, agentId, target) {
     const agent = state.worlds[worldIndex]?.agents[agentId];
@@ -80,7 +161,7 @@
   }
   function choose(state, world, agent) {
     const wi = policies.indexOf(world.policy), unseen = state.prospects.filter(cell => !(cell in agent.known));
-    const local = state.field.map((_, cell) => cell).filter(cell => !(cell in agent.known) && Math.abs(cell % COLS - agent.cell % COLS) + Math.abs(Math.floor(cell / COLS) - Math.floor(agent.cell / COLS)) <= 3);
+    const local = state.field.map((_, cell) => cell).filter(cell => !(cell in agent.known) && separation(cell, agent.cell) <= 3);
     const exploring = random(state.config.seed, state.day, agent.id, 20) < state.config.exploration;
     const pool = exploring ? [...unseen, ...local] : Object.keys(agent.known).map(Number);
     const choices = [...new Set(pool)].map(cell => ({ cell, trip: preview(state, wi, agent.id, cell) })).filter(c => c.trip.affordable);

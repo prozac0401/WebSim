@@ -1,216 +1,576 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ko">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="주말 계획표 시즌2에서 다른 누군가의 삶을 만나고, 그 삶에 어울리는 주말과 한 해를 살아보세요. 생활·사회·물리 등 32개 WebSim 도구도 함께 만날 수 있습니다.">
-  <meta name="theme-color" content="#f5f6f1">
-  <title>WebSim · 주말 계획표 시즌2와 32가지 생활·과학 실험</title>
+  <meta name="description" content="생활·사회·물리 등 32개 WebSim 도구를 한곳에서 만나 보세요. 궤도를 그리고, 미로를 만들고, 주말을 계획하는 웹 시뮬레이터 모음입니다.">
+  <meta name="theme-color" content="#ffffff">
+  <title>WebSim · 32가지 생활·과학 시뮬레이터</title>
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
   <link rel="stylesheet" href="assets/catalog.css">
   <script src="assets/catalog.js" defer></script>
-  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
 </head>
 <body>
-  <a class="skip-link" href="#catalog">도구 목록으로 건너뛰기</a>
+  <a class="skip-link" href="#catalog">32개 도구 둘러보기 ↓</a>
   <svg class="icon-definitions" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-    <symbol id="icon-grid" viewBox="0 0 40 40"><rect x="5" y="5" width="12" height="12" rx="3"/><rect x="23" y="5" width="12" height="12" rx="3"/><rect x="5" y="23" width="12" height="12" rx="3"/><rect x="23" y="23" width="12" height="12" rx="3"/></symbol>
-    <symbol id="icon-flock" viewBox="0 0 40 40"><path d="m5 22 10-5-4 11Zm13-13 10-5-4 11Zm7 19 10-5-4 11Z"/></symbol>
-    <symbol id="icon-pattern" viewBox="0 0 40 40"><path d="M20 35V22m0 0L10 12m10 10L30 12M10 12V5m0 7H3m27 0V5m0 7h7"/><circle cx="20" cy="35" r="2"/></symbol>
-    <symbol id="icon-orbit" viewBox="0 0 40 40"><ellipse cx="20" cy="20" rx="17" ry="9" transform="rotate(-35 20 20)"/><circle cx="20" cy="20" r="5"/><circle cx="32" cy="10" r="3"/></symbol>
-    <symbol id="icon-cycle" viewBox="0 0 40 40"><path d="M8 15a13 13 0 0 1 24-2m0 0V5m0 8h-8M32 25a13 13 0 0 1-24 2m0 0v8m0-8h8"/><path d="M20 26c-9-3-7-11-7-11s8-2 11 5m-8 4 10-10"/></symbol>
+    <symbol id="i-all" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.6"/><rect x="14" y="3" width="7" height="7" rx="1.6"/><rect x="3" y="14" width="7" height="7" rx="1.6"/><rect x="14" y="14" width="7" height="7" rx="1.6"/></symbol>
+    <symbol id="i-life" viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></symbol>
+    <symbol id="i-people" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2 20v-1a6 5 0 0 1 6-5h2a6 5 0 0 1 6 5v1M16 4a4 4 0 0 1 0 8m2 2a5.5 5.5 0 0 1 4 6"/></symbol>
+    <symbol id="i-pattern" viewBox="0 0 24 24"><path d="m12 2 9 5-9 5-9-5zM3 12l9 5 9-5M3 17l9 5 9-5"/></symbol>
+    <symbol id="i-space" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.6"/><path d="M5 11C-4 20 3 21 14 15S25 2 16 6"/></symbol>
+    <symbol id="i-leaf" viewBox="0 0 24 24"><path d="M20 3C13 6 4 3 4 13a7 7 0 0 0 7 7c9 0 10-10 9-17ZM3 22c3-6 6-9 12-12"/></symbol>
+    <symbol id="i-bookmark" viewBox="0 0 24 24"><path d="M5.5 5A2 2 0 0 1 7.5 3h9a2 2 0 0 1 2 2v16L12 17l-6.5 4z"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24"><path d="M10 4c1 6 2 7 8 8-6 1-7 2-8 8-1-6-2-7-8-8 6-1 7-2 8-8ZM19 2v6m-3-3h6M19 17v4m-2-2h4"/></symbol>
+    <symbol id="i-up" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></symbol>
+    <symbol id="i-next" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 5h13M8 12h13M8 19h13M3 5h.5M3 12h.5M3 19h.5"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M12 6c-3-2-6-2-10-2v15c4 0 7 0 10 2 3-2 6-2 10-2V4c-4 0-7 0-10 2Zm0 0v15"/></symbol>
+    <symbol id="i-github" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 .8a11.5 11.5 0 0 0-3.64 22.4c.57.1.79-.25.79-.55v-2.14c-3.2.69-3.87-1.36-3.87-1.36-.52-1.32-1.28-1.67-1.28-1.67-1.05-.72.08-.71.08-.71 1.15.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.35.96.1-.74.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.29 1.18-3.1-.12-.29-.51-1.46.11-3.05 0 0 .96-.3 3.16 1.18a11 11 0 0 1 5.75 0c2.19-1.48 3.16-1.18 3.16-1.18.62 1.59.23 2.76.11 3.05a4.45 4.45 0 0 1 1.18 3.1c0 4.41-2.69 5.38-5.26 5.67.42.36.78 1.06.78 2.14v3.14c0 .3.21.66.8.55A11.5 11.5 0 0 0 12 .8Z"/></symbol>
   </svg>
-  <header class="site-header page-width">
-    <a class="brand" href="index.html" aria-label="WebSim 홈"><span class="brand-mark" aria-hidden="true">W<span>·</span></span>WebSim</a>
-    <nav aria-label="메인 메뉴"><a href="weekend_season2/index.html">주말 계획표 시즌2</a><a href="#catalog">전체 도구</a><a href="https://prozac0401.tistory.com/" target="_blank" rel="noopener noreferrer">블로그 <span aria-hidden="true">↗</span><span class="sr-only"> (새 탭)</span></a></nav>
+  <header class="site-header">
+    <div class="page-width header-inner">
+      <a class="brand" href="index.html" aria-label="WebSim 홈"><img src="assets/favicon.svg" width="38" height="38" alt="">WebSim</a>
+      <nav aria-label="실험 탐색" hidden>
+        <button type="button" data-view="all" aria-pressed="true">둘러보기</button>
+        <button type="button" data-view="updated" aria-pressed="false">업데이트</button>
+        <button type="button" data-view="saved" aria-pressed="false"><svg aria-hidden="true"><use href="#i-bookmark"/></svg>즐겨찾기</button>
+      </nav>
+      <div class="external">
+        <a href="https://prozac0401.tistory.com/" target="_blank" rel="noopener noreferrer" aria-label="블로그 (새 탭)">블로그 <svg aria-hidden="true"><use href="#i-up"/></svg></a>
+        <a href="https://github.com/prozac0401/WebSim" target="_blank" rel="noopener noreferrer" aria-label="GitHub (새 탭)"><svg aria-hidden="true"><use href="#i-github"/></svg></a>
+      </div>
+    </div>
   </header>
   <main class="page-width">
-    <section class="hero" aria-labelledby="hero-title">
-      <div class="hero-copy">
-        <p class="eyebrow"><span class="live-dot" aria-hidden="true"></span>WEEKEND JOURNAL · SEASON 02</p>
-        <h1 id="hero-title">주말 계획표<br>시즌2<span class="title-dot">.</span></h1>
-        <p class="hero-intro">다른 삶을 만나, 나만의 주말을 써 내려가요.</p>
-        <p class="hero-description">일과 가족, 취미와 휴식 사이에서 보내는 작은 일 년.<br class="desktop-break"> 가상의 인물을 만나 그 삶의 여건에 맞는 주말을 계획하고,<br class="desktop-break"> 하루하루 쌓이는 이야기를 지켜보세요.</p>
-        <div class="hero-actions"><a class="hero-link" href="weekend_season2/index.html">이 삶의 주말 만나기 <span aria-hidden="true">↗</span></a><a class="hero-secondary" href="#catalog">32개 도구 둘러보기 <span aria-hidden="true">↓</span></a></div>
-        <p class="hero-meta">자동으로 살아보기 <span aria-hidden="true">·</span> 중요한 순간의 선택 <span aria-hidden="true">·</span> 한 해의 회고</p>
+    <section class="hero" aria-label="추천 시뮬레이터" aria-roledescription="슬라이드 모음">
+      <div aria-live="polite" aria-atomic="true">
+        <div class="slide" data-first>
+          <img src="assets/photos/orbit.webp" fetchpriority="high" alt="">
+          <div class="slide-copy">
+            <span class="eyebrow"><svg aria-hidden="true"><use href="#i-spark"/></svg>추천 실험</span>
+            <h1>중력과 위성의 궤도</h1>
+            <p>위성의 속도와 방향을 바꿔 나만의 궤도를 그려 보세요.</p>
+            <a class="hero-link" href="gravity_simulator/gravity_simulator.html">시뮬레이터 열기 <svg aria-hidden="true"><use href="#i-arrow"/></svg></a>
+          </div>
+        </div>
+        <div class="slide" hidden>
+          <img src="assets/photos/ink_time_machine.webp" loading="lazy" alt="">
+          <div class="slide-copy">
+            <span class="eyebrow"><svg aria-hidden="true"><use href="#i-spark"/></svg>추천 실험</span>
+            <h1>잉크 타임머신</h1>
+            <p>빛의 실처럼 엮인 잉크를 섞었다가 다시 풀어 보세요.</p>
+            <a class="hero-link" href="ink_time_machine/ink_time_machine.html">시뮬레이터 열기 <svg aria-hidden="true"><use href="#i-arrow"/></svg></a>
+          </div>
+        </div>
+        <div class="slide" hidden>
+          <img src="assets/photos/weekend_season2.webp" loading="lazy" alt="">
+          <div class="slide-copy">
+            <span class="eyebrow"><svg aria-hidden="true"><use href="#i-spark"/></svg>추천 실험</span>
+            <h1>주말 계획표 시즌2</h1>
+            <p>새로운 삶을 만나 한 해의 주말을 계획해 보세요.</p>
+            <a class="hero-link" href="weekend_season2/index.html">시뮬레이터 열기 <svg aria-hidden="true"><use href="#i-arrow"/></svg></a>
+          </div>
+        </div>
       </div>
-      <aside class="featured" aria-labelledby="featured-title">
-        <div class="featured-top"><span class="eyebrow">이번에 살아 볼 이야기</span><span class="featured-year">SEASON 02</span></div>
-        <h2 id="featured-title">삶이 달라지면, <br>주말도 달라집니다.</h2>
-        <p>가족을 챙길 시간, 좋아하는 일을 할 여유. <br>내가 만난 삶에서는 어떤 주말이 펼쳐질까요?</p>
-        <div class="weekend-preview" aria-label="가상 주말의 예시"><div class="preview-day"><span>토요일</span><div class="preview-block rest">느긋하게 쉬기</div><div class="preview-block social">가족과 시간 보내기</div><div class="preview-block travel">좋아하는 취미</div></div><div class="preview-day"><span>일요일</span><div class="preview-block travel">집안일 정리하기</div><div class="preview-block rest">산책과 휴식</div><div class="preview-block sleep">다음 주를 준비하기</div></div></div>
-        <a class="featured-link" href="weekend_season2/index.html">주말 계획표 시즌2 시작하기 <span aria-hidden="true">↗</span></a>
-        <small>위 일정은 예시입니다. 만나는 인물과 선택에 따라 이야기가 달라집니다.</small>
-      </aside>
+      <div class="slide-controls" hidden>
+        <span class="page-number" aria-hidden="true"><b>01</b><span>/</span>03</span>
+        <button type="button" aria-label="이전 추천 실험"><svg aria-hidden="true"><use href="#i-next"/></svg></button>
+        <button type="button" aria-label="다음 추천 실험"><svg aria-hidden="true"><use href="#i-next"/></svg></button>
+      </div>
     </section>
     <section class="catalog" id="catalog" aria-labelledby="catalog-title">
-      <div class="catalog-heading"><div><p class="eyebrow">EXPLORE THE COLLECTION</p><h2 id="catalog-title">어떤 실험을 해 볼까요?</h2></div><p id="result-count" role="status" aria-live="polite" aria-atomic="true">전체 32개 도구</p></div>
-      <div class="catalog-tools" hidden>
-        <div class="search-field"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><label class="sr-only" for="search">이름, 주제 또는 키워드로 도구 검색</label><input id="search" type="search" placeholder="이름이나 주제로 검색" autocomplete="off"><kbd aria-hidden="true">/</kbd></div>
-        <div class="category-filters" role="group" aria-label="도구 주제 필터"><button type="button" data-category="all" aria-pressed="true">전체 <span>32</span></button><button type="button" data-category="생활·도구" aria-pressed="false">생활·도구</button><button type="button" data-category="무리·사회" aria-pressed="false">무리·사회</button><button type="button" data-category="패턴·성장" aria-pressed="false">패턴·성장</button><button type="button" data-category="우주·물리" aria-pressed="false">우주·물리</button><button type="button" data-category="생태·순환" aria-pressed="false">생태·순환</button></div>
+      <div class="catalog-heading">
+        <h2 id="catalog-title"><span>시뮬레이터</span> <b aria-hidden="true">32</b></h2>
+        <p id="result-count" class="sr-only" role="status" aria-live="polite" aria-atomic="true">전체 32개 도구</p>
+        <label class="search-field" hidden><svg aria-hidden="true"><use href="#i-search"/></svg><span class="sr-only">이름이나 주제로 검색</span><input id="search" type="search" placeholder="시뮬레이터 검색" autocomplete="off"><kbd aria-hidden="true">/</kbd></label>
       </div>
-      <div class="tool-grid"><article class="tool-card" data-category="생활·도구" data-keywords="주말 토요일 선택 이야기 무료함 몰입 접근성 이동 제약 경험 saturday interactive story">
-  <div class="card-top"><svg class="tool-icon" aria-hidden="true"><use href="#icon-grid"/></svg><span class="category">생활·도구</span><span class="new-badge">NEW</span></div>
-  <h3>멈춘 토요일</h3><p>깁스를 하고 처음 맞는 주말. 열두 번의 선택에 따라 시간과 몸의 상태가 달라지는 하루를 경험해보세요.</p><div class="card-tags"><span>선택형 이야기</span><span>일상의 발견</span></div>
-  <div class="card-links"><a class="try-link" href="stopped_saturday/stopped_saturday.html">직접 해보기 <span aria-hidden="true">↗</span><span class="sr-only"> — 멈춘 토요일</span></a><a href="stopped_saturday/stopped_saturday_doc.html">사용법<span class="sr-only"> — 멈춘 토요일</span></a><span class="blog-pending">관련 글 미등록</span></div>
-</article>
-<article class="tool-card" data-category="우주·물리" data-keywords="진화 탈것 자동차 서킷 트랙 레이스 경주 랩 원메이크 튜닝 세대 3D 레이싱 라인 용인 인제 영암 태백 BMW HMG 포천 몬차 실버스톤 스파 고도 경사 elevation monza silverstone spa circuit racing vehicle">
-  <div class="card-top"><svg class="tool-icon" aria-hidden="true"><use href="#icon-orbit"/></svg><span class="category">우주·물리</span><span class="new-badge">2026</span></div>
-  <h3>진화하는 탈것 2</h3><p>국내외 12개 코스의 3D 지도에서 원메이크 레이스를 열고, 사양별 예산 안에서 최적의 튜닝을 세대별로 찾습니다.</p><div class="card-tags"><span>3D 레이싱 라인</span><span>원메이크 튜닝 진화</span></div>
-  <div class="card-links"><a class="try-link" href="evolving_vehicles_2/evolving_vehicles_2.html">직접 해보기 <span aria-hidden="true">↗</span><span class="sr-only"> — 진화하는 탈것 2</span></a><a href="evolving_vehicles_2/evolving_vehicles_2_doc.html">사용법<span class="sr-only"> — 진화하는 탈것 2</span></a><span class="blog-pending">관련 글 미등록</span></div>
-</article>
-<article class="tool-card" data-category="우주·물리" data-keywords="드리프트 진화 순정 후륜 원메이크 조향 가속 제동 슬립각 수프라 M2 GR86 drift rwd evolution">
-  <div class="card-top"><svg class="tool-icon" aria-hidden="true"><use href="#icon-orbit"/></svg><span class="category">우주·물리</span><span class="new-badge">2026</span></div>
-  <h3>진화하는 드리프트</h3><p>실제 대회 구간을 지도와 영상으로 재구성했습니다. 같은 순정 후륜 차량의 진입·카운터·가속 조작을 진화시키고 리플레이로 비교합니다.</p><div class="card-tags"><span>운전 조작 진화</span><span>실대회 구간 재구성</span></div>
-  <div class="card-links"><a class="try-link" href="evolving_drift/evolving_drift.html">직접 해보기 <span aria-hidden="true">↗</span><span class="sr-only"> — 진화하는 드리프트</span></a><a href="evolving_drift/evolving_drift_doc.html">사용법<span class="sr-only"> — 진화하는 드리프트</span></a><span class="blog-pending">관련 글 미등록</span></div>
-</article>
-<article class="tool-card" data-category="생활·도구" data-keywords="주말 계획표 시즌2 주말시즌계획표2 주말시즌 계획표2 생활 시뮬레이션 연휴 일년 취미 돌봄 카드 월말 weekend season life">
-  <div class="card-top"><svg class="tool-icon" aria-hidden="true"><use href="#icon-grid"/></svg><span class="category">생활·도구</span><span class="new-badge">시즌2</span></div>
-  <h3>주말 계획표 시즌2</h3><p>올해는 다른 누군가의 삶. 자동으로 흐르는 일상 속 중요한 순간을 선택하고, 가족과 취미에 남은 한 해의 장면을 돌아보세요.</p><div class="card-tags"><span>다른 이의 삶</span><span>자동진행과 선택</span></div>
-  <div class="card-links"><a class="try-link" href="weekend_season2/index.html">직접 해보기 <span aria-hidden="true">↗</span><span class="sr-only"> — 주말 계획표 시즌2</span></a><a href="weekend_season2/weekend_season2_doc.html">사용법<span class="sr-only"> — 주말 계획표 시즌2</span></a><span class="blog-pending">관련 글 미등록</span></div>
-</article>
-<article class="tool-card" data-category="패턴·성장" data-keywords="루틴봇 집으로 가는 코드 프로그래밍 코딩 퍼즐 로봇 명령 반복 조건 함수 협동 상자 배송 routine bot programming puzzle">
-  <div class="card-top"><svg class="tool-icon" aria-hidden="true"><use href="#icon-pattern"/></svg><span class="category">패턴·성장</span><span class="new-badge">NEW</span></div>
-  <h3>루틴봇: 집으로 가는 코드</h3><p>공통 코드로 상자를 배송하고 로봇을 각자의 집으로 보내세요. 반복·조건·함수와 협동을 배우며 나의 풀이 시간을 기록합니다.</p><div class="card-tags"><span>명령 블록 퍼즐</span><span>협동 · 상자 배송</span></div>
-  <div class="card-links"><a class="try-link" href="routine_bot/routine_bot.html">직접 해보기 <span aria-hidden="true">↗</span><span class="sr-only"> — 루틴봇: 집으로 가는 코드</span></a><a href="routine_bot/routine_bot_doc.html">사용법<span class="sr-only"> — 루틴봇: 집으로 가는 코드</span></a><span class="blog-pending">관련 글 미등록</span></div>
-</article><article class="tool-card" data-category="무리·사회" data-keywords="도로 교통 혼잡 지름길 브라에스 역설 braess traffic congestion">
-  <div class="card-top"><svg class="tool-icon" aria-hidden="true"><use href="#icon-flock"/></svg><span class="category">무리·사회</span><span class="new-badge">2026</span></div>
-  <h3>지름길을 닫아라</h3><p>도로를 열고 닫으며, 각자의 빠른 선택이 도시 전체의 통근 시간을 어떻게 바꾸는지 비교합니다.</p><div class="card-tags"><span>도로 편집</span><span>통근 시간 비교</span></div>
-  <div class="card-links"><a class="try-link" href="braess_city/braess_city.html">직접 해보기 <span aria-hidden="true">↗</span><span class="sr-only"> — 지름길을 닫아라</span></a><a href="braess_city/braess_city_doc.html">사용법<span class="sr-only"> — 지름길을 닫아라</span></a><span class="blog-pending">관련 글 미등록</span></div>
-</article>
-<article class="tool-card" data-category="무리·사회" data-keywords="보물 탐색 발견 공유 협력 집단 지성 treasure exploration exploitation">
-  <div class="card-top"><svg class="tool-icon" aria-hidden="true"><use href="#icon-flock"/></svg><span class="category">무리·사회</span><span class="new-badge">2026</span></div>
-  <h3>보물지도 연구소</h3><p>탐사대를 보내고 발견을 공유하는 시점을 바꾸며, 새 보물을 찾는 일과 이미 찾은 보물을 활용하는 일을 비교합니다.</p><div class="card-tags"><span>지형과 보급</span><span>공유 시점</span></div>
-  <div class="card-links"><a class="try-link" href="treasure_lab/treasure_lab.html">직접 해보기 <span aria-hidden="true">↗</span><span class="sr-only"> — 보물지도 연구소</span></a><a href="treasure_lab/treasure_lab_doc.html">사용법<span class="sr-only"> — 보물지도 연구소</span></a><span class="blog-pending">관련 글 미등록</span></div>
-</article>
-<article class="tool-card" data-category="생태·순환" data-keywords="미생물 균 협력 생산 배양 접시 심슨 역설 simpson microbial cooperation">
-  <div class="card-top"><svg class="tool-icon" aria-hidden="true"><use href="#icon-cycle"/></svg><span class="category">생태·순환</span><span class="new-badge">2026</span></div>
-  <h3>배양접시의 배신자</h3><p>접시를 나누고 균을 옮기며, 각 접시와 전체에서 협력균의 비율이 어떻게 달라지는지 살펴봅니다.</p><div class="card-tags"><span>접시 나누기</span><span>부분과 전체</span></div>
-  <div class="card-links"><a class="try-link" href="microbial_commons/microbial_commons.html">직접 해보기 <span aria-hidden="true">↗</span><span class="sr-only"> — 배양접시의 배신자</span></a><a href="microbial_commons/microbial_commons_doc.html">사용법<span class="sr-only"> — 배양접시의 배신자</span></a><span class="blog-pending">관련 글 미등록</span></div>
-</article>
-<article class="tool-card" data-category="생태·순환" data-keywords="산호초 물고기 청소 놀래기 협력 평판 시장 생태 reef cleaner fish market">
-  <div class="card-top"><svg class="tool-icon" aria-hidden="true"><use href="#icon-cycle"/></svg><span class="category">생태·순환</span><span class="new-badge">2026</span></div>
-  <h3>산호초 청소 가게</h3><p>손님 물고기의 이동과 관찰 조건을 바꾸고, 청소 가게의 서비스와 선택이 달라지는 과정을 살펴봅니다.</p><div class="card-tags"><span>산호와 시야</span><span>기억과 선택</span></div>
-  <div class="card-links"><a class="try-link" href="reef_market/reef_market.html">직접 해보기 <span aria-hidden="true">↗</span><span class="sr-only"> — 산호초 청소 가게</span></a><a href="reef_market/reef_market_doc.html">사용법<span class="sr-only"> — 산호초 청소 가게</span></a><span class="blog-pending">관련 글 미등록</span></div>
-</article>
-<article class="tool-card" data-category="무리·사회" data-keywords="음악 인기 곡 평행 우주 추천 순위 사회 영향 musiclab cultural market">
-  <div class="card-top"><svg class="tool-icon" aria-hidden="true"><use href="#icon-flock"/></svg><span class="category">무리·사회</span><span class="new-badge">2026</span></div>
-  <h3>인기곡의 평행우주</h3><p>같은 곡으로 여러 음악 시장을 시작하고, 인기 정보와 추천 노출이 서로 다른 성공을 만드는지 비교합니다.</p><div class="card-tags"><span>추천 유무 비교</span><span>인기와 우연</span></div>
-  <div class="card-links"><a class="try-link" href="music_worlds/music_worlds.html">직접 해보기 <span aria-hidden="true">↗</span><span class="sr-only"> — 인기곡의 평행우주</span></a><a href="music_worlds/music_worlds_doc.html">사용법<span class="sr-only"> — 인기곡의 평행우주</span></a><span class="blog-pending">관련 글 미등록</span></div>
-</article>
-<article class="tool-card" data-category="무리·사회" data-keywords="정보 연쇄 선택 줄 정답 군중 힌트 추리 information cascade bayes">
-  <div class="card-top"><svg class="tool-icon" aria-hidden="true"><use href="#icon-flock"/></svg><span class="category">무리·사회</span><span class="new-badge">2026</span></div>
-  <h3>줄 선 쪽이 정답일까?</h3><p>나만의 힌트와 앞사람의 선택으로 답을 고른 뒤, 숨은 정보를 공개하고 순서를 바꿔 다시 실험합니다.</p><div class="card-tags"><span>직접 추리</span><span>숨은 힌트 공개</span></div>
-  <div class="card-links"><a class="try-link" href="information_cascade/information_cascade.html">직접 해보기 <span aria-hidden="true">↗</span><span class="sr-only"> — 줄 선 쪽이 정답일까?</span></a><a href="information_cascade/information_cascade_doc.html">사용법<span class="sr-only"> — 줄 선 쪽이 정답일까?</span></a><span class="blog-pending">관련 글 미등록</span></div>
-</article>
-<article class="tool-card" data-category="우주·물리" data-keywords="그림자 조각 입체 투영 실루엣 복셀 shadow sculpture voxel">
-  <div class="card-top"><svg class="tool-icon" aria-hidden="true"><use href="#icon-orbit"/></svg><span class="category">우주·물리</span><span class="new-badge">2026</span></div>
-  <h3>그림자 조각 공방</h3><p>두 방향의 그림자를 맞추고, 같은 그림자를 남기는 더 작은 조각을 만듭니다.</p><div class="card-tags"><span>입체 조각</span><span>그림자 퍼즐</span></div>
-  <div class="card-links"><a class="try-link" href="shadow_sculpture/shadow_sculpture.html">직접 해보기 <span aria-hidden="true">↗</span><span class="sr-only"> — 그림자 조각 공방</span></a><a href="shadow_sculpture/shadow_sculpture_doc.html">사용법<span class="sr-only"> — 그림자 조각 공방</span></a><span class="blog-pending">관련 글 미등록</span></div>
-</article>
-<article class="tool-card" data-category="우주·물리" data-keywords="구조물 오제틱 포아송 회전 판 힌지 접힘 격자 벌집 갈매기 절개 키리가미 auxetic material rotating squares kirigami">
-  <div class="card-top"><svg class="tool-icon" aria-hidden="true"><use href="#icon-grid"/></svg><span class="category">우주·물리</span><span class="new-badge">2026</span></div>
-  <h3>늘리면 넓어지는 구조물</h3><p>회전 판의 비율·시작값 예제 5종, 접힘 격자 2종, 키리가미 절개로 가로·세로 변화를 비교합니다.</p><div class="card-tags"><span>8개 예제</span><span>펼침 비교</span></div>
-  <div class="card-links"><a class="try-link" href="auxetic_workshop/auxetic_workshop.html">직접 해보기 <span aria-hidden="true">↗</span><span class="sr-only"> — 늘리면 넓어지는 구조물</span></a><a href="auxetic_workshop/auxetic_workshop_doc.html">사용법<span class="sr-only"> — 늘리면 넓어지는 구조물</span></a><span class="blog-pending">관련 글 미등록</span></div>
-</article>
-<article class="tool-card" data-category="생활·도구" data-keywords="카메라 사진 프로펠러 롤링 셔터 센서 촬영 rolling shutter camera">
-  <div class="card-top"><svg class="tool-icon" aria-hidden="true"><use href="#icon-grid"/></svg><span class="category">생활·도구</span><span class="new-badge">2026</span></div>
-  <h3>이상한 카메라</h3><p>줄마다 다른 순간을 찍는 카메라로, 휘어진 사진의 촬영 조건을 찾아봅니다.</p><div class="card-tags"><span>시간차 촬영</span><span>사진 재현</span></div>
-  <div class="card-links"><a class="try-link" href="rolling_shutter/rolling_shutter.html">직접 해보기 <span aria-hidden="true">↗</span><span class="sr-only"> — 이상한 카메라</span></a><a href="rolling_shutter/rolling_shutter_doc.html">사용법<span class="sr-only"> — 이상한 카메라</span></a><span class="blog-pending">관련 글 미등록</span></div>
-</article>
-<article class="tool-card" data-category="우주·물리" data-keywords="잉크 유체 층류 확산 가역성 ink mixing couette">
-  <div class="card-top"><svg class="tool-icon" aria-hidden="true"><use href="#icon-orbit"/></svg><span class="category">우주·물리</span><span class="new-badge">2026</span></div>
-  <h3>잉크 타임머신</h3><p>섞은 잉크를 반대로 돌려 되살리고, 확산이 남기는 차이를 비교합니다.</p><div class="card-tags"><span>그림 그리기</span><span>되돌리기 실험</span></div>
-  <div class="card-links"><a class="try-link" href="ink_time_machine/ink_time_machine.html">직접 해보기 <span aria-hidden="true">↗</span><span class="sr-only"> — 잉크 타임머신</span></a><a href="ink_time_machine/ink_time_machine_doc.html">사용법<span class="sr-only"> — 잉크 타임머신</span></a><span class="blog-pending">관련 글 미등록</span></div>
-</article>
-<article class="tool-card" data-category="우주·물리" data-keywords="소리 음향 파동 위상 간섭 회절 sound wave maze">
-  <div class="card-top"><svg class="tool-icon" aria-hidden="true"><use href="#icon-orbit"/></svg><span class="category">우주·물리</span><span class="new-badge">2026</span></div>
-  <h3>소리 미로</h3><p>음원과 벽을 옮기고 위상을 바꿔, 조용한 자리를 찾습니다.</p><div class="card-tags"><span>파동 간섭</span><span>미로 만들기</span></div>
-  <div class="card-links"><a class="try-link" href="sound_maze/sound_maze.html">직접 해보기 <span aria-hidden="true">↗</span><span class="sr-only"> — 소리 미로</span></a><a href="sound_maze/sound_maze_doc.html">사용법<span class="sr-only"> — 소리 미로</span></a><span class="blog-pending">관련 글 미등록</span></div>
-</article>
-<article class="tool-card" data-category="패턴·성장" data-keywords="진화 탈것 자동차 바퀴 유전 알고리즘 돌연변이 evolution vehicle genetic">
-  <div class="card-top"><svg class="tool-icon" aria-hidden="true"><use href="#icon-pattern"/></svg><span class="category">패턴·성장</span><span class="new-badge">2026</span></div>
-  <h3>진화하는 탈것</h3><p>코스를 달리는 탈것을 선발하고, 다음 세대의 모양과 주행을 비교합니다.</p><div class="card-tags"><span>세대별 경주</span><span>코스 그리기</span></div>
-  <div class="card-links"><a class="try-link" href="evolving_vehicles/evolving_vehicles.html">직접 해보기 <span aria-hidden="true">↗</span><span class="sr-only"> — 진화하는 탈것</span></a><a href="evolving_vehicles/evolving_vehicles_doc.html">사용법<span class="sr-only"> — 진화하는 탈것</span></a><span class="blog-pending">관련 글 미등록</span></div>
-</article>
-<article class="tool-card" data-category="생활·도구" data-keywords="주말 일정 휴식 계획 회복 weekend planner 2026">
-  <div class="card-top"><svg class="tool-icon" aria-hidden="true"><use href="#icon-grid"/></svg><span class="category">생활·도구</span><span class="new-badge">2026</span></div>
-  <h3>주말 회복 플래너</h3><p>활동과 쉬는 시간을 배치하고, 주말 계획의 여유를 비교합니다.</p><div class="card-tags"><span>일정 배치</span><span>추천 미리보기</span></div>
-  <div class="card-links"><a class="try-link" href="weekend_recovery_simulator/weekend_recovery_simulator.html">직접 해보기 <span aria-hidden="true">↗</span><span class="sr-only"> — 주말 회복 플래너</span></a><a href="weekend_recovery_simulator/weekend_recovery_simulator_doc.html">사용법<span class="sr-only"> — 주말 회복 플래너</span></a><span class="blog-pending">관련 글 미등록</span></div>
-</article>
-<article class="tool-card" data-category="생활·도구" data-keywords="qr 큐알 코드 주소 링크 텍스트 저장">
-  <div class="card-top"><svg class="tool-icon" aria-hidden="true"><use href="#icon-grid"/></svg><span class="category">생활·도구</span></div>
-  <h3>QR 코드 만들기</h3><p>글이나 웹주소를 휴대전화로 읽을 수 있는 QR 그림으로 저장합니다.</p><div class="card-tags"><span>글·웹주소</span><span>PNG 저장</span></div>
-  <div class="card-links"><a class="try-link" href="qr_generator/qr_generator.html">직접 해보기 <span aria-hidden="true">↗</span><span class="sr-only"> — QR 코드 만들기</span></a><a href="qr_generator/qr_generator_doc.html">사용법<span class="sr-only"> — QR 코드 만들기</span></a><span class="blog-pending">관련 글 미등록</span></div>
-</article>
-<article class="tool-card" data-category="패턴·성장" data-keywords="생명 게임 conway game life 셀 세포 격자 blinker">
-  <div class="card-top"><svg class="tool-icon" aria-hidden="true"><use href="#icon-pattern"/></svg><span class="category">패턴·성장</span></div>
-  <h3>생명 게임</h3><p>칸 세 개부터 시작해, 단순한 이웃 규칙이 만드는 무늬를 관찰합니다.</p><div class="card-tags"><span>격자 규칙</span><span>세대 변화</span></div>
-  <div class="card-links"><a class="try-link" href="conway-game-of-life/conway-game-of-life.html">직접 해보기 <span aria-hidden="true">↗</span><span class="sr-only"> — 생명 게임</span></a><a href="conway-game-of-life/conway-game-of-life_doc.html">사용법<span class="sr-only"> — 생명 게임</span></a><a href="https://prozac0401.tistory.com/16" target="_blank" rel="noopener noreferrer">관련 글<span class="sr-only"> — 생명 게임 (새 탭)</span></a></div>
-</article>
-<article class="tool-card" data-category="무리·사회" data-keywords="개미 길 찾기 aco 군집 최적화 도시 경로 페로몬">
-  <div class="card-top"><svg class="tool-icon" aria-hidden="true"><use href="#icon-flock"/></svg><span class="category">무리·사회</span></div>
-  <h3>개미의 길 찾기</h3><p>도시를 잇는 길을 반복해서 탐색하며, 지금까지 찾은 가장 짧은 길을 봅니다.</p><div class="card-tags"><span>ACO</span><span>경로 탐색</span></div>
-  <div class="card-links"><a class="try-link" href="aco_simulator/aco_simulator.html">직접 해보기 <span aria-hidden="true">↗</span><span class="sr-only"> — 개미의 길 찾기</span></a><a href="aco_simulator/aco_simulator_doc.html">사용법<span class="sr-only"> — 개미의 길 찾기</span></a><a href="https://prozac0401.tistory.com/37" target="_blank" rel="noopener noreferrer">관련 글<span class="sr-only"> — 개미의 길 찾기 (새 탭)</span></a></div>
-</article>
-<article class="tool-card" data-category="무리·사회" data-keywords="새 떼 새떼 보이드 boids 분리 정렬 응집 무리">
-  <div class="card-top"><svg class="tool-icon" aria-hidden="true"><use href="#icon-flock"/></svg><span class="category">무리·사회</span></div>
-  <h3>새 떼의 움직임</h3><p>피하기, 방향 맞추기, 모이기의 강도를 바꿔 무리의 움직임을 비교합니다.</p><div class="card-tags"><span>Boids</span><span>세 가지 규칙</span></div>
-  <div class="card-links"><a class="try-link" href="boids_simulation/boids_simulation.html">직접 해보기 <span aria-hidden="true">↗</span><span class="sr-only"> — 새 떼의 움직임</span></a><a href="boids_simulation/boids_simulation_doc.html">사용법<span class="sr-only"> — 새 떼의 움직임</span></a><a href="https://prozac0401.tistory.com/34" target="_blank" rel="noopener noreferrer">관련 글<span class="sr-only"> — 새 떼의 움직임 (새 탭)</span></a></div>
-</article>
-<article class="tool-card" data-category="우주·물리" data-keywords="행성 우주 천체 cosmic 별 클릭">
-  <div class="card-top"><svg class="tool-icon" aria-hidden="true"><use href="#icon-orbit"/></svg><span class="category">우주·물리</span></div>
-  <h3>클릭으로 만드는 우주</h3><p>빈 공간에 천체를 만들고, 서로 움직이고 합쳐지는 모습을 관찰합니다.</p><div class="card-tags"><span>천체 생성</span><span>움직임 관찰</span></div>
-  <div class="card-links"><a class="try-link" href="cosmic-simulator-single-div/cosmic-simulator-single-div.html">직접 해보기 <span aria-hidden="true">↗</span><span class="sr-only"> — 클릭으로 만드는 우주</span></a><a href="cosmic-simulator-single-div/cosmic-simulator-single-div_doc.html">사용법<span class="sr-only"> — 클릭으로 만드는 우주</span></a><a href="https://prozac0401.tistory.com/56" target="_blank" rel="noopener noreferrer">관련 글<span class="sr-only"> — 클릭으로 만드는 우주 (새 탭)</span></a></div>
-</article>
-<article class="tool-card" data-category="우주·물리" data-keywords="블랙홀 중력 gravity 위성 궤도 발사">
-  <div class="card-top"><svg class="tool-icon" aria-hidden="true"><use href="#icon-orbit"/></svg><span class="category">우주·물리</span></div>
-  <h3>중력과 위성의 궤도</h3><p>위성을 발사하고 중력 강도를 바꿔, 지나간 길이 어떻게 달라지는지 봅니다.</p><div class="card-tags"><span>중력</span><span>궤도 비교</span></div>
-  <div class="card-links"><a class="try-link" href="gravity_simulator/gravity_simulator.html">직접 해보기 <span aria-hidden="true">↗</span><span class="sr-only"> — 중력과 위성의 궤도</span></a><a href="gravity_simulator/gravity_simulator_doc.html">사용법<span class="sr-only"> — 중력과 위성의 궤도</span></a><a href="https://prozac0401.tistory.com/43" target="_blank" rel="noopener noreferrer">관련 글<span class="sr-only"> — 중력과 위성의 궤도 (새 탭)</span></a></div>
-</article>
-<article class="tool-card" data-category="패턴·성장" data-keywords="랭턴 랭톤 랑톤 langton 개미 격자 고속도로">
-  <div class="card-top"><svg class="tool-icon" aria-hidden="true"><use href="#icon-pattern"/></svg><span class="category">패턴·성장</span></div>
-  <h3>랭턴의 개미</h3><p>흰 칸과 검은 칸에서 방향을 바꾸는 개미가 남기는 무늬를 따라갑니다.</p><div class="card-tags"><span>두 가지 규칙</span><span>반복 무늬</span></div>
-  <div class="card-links"><a class="try-link" href="langtons_ant_simulator/langtons_ant_simulator.html">직접 해보기 <span aria-hidden="true">↗</span><span class="sr-only"> — 랭턴의 개미</span></a><a href="langtons_ant_simulator/langtons_ant_simulator_doc.html">사용법<span class="sr-only"> — 랭턴의 개미</span></a><a href="https://prozac0401.tistory.com/35" target="_blank" rel="noopener noreferrer">관련 글<span class="sr-only"> — 랭턴의 개미 (새 탭)</span></a></div>
-</article>
-<article class="tool-card" data-category="패턴·성장" data-keywords="울람 ulam 소수 수학 숫자 나선 spiral">
-  <div class="card-top"><svg class="tool-icon" aria-hidden="true"><use href="#icon-pattern"/></svg><span class="category">패턴·성장</span></div>
-  <h3>울람 나선과 소수</h3><p>숫자를 나선으로 놓고, 소수가 모여 있는 위치를 점으로 확인합니다.</p><div class="card-tags"><span>소수 위치</span><span>숫자 나선</span></div>
-  <div class="card-links"><a class="try-link" href="ulam_spiral/ulam_spiral.html">직접 해보기 <span aria-hidden="true">↗</span><span class="sr-only"> — 울람 나선과 소수</span></a><a href="ulam_spiral/ulam_spiral_doc.html">사용법<span class="sr-only"> — 울람 나선과 소수</span></a><a href="https://prozac0401.tistory.com/48" target="_blank" rel="noopener noreferrer">관련 글<span class="sr-only"> — 울람 나선과 소수 (새 탭)</span></a></div>
-</article>
-<article class="tool-card" data-category="패턴·성장" data-keywords="프랙탈 나무 fractal l-system grow 눈꽃 dragon curve">
-  <div class="card-top"><svg class="tool-icon" aria-hidden="true"><use href="#icon-pattern"/></svg><span class="category">패턴·성장</span></div>
-  <h3>반복해서 만드는 나무와 무늬</h3><p>같은 그리기 규칙을 반복하고, 갈라지는 각도에 따른 모양을 비교합니다.</p><div class="card-tags"><span>L-System</span><span>프랙탈</span></div>
-  <div class="card-links"><a class="try-link" href="fractal_tree_simulator/fractal_tree_simulator.html">직접 해보기 <span aria-hidden="true">↗</span><span class="sr-only"> — 반복해서 만드는 나무와 무늬</span></a><a href="fractal_tree_simulator/fractal_tree_simulator_doc.html">사용법<span class="sr-only"> — 반복해서 만드는 나무와 무늬</span></a><span class="blog-pending">관련 글 미등록</span></div>
-</article>
-<article class="tool-card" data-category="패턴·성장" data-keywords="dla 입자 확산 성장 응집 결정 붙을 확률 png">
-  <div class="card-top"><svg class="tool-icon" aria-hidden="true"><use href="#icon-pattern"/></svg><span class="category">패턴·성장</span></div>
-  <h3>입자 모양 성장 실험</h3><p>떠다니는 입자가 붙을 확률을 바꿔, 가지처럼 자라는 모양을 관찰합니다.</p><div class="card-tags"><span>DLA</span><span>PNG 저장</span></div>
-  <div class="card-links"><a class="try-link" href="dla_simulator/standalone.html">직접 해보기 <span aria-hidden="true">↗</span><span class="sr-only"> — 입자 모양 성장 실험</span></a><a href="dla_simulator/dla_simulator_doc.html">사용법<span class="sr-only"> — 입자 모양 성장 실험</span></a><span class="blog-pending">관련 글 미등록</span></div>
-</article>
-<article class="tool-card" data-category="생태·순환" data-keywords="포식자 피식자 먹이 predator prey 생태 식물 초식 육식">
-  <div class="card-top"><svg class="tool-icon" aria-hidden="true"><use href="#icon-cycle"/></svg><span class="category">생태·순환</span></div>
-  <h3>포식자와 먹이의 관계</h3><p>식물, 초식동물, 육식동물의 수가 시간에 따라 달라지는 모습을 봅니다.</p><div class="card-tags"><span>먹이 관계</span><span>개체 수 변화</span></div>
-  <div class="card-links"><a class="try-link" href="predator_prey_simulator/predator_prey_simulator.html">직접 해보기 <span aria-hidden="true">↗</span><span class="sr-only"> — 포식자와 먹이의 관계</span></a><a href="predator_prey_simulator/predator_prey_simulator_doc.html">사용법<span class="sr-only"> — 포식자와 먹이의 관계</span></a><a href="https://prozac0401.tistory.com/69" target="_blank" rel="noopener noreferrer">관련 글<span class="sr-only"> — 포식자와 먹이의 관계 (새 탭)</span></a></div>
-</article>
-<article class="tool-card" data-category="생태·순환" data-keywords="개미 땅속 양분 질소 nutrient nitrogen cycle 운반">
-  <div class="card-top"><svg class="tool-icon" aria-hidden="true"><use href="#icon-cycle"/></svg><span class="category">생태·순환</span></div>
-  <h3>개미와 땅속 양분</h3><p>개미가 양분을 집으로 옮기고, 주변의 식물이 달라지는 모습을 관찰합니다.</p><div class="card-tags"><span>양분 운반</span><span>순환 관찰</span></div>
-  <div class="card-links"><a class="try-link" href="ant_nitrogen_cycle_simulator/ant_nitrogen_cycle_simulator.html">직접 해보기 <span aria-hidden="true">↗</span><span class="sr-only"> — 개미와 땅속 양분</span></a><a href="ant_nitrogen_cycle_simulator/ant_nitrogen_cycle_simulator_doc.html">사용법<span class="sr-only"> — 개미와 땅속 양분</span></a><span class="blog-pending">관련 글 미등록</span></div>
-</article>
-<article class="tool-card" data-category="무리·사회" data-keywords="주거 분리 이웃 선호 schelling segregation 관용도 만족도">
-  <div class="card-top"><svg class="tool-icon" aria-hidden="true"><use href="#icon-flock"/></svg><span class="category">무리·사회</span></div>
-  <h3>이웃 선호와 주거 분리</h3><p>같은 집단의 이웃을 원하는 비율에 따라, 주거 배치가 어떻게 바뀌는지 봅니다.</p><div class="card-tags"><span>Schelling</span><span>이웃 선호</span></div>
-  <div class="card-links"><a class="try-link" href="schelling_segregation_simulator/schelling_segregation_simulator.html">직접 해보기 <span aria-hidden="true">↗</span><span class="sr-only"> — 이웃 선호와 주거 분리</span></a><a href="schelling_segregation_simulator/schelling_segregation_simulator_doc.html">사용법<span class="sr-only"> — 이웃 선호와 주거 분리</span></a><a href="https://prozac0401.tistory.com/91" target="_blank" rel="noopener noreferrer">관련 글<span class="sr-only"> — 이웃 선호와 주거 분리 (새 탭)</span></a></div>
-</article>
-<article class="tool-card" data-category="무리·사회" data-keywords="vicsek boids 무리 방향 정렬도 노이즈 반경 비교">
-  <div class="card-top"><svg class="tool-icon" aria-hidden="true"><use href="#icon-flock"/></svg><span class="category">무리·사회</span></div>
-  <h3>무리가 방향을 맞추는 두 방식</h3><p>Vicsek과 Boids의 규칙을 바꿔 보며, 무리의 방향과 정렬도를 비교합니다.</p><div class="card-tags"><span>Vicsek / Boids</span><span>방향 비교</span></div>
-  <div class="card-links"><a class="try-link" href="vicsek_boids_simulator/vicsek_boids_simulator.html">직접 해보기 <span aria-hidden="true">↗</span><span class="sr-only"> — 무리가 방향을 맞추는 두 방식</span></a><a href="vicsek_boids_simulator/vicsek_boids_simulator_doc.html">사용법<span class="sr-only"> — 무리가 방향을 맞추는 두 방식</span></a><a href="https://prozac0401.tistory.com/92" target="_blank" rel="noopener noreferrer">관련 글<span class="sr-only"> — 무리가 방향을 맞추는 두 방식 (새 탭)</span></a></div>
-</article></div>
-      <div class="empty-state" hidden><h3>찾는 도구가 보이지 않나요?</h3><p>다른 검색어를 입력하거나 전체 도구를 확인해 보세요.</p><button type="button" id="clear-filters">검색과 필터 초기화</button></div>
+      <div class="catalog-tools" hidden>
+        <div class="category-filters" role="group" aria-label="주제별 필터">
+          <button type="button" data-category="all" aria-pressed="true"><svg aria-hidden="true"><use href="#i-all"/></svg>전체</button>
+          <button type="button" data-category="생활·도구" aria-pressed="false"><svg aria-hidden="true"><use href="#i-life"/></svg>생활·도구</button>
+          <button type="button" data-category="무리·사회" aria-pressed="false"><svg aria-hidden="true"><use href="#i-people"/></svg>무리·사회</button>
+          <button type="button" data-category="패턴·성장" aria-pressed="false"><svg aria-hidden="true"><use href="#i-pattern"/></svg>패턴·성장</button>
+          <button type="button" data-category="우주·물리" aria-pressed="false"><svg aria-hidden="true"><use href="#i-space"/></svg>우주·물리</button>
+          <button type="button" data-category="생태·순환" aria-pressed="false"><svg aria-hidden="true"><use href="#i-leaf"/></svg>생태·순환</button>
+        </div>
+        <div class="display-options" role="group" aria-label="목록 보기 방식">
+          <button type="button" aria-label="카드형 보기" data-mode="grid" aria-pressed="true"><svg aria-hidden="true"><use href="#i-all"/></svg></button>
+          <button type="button" aria-label="목록형 보기" data-mode="list" aria-pressed="false"><svg aria-hidden="true"><use href="#i-list"/></svg></button>
+        </div>
+      </div>
+      <div class="tool-grid">
+        <article class="tool-card" data-category="우주·물리" data-keywords="진화 탈것 자동차 서킷 트랙 레이스 경주 랩 원메이크 튜닝 세대 3D 레이싱 라인 용인 인제 영암 태백 BMW HMG 포천 몬차 실버스톤 스파 고도 경사 elevation monza silverstone spa circuit racing vehicle">
+          <div class="photo"><img src="assets/photos/evolving_vehicles_2.webp" width="754" height="240" loading="lazy" decoding="async" alt=""></div>
+          <div class="card-body">
+            <div class="card-meta"><svg aria-hidden="true"><use href="#i-space"/></svg>우주·물리</div>
+            <h3>진화하는 탈것 2</h3>
+            <p>서킷을 골라 레이스를 열고, 한정된 예산으로 가장 빠른 튜닝을 찾아보세요.</p>
+            <div class="card-tags" hidden><span>3D 레이싱 라인</span><span>원메이크 튜닝 진화</span></div>
+            <div class="card-links">
+              <a class="try-link" href="evolving_vehicles_2/evolving_vehicles_2.html"><span class="sr-only">진화하는 탈것 2 시작하기</span><svg aria-hidden="true"><use href="#i-up"/></svg></a>
+              <a href="evolving_vehicles_2/evolving_vehicles_2_doc.html"><svg aria-hidden="true"><use href="#i-book"/></svg>사용법<span class="sr-only"> — 진화하는 탈것 2</span></a>
+            </div>
+          </div>
+          <button class="save" type="button" aria-label="진화하는 탈것 2 즐겨찾기" aria-pressed="false" hidden><svg aria-hidden="true"><use href="#i-bookmark"/></svg></button>
+        </article>
+        <article class="tool-card" data-category="우주·물리" data-keywords="잉크 유체 층류 확산 가역성 ink mixing couette 매듭 꽃 레이스 리본 팔레트 잉크" data-updated>
+          <div class="photo"><img src="assets/photos/ink_time_machine.webp" width="754" height="240" loading="lazy" decoding="async" alt=""></div>
+          <div class="card-body">
+            <div class="card-meta"><svg aria-hidden="true"><use href="#i-space"/></svg>우주·물리<span class="updated">UPDATE</span></div>
+            <h3>잉크 타임머신</h3>
+            <p>나만의 색으로 매듭과 리본을 만들고, 섞인 잉크를 거꾸로 풀어 보세요.</p>
+            <div class="card-tags" hidden><span>그림 그리기</span><span>되돌리기 실험</span></div>
+            <div class="card-links">
+              <a class="try-link" href="ink_time_machine/ink_time_machine.html"><span class="sr-only">잉크 타임머신 시작하기</span><svg aria-hidden="true"><use href="#i-up"/></svg></a>
+              <a href="ink_time_machine/ink_time_machine_doc.html"><svg aria-hidden="true"><use href="#i-book"/></svg>사용법<span class="sr-only"> — 잉크 타임머신</span></a>
+            </div>
+          </div>
+          <button class="save" type="button" aria-label="잉크 타임머신 즐겨찾기" aria-pressed="false" hidden><svg aria-hidden="true"><use href="#i-bookmark"/></svg></button>
+        </article>
+        <article class="tool-card" data-category="생태·순환" data-keywords="산호초 물고기 청소 놀래기 협력 평판 시장 생태 reef cleaner fish market">
+          <div class="photo"><img src="assets/photos/reef_market.webp" width="754" height="240" loading="lazy" decoding="async" alt=""></div>
+          <div class="card-body">
+            <div class="card-meta"><svg aria-hidden="true"><use href="#i-leaf"/></svg>생태·순환</div>
+            <h3>산호초 청소 가게</h3>
+            <p>손님 물고기의 이동과 관찰 조건을 바꾸고, 청소 가게의 서비스와 선택이 달라지는 과정을 살펴봅니다.</p>
+            <div class="card-tags" hidden><span>산호와 시야</span><span>기억과 선택</span></div>
+            <div class="card-links">
+              <a class="try-link" href="reef_market/reef_market.html"><span class="sr-only">산호초 청소 가게 시작하기</span><svg aria-hidden="true"><use href="#i-up"/></svg></a>
+              <a href="reef_market/reef_market_doc.html"><svg aria-hidden="true"><use href="#i-book"/></svg>사용법<span class="sr-only"> — 산호초 청소 가게</span></a>
+            </div>
+          </div>
+          <button class="save" type="button" aria-label="산호초 청소 가게 즐겨찾기" aria-pressed="false" hidden><svg aria-hidden="true"><use href="#i-bookmark"/></svg></button>
+        </article>
+        <article class="tool-card" data-category="무리·사회" data-keywords="보물 탐색 발견 공유 협력 집단 지성 treasure exploration exploitation 원정 지도 번호 자동 생성" data-updated>
+          <div class="photo"><img src="assets/photos/treasure_lab.webp" width="754" height="240" loading="lazy" decoding="async" alt=""></div>
+          <div class="card-body">
+            <div class="card-meta"><svg aria-hidden="true"><use href="#i-people"/></svg>무리·사회<span class="updated">UPDATE</span></div>
+            <h3>보물지도 연구소</h3>
+            <p>지도 번호로 새 원정을 열고, 강과 고개를 지나는 탐사대의 경로를 비교해 보세요.</p>
+            <div class="card-tags" hidden><span>지형과 보급</span><span>공유 시점</span></div>
+            <div class="card-links">
+              <a class="try-link" href="treasure_lab/treasure_lab.html"><span class="sr-only">보물지도 연구소 시작하기</span><svg aria-hidden="true"><use href="#i-up"/></svg></a>
+              <a href="treasure_lab/treasure_lab_doc.html"><svg aria-hidden="true"><use href="#i-book"/></svg>사용법<span class="sr-only"> — 보물지도 연구소</span></a>
+            </div>
+          </div>
+          <button class="save" type="button" aria-label="보물지도 연구소 즐겨찾기" aria-pressed="false" hidden><svg aria-hidden="true"><use href="#i-bookmark"/></svg></button>
+        </article>
+        <article class="tool-card" data-category="우주·물리" data-keywords="블랙홀 중력 gravity 위성 궤도 발사 위성 궤도 야간 별" data-updated>
+          <div class="photo"><img src="assets/photos/gravity_simulator.webp" width="754" height="240" loading="lazy" decoding="async" alt=""></div>
+          <div class="card-body">
+            <div class="card-meta"><svg aria-hidden="true"><use href="#i-space"/></svg>우주·물리<span class="updated">UPDATE</span></div>
+            <h3>중력과 위성의 궤도</h3>
+            <p>위성의 속도와 방향을 바꿔 밤하늘에 여러 겹의 궤도를 그려 보세요.</p>
+            <div class="card-tags" hidden><span>중력</span><span>궤도 비교</span></div>
+            <div class="card-links">
+              <a class="try-link" href="gravity_simulator/gravity_simulator.html"><span class="sr-only">중력과 위성의 궤도 시작하기</span><svg aria-hidden="true"><use href="#i-up"/></svg></a>
+              <a href="gravity_simulator/gravity_simulator_doc.html"><svg aria-hidden="true"><use href="#i-book"/></svg>사용법<span class="sr-only"> — 중력과 위성의 궤도</span></a>
+              <a href="https://prozac0401.tistory.com/43" target="_blank" rel="noopener noreferrer">관련 글<span class="sr-only"> — 중력과 위성의 궤도 (새 탭)</span></a>
+            </div>
+          </div>
+          <button class="save" type="button" aria-label="중력과 위성의 궤도 즐겨찾기" aria-pressed="false" hidden><svg aria-hidden="true"><use href="#i-bookmark"/></svg></button>
+        </article>
+        <article class="tool-card" data-category="우주·물리" data-keywords="구조물 오제틱 포아송 회전 판 힌지 접힘 격자 벌집 갈매기 절개 키리가미 auxetic material rotating squares kirigami 복합 기구 아이리스 회전 가위 꽃잎" data-updated>
+          <div class="photo"><img src="assets/photos/auxetic_workshop.webp" width="754" height="240" loading="lazy" decoding="async" alt=""></div>
+          <div class="card-body">
+            <div class="card-meta"><svg aria-hidden="true"><use href="#i-space"/></svg>우주·물리<span class="updated">UPDATE</span></div>
+            <h3>늘리면 넓어지는 구조물</h3>
+            <p>꽃잎과 가위식 고리 등 11가지 구조를 펼쳐 관절이 그리는 경로를 따라가 보세요.</p>
+            <div class="card-tags" hidden><span>11개 예제</span><span>펼침 비교</span></div>
+            <div class="card-links">
+              <a class="try-link" href="auxetic_workshop/auxetic_workshop.html"><span class="sr-only">늘리면 넓어지는 구조물 시작하기</span><svg aria-hidden="true"><use href="#i-up"/></svg></a>
+              <a href="auxetic_workshop/auxetic_workshop_doc.html"><svg aria-hidden="true"><use href="#i-book"/></svg>사용법<span class="sr-only"> — 늘리면 넓어지는 구조물</span></a>
+            </div>
+          </div>
+          <button class="save" type="button" aria-label="늘리면 넓어지는 구조물 즐겨찾기" aria-pressed="false" hidden><svg aria-hidden="true"><use href="#i-bookmark"/></svg></button>
+        </article>
+        <article class="tool-card" data-category="우주·물리" data-keywords="소리 음향 파동 위상 간섭 회절 sound wave maze 방 미로 회랑 반사경 파동 지도" data-updated>
+          <div class="photo"><img src="assets/photos/sound_maze.webp" width="754" height="240" loading="lazy" decoding="async" alt=""></div>
+          <div class="card-body">
+            <div class="card-meta"><svg aria-hidden="true"><use href="#i-space"/></svg>우주·물리<span class="updated">UPDATE</span></div>
+            <h3>소리 미로</h3>
+            <p>미로와 음원을 바꿔 가며 파동이 커지는 곳과 조용해지는 곳을 탐색하세요.</p>
+            <div class="card-tags" hidden><span>파동 간섭</span><span>미로 만들기</span></div>
+            <div class="card-links">
+              <a class="try-link" href="sound_maze/sound_maze.html"><span class="sr-only">소리 미로 시작하기</span><svg aria-hidden="true"><use href="#i-up"/></svg></a>
+              <a href="sound_maze/sound_maze_doc.html"><svg aria-hidden="true"><use href="#i-book"/></svg>사용법<span class="sr-only"> — 소리 미로</span></a>
+            </div>
+          </div>
+          <button class="save" type="button" aria-label="소리 미로 즐겨찾기" aria-pressed="false" hidden><svg aria-hidden="true"><use href="#i-bookmark"/></svg></button>
+        </article>
+        <article class="tool-card" data-category="패턴·성장" data-keywords="프랙탈 나무 fractal l-system grow 눈꽃 dragon curve 프랙털 매개변수 색상 대칭" data-updated>
+          <div class="photo"><img src="assets/photos/fractal_tree_simulator.webp" width="754" height="240" loading="lazy" decoding="async" alt=""></div>
+          <div class="card-body">
+            <div class="card-meta"><svg aria-hidden="true"><use href="#i-pattern"/></svg>패턴·성장<span class="updated">UPDATE</span></div>
+            <h3>반복해서 만드는 나무와 무늬</h3>
+            <p>가지가 뻗는 규칙과 색을 조합해 대칭 무늬를 만들고 그림으로 저장하세요.</p>
+            <div class="card-tags" hidden><span>L-System</span><span>프랙탈</span></div>
+            <div class="card-links">
+              <a class="try-link" href="fractal_tree_simulator/fractal_tree_simulator.html"><span class="sr-only">반복해서 만드는 나무와 무늬 시작하기</span><svg aria-hidden="true"><use href="#i-up"/></svg></a>
+              <a href="fractal_tree_simulator/fractal_tree_simulator_doc.html"><svg aria-hidden="true"><use href="#i-book"/></svg>사용법<span class="sr-only"> — 반복해서 만드는 나무와 무늬</span></a>
+            </div>
+          </div>
+          <button class="save" type="button" aria-label="반복해서 만드는 나무와 무늬 즐겨찾기" aria-pressed="false" hidden><svg aria-hidden="true"><use href="#i-bookmark"/></svg></button>
+        </article>
+        <article class="tool-card" data-category="생활·도구" data-keywords="주말 토요일 선택 이야기 무료함 몰입 접근성 이동 제약 경험 saturday interactive story">
+          <div class="photo"><img src="assets/photos/stopped_saturday.webp" width="754" height="240" loading="lazy" decoding="async" alt=""></div>
+          <div class="card-body">
+            <div class="card-meta"><svg aria-hidden="true"><use href="#i-life"/></svg>생활·도구</div>
+            <h3>멈춘 토요일</h3>
+            <p>깁스를 하고 처음 맞는 주말. 열두 번의 선택에 따라 시간과 몸의 상태가 달라지는 하루를 경험해보세요.</p>
+            <div class="card-tags" hidden><span>선택형 이야기</span><span>일상의 발견</span></div>
+            <div class="card-links">
+              <a class="try-link" href="stopped_saturday/stopped_saturday.html"><span class="sr-only">멈춘 토요일 시작하기</span><svg aria-hidden="true"><use href="#i-up"/></svg></a>
+              <a href="stopped_saturday/stopped_saturday_doc.html"><svg aria-hidden="true"><use href="#i-book"/></svg>사용법<span class="sr-only"> — 멈춘 토요일</span></a>
+            </div>
+          </div>
+          <button class="save" type="button" aria-label="멈춘 토요일 즐겨찾기" aria-pressed="false" hidden><svg aria-hidden="true"><use href="#i-bookmark"/></svg></button>
+        </article>
+        <article class="tool-card" data-category="우주·물리" data-keywords="드리프트 진화 순정 후륜 원메이크 조향 가속 제동 슬립각 수프라 M2 GR86 drift rwd evolution">
+          <div class="photo"><img src="assets/photos/evolving_drift.webp" width="754" height="240" loading="lazy" decoding="async" alt=""></div>
+          <div class="card-body">
+            <div class="card-meta"><svg aria-hidden="true"><use href="#i-space"/></svg>우주·물리</div>
+            <h3>진화하는 드리프트</h3>
+            <p>코너에 진입하는 각도와 속도를 조절해 드리프트 주행을 비교해 보세요.</p>
+            <div class="card-tags" hidden><span>운전 조작 진화</span><span>실대회 구간 재구성</span></div>
+            <div class="card-links">
+              <a class="try-link" href="evolving_drift/evolving_drift.html"><span class="sr-only">진화하는 드리프트 시작하기</span><svg aria-hidden="true"><use href="#i-up"/></svg></a>
+              <a href="evolving_drift/evolving_drift_doc.html"><svg aria-hidden="true"><use href="#i-book"/></svg>사용법<span class="sr-only"> — 진화하는 드리프트</span></a>
+            </div>
+          </div>
+          <button class="save" type="button" aria-label="진화하는 드리프트 즐겨찾기" aria-pressed="false" hidden><svg aria-hidden="true"><use href="#i-bookmark"/></svg></button>
+        </article>
+        <article class="tool-card" data-category="생활·도구" data-keywords="주말 계획표 시즌2 주말시즌계획표2 주말시즌 계획표2 생활 시뮬레이션 연휴 일년 취미 돌봄 카드 월말 weekend season life">
+          <div class="photo"><img src="assets/photos/weekend_season2.webp" width="754" height="240" loading="lazy" decoding="async" alt=""></div>
+          <div class="card-body">
+            <div class="card-meta"><svg aria-hidden="true"><use href="#i-life"/></svg>생활·도구</div>
+            <h3>주말 계획표 시즌2</h3>
+            <p>다른 사람의 삶에서 주말을 계획하고, 작은 선택이 쌓인 한 해를 돌아보세요.</p>
+            <div class="card-tags" hidden><span>다른 이의 삶</span><span>자동진행과 선택</span></div>
+            <div class="card-links">
+              <a class="try-link" href="weekend_season2/index.html"><span class="sr-only">주말 계획표 시즌2 시작하기</span><svg aria-hidden="true"><use href="#i-up"/></svg></a>
+              <a href="weekend_season2/weekend_season2_doc.html"><svg aria-hidden="true"><use href="#i-book"/></svg>사용법<span class="sr-only"> — 주말 계획표 시즌2</span></a>
+            </div>
+          </div>
+          <button class="save" type="button" aria-label="주말 계획표 시즌2 즐겨찾기" aria-pressed="false" hidden><svg aria-hidden="true"><use href="#i-bookmark"/></svg></button>
+        </article>
+        <article class="tool-card" data-category="패턴·성장" data-keywords="루틴봇 집으로 가는 코드 프로그래밍 코딩 퍼즐 로봇 명령 반복 조건 함수 협동 상자 배송 routine bot programming puzzle">
+          <div class="photo"><img src="assets/photos/routine_bot.webp" width="754" height="240" loading="lazy" decoding="async" alt=""></div>
+          <div class="card-body">
+            <div class="card-meta"><svg aria-hidden="true"><use href="#i-pattern"/></svg>패턴·성장</div>
+            <h3>루틴봇: 집으로 가는 코드</h3>
+            <p>명령 블록을 조합해 로봇에게 상자를 배달하고 집으로 돌아오는 법을 알려 주세요.</p>
+            <div class="card-tags" hidden><span>명령 블록 퍼즐</span><span>협동 · 상자 배송</span></div>
+            <div class="card-links">
+              <a class="try-link" href="routine_bot/routine_bot.html"><span class="sr-only">루틴봇: 집으로 가는 코드 시작하기</span><svg aria-hidden="true"><use href="#i-up"/></svg></a>
+              <a href="routine_bot/routine_bot_doc.html"><svg aria-hidden="true"><use href="#i-book"/></svg>사용법<span class="sr-only"> — 루틴봇: 집으로 가는 코드</span></a>
+            </div>
+          </div>
+          <button class="save" type="button" aria-label="루틴봇: 집으로 가는 코드 즐겨찾기" aria-pressed="false" hidden><svg aria-hidden="true"><use href="#i-bookmark"/></svg></button>
+        </article>
+        <article class="tool-card" data-category="무리·사회" data-keywords="도로 교통 혼잡 지름길 브라에스 역설 braess traffic congestion">
+          <div class="photo"><img src="assets/photos/braess_city.webp" width="754" height="240" loading="lazy" decoding="async" alt=""></div>
+          <div class="card-body">
+            <div class="card-meta"><svg aria-hidden="true"><use href="#i-people"/></svg>무리·사회</div>
+            <h3>지름길을 닫아라</h3>
+            <p>도로를 열고 닫으며, 각자의 빠른 선택이 도시 전체의 통근 시간을 어떻게 바꾸는지 비교합니다.</p>
+            <div class="card-tags" hidden><span>도로 편집</span><span>통근 시간 비교</span></div>
+            <div class="card-links">
+              <a class="try-link" href="braess_city/braess_city.html"><span class="sr-only">지름길을 닫아라 시작하기</span><svg aria-hidden="true"><use href="#i-up"/></svg></a>
+              <a href="braess_city/braess_city_doc.html"><svg aria-hidden="true"><use href="#i-book"/></svg>사용법<span class="sr-only"> — 지름길을 닫아라</span></a>
+            </div>
+          </div>
+          <button class="save" type="button" aria-label="지름길을 닫아라 즐겨찾기" aria-pressed="false" hidden><svg aria-hidden="true"><use href="#i-bookmark"/></svg></button>
+        </article>
+        <article class="tool-card" data-category="생태·순환" data-keywords="미생물 균 협력 생산 배양 접시 심슨 역설 simpson microbial cooperation">
+          <div class="photo"><img src="assets/photos/microbial_commons.webp" width="754" height="240" loading="lazy" decoding="async" alt=""></div>
+          <div class="card-body">
+            <div class="card-meta"><svg aria-hidden="true"><use href="#i-leaf"/></svg>생태·순환</div>
+            <h3>배양접시의 배신자</h3>
+            <p>접시를 나누고 균을 옮기며, 각 접시와 전체에서 협력균의 비율이 어떻게 달라지는지 살펴봅니다.</p>
+            <div class="card-tags" hidden><span>접시 나누기</span><span>부분과 전체</span></div>
+            <div class="card-links">
+              <a class="try-link" href="microbial_commons/microbial_commons.html"><span class="sr-only">배양접시의 배신자 시작하기</span><svg aria-hidden="true"><use href="#i-up"/></svg></a>
+              <a href="microbial_commons/microbial_commons_doc.html"><svg aria-hidden="true"><use href="#i-book"/></svg>사용법<span class="sr-only"> — 배양접시의 배신자</span></a>
+            </div>
+          </div>
+          <button class="save" type="button" aria-label="배양접시의 배신자 즐겨찾기" aria-pressed="false" hidden><svg aria-hidden="true"><use href="#i-bookmark"/></svg></button>
+        </article>
+        <article class="tool-card" data-category="무리·사회" data-keywords="음악 인기 곡 평행 우주 추천 순위 사회 영향 musiclab cultural market">
+          <div class="photo"><img src="assets/photos/music_worlds.webp" width="754" height="240" loading="lazy" decoding="async" alt=""></div>
+          <div class="card-body">
+            <div class="card-meta"><svg aria-hidden="true"><use href="#i-people"/></svg>무리·사회</div>
+            <h3>인기곡의 평행우주</h3>
+            <p>같은 곡으로 여러 음악 시장을 시작하고, 인기 정보와 추천 노출이 서로 다른 성공을 만드는지 비교합니다.</p>
+            <div class="card-tags" hidden><span>추천 유무 비교</span><span>인기와 우연</span></div>
+            <div class="card-links">
+              <a class="try-link" href="music_worlds/music_worlds.html"><span class="sr-only">인기곡의 평행우주 시작하기</span><svg aria-hidden="true"><use href="#i-up"/></svg></a>
+              <a href="music_worlds/music_worlds_doc.html"><svg aria-hidden="true"><use href="#i-book"/></svg>사용법<span class="sr-only"> — 인기곡의 평행우주</span></a>
+            </div>
+          </div>
+          <button class="save" type="button" aria-label="인기곡의 평행우주 즐겨찾기" aria-pressed="false" hidden><svg aria-hidden="true"><use href="#i-bookmark"/></svg></button>
+        </article>
+        <article class="tool-card" data-category="무리·사회" data-keywords="정보 연쇄 선택 줄 정답 군중 힌트 추리 information cascade bayes">
+          <div class="photo"><img src="assets/photos/information_cascade.webp" width="754" height="240" loading="lazy" decoding="async" alt=""></div>
+          <div class="card-body">
+            <div class="card-meta"><svg aria-hidden="true"><use href="#i-people"/></svg>무리·사회</div>
+            <h3>줄 선 쪽이 정답일까?</h3>
+            <p>나만의 힌트와 앞사람의 선택으로 답을 고른 뒤, 숨은 정보를 공개하고 순서를 바꿔 다시 실험합니다.</p>
+            <div class="card-tags" hidden><span>직접 추리</span><span>숨은 힌트 공개</span></div>
+            <div class="card-links">
+              <a class="try-link" href="information_cascade/information_cascade.html"><span class="sr-only">줄 선 쪽이 정답일까? 시작하기</span><svg aria-hidden="true"><use href="#i-up"/></svg></a>
+              <a href="information_cascade/information_cascade_doc.html"><svg aria-hidden="true"><use href="#i-book"/></svg>사용법<span class="sr-only"> — 줄 선 쪽이 정답일까?</span></a>
+            </div>
+          </div>
+          <button class="save" type="button" aria-label="줄 선 쪽이 정답일까? 즐겨찾기" aria-pressed="false" hidden><svg aria-hidden="true"><use href="#i-bookmark"/></svg></button>
+        </article>
+        <article class="tool-card" data-category="우주·물리" data-keywords="그림자 조각 입체 투영 실루엣 복셀 shadow sculpture voxel">
+          <div class="photo"><img src="assets/photos/shadow_sculpture.webp" width="754" height="240" loading="lazy" decoding="async" alt=""></div>
+          <div class="card-body">
+            <div class="card-meta"><svg aria-hidden="true"><use href="#i-space"/></svg>우주·물리</div>
+            <h3>그림자 조각 공방</h3>
+            <p>두 방향의 그림자를 맞추고, 같은 그림자를 남기는 더 작은 조각을 만듭니다.</p>
+            <div class="card-tags" hidden><span>입체 조각</span><span>그림자 퍼즐</span></div>
+            <div class="card-links">
+              <a class="try-link" href="shadow_sculpture/shadow_sculpture.html"><span class="sr-only">그림자 조각 공방 시작하기</span><svg aria-hidden="true"><use href="#i-up"/></svg></a>
+              <a href="shadow_sculpture/shadow_sculpture_doc.html"><svg aria-hidden="true"><use href="#i-book"/></svg>사용법<span class="sr-only"> — 그림자 조각 공방</span></a>
+            </div>
+          </div>
+          <button class="save" type="button" aria-label="그림자 조각 공방 즐겨찾기" aria-pressed="false" hidden><svg aria-hidden="true"><use href="#i-bookmark"/></svg></button>
+        </article>
+        <article class="tool-card" data-category="생활·도구" data-keywords="카메라 사진 프로펠러 롤링 셔터 센서 촬영 rolling shutter camera">
+          <div class="photo"><img src="assets/photos/rolling_shutter.webp" width="754" height="240" loading="lazy" decoding="async" alt=""></div>
+          <div class="card-body">
+            <div class="card-meta"><svg aria-hidden="true"><use href="#i-life"/></svg>생활·도구</div>
+            <h3>이상한 카메라</h3>
+            <p>줄마다 다른 순간을 찍는 카메라로, 휘어진 사진의 촬영 조건을 찾아봅니다.</p>
+            <div class="card-tags" hidden><span>시간차 촬영</span><span>사진 재현</span></div>
+            <div class="card-links">
+              <a class="try-link" href="rolling_shutter/rolling_shutter.html"><span class="sr-only">이상한 카메라 시작하기</span><svg aria-hidden="true"><use href="#i-up"/></svg></a>
+              <a href="rolling_shutter/rolling_shutter_doc.html"><svg aria-hidden="true"><use href="#i-book"/></svg>사용법<span class="sr-only"> — 이상한 카메라</span></a>
+            </div>
+          </div>
+          <button class="save" type="button" aria-label="이상한 카메라 즐겨찾기" aria-pressed="false" hidden><svg aria-hidden="true"><use href="#i-bookmark"/></svg></button>
+        </article>
+        <article class="tool-card" data-category="패턴·성장" data-keywords="진화 탈것 자동차 바퀴 유전 알고리즘 돌연변이 evolution vehicle genetic">
+          <div class="photo"><img src="assets/photos/evolving_vehicles.webp" width="754" height="240" loading="lazy" decoding="async" alt=""></div>
+          <div class="card-body">
+            <div class="card-meta"><svg aria-hidden="true"><use href="#i-pattern"/></svg>패턴·성장</div>
+            <h3>진화하는 탈것</h3>
+            <p>코스를 달리는 탈것을 선발하고, 다음 세대의 모양과 주행을 비교합니다.</p>
+            <div class="card-tags" hidden><span>세대별 경주</span><span>코스 그리기</span></div>
+            <div class="card-links">
+              <a class="try-link" href="evolving_vehicles/evolving_vehicles.html"><span class="sr-only">진화하는 탈것 시작하기</span><svg aria-hidden="true"><use href="#i-up"/></svg></a>
+              <a href="evolving_vehicles/evolving_vehicles_doc.html"><svg aria-hidden="true"><use href="#i-book"/></svg>사용법<span class="sr-only"> — 진화하는 탈것</span></a>
+            </div>
+          </div>
+          <button class="save" type="button" aria-label="진화하는 탈것 즐겨찾기" aria-pressed="false" hidden><svg aria-hidden="true"><use href="#i-bookmark"/></svg></button>
+        </article>
+        <article class="tool-card" data-category="생활·도구" data-keywords="주말 일정 휴식 계획 회복 weekend planner 2026">
+          <div class="photo"><img src="assets/photos/weekend_recovery_simulator.webp" width="754" height="240" loading="lazy" decoding="async" alt=""></div>
+          <div class="card-body">
+            <div class="card-meta"><svg aria-hidden="true"><use href="#i-life"/></svg>생활·도구</div>
+            <h3>주말 회복 플래너</h3>
+            <p>활동과 쉬는 시간을 배치하고, 주말 계획의 여유를 비교합니다.</p>
+            <div class="card-tags" hidden><span>일정 배치</span><span>추천 미리보기</span></div>
+            <div class="card-links">
+              <a class="try-link" href="weekend_recovery_simulator/weekend_recovery_simulator.html"><span class="sr-only">주말 회복 플래너 시작하기</span><svg aria-hidden="true"><use href="#i-up"/></svg></a>
+              <a href="weekend_recovery_simulator/weekend_recovery_simulator_doc.html"><svg aria-hidden="true"><use href="#i-book"/></svg>사용법<span class="sr-only"> — 주말 회복 플래너</span></a>
+            </div>
+          </div>
+          <button class="save" type="button" aria-label="주말 회복 플래너 즐겨찾기" aria-pressed="false" hidden><svg aria-hidden="true"><use href="#i-bookmark"/></svg></button>
+        </article>
+        <article class="tool-card" data-category="생활·도구" data-keywords="qr 큐알 코드 주소 링크 텍스트 저장">
+          <div class="photo"><img src="assets/photos/qr_generator.webp" width="754" height="240" loading="lazy" decoding="async" alt=""></div>
+          <div class="card-body">
+            <div class="card-meta"><svg aria-hidden="true"><use href="#i-life"/></svg>생활·도구</div>
+            <h3>QR 코드 만들기</h3>
+            <p>글이나 웹주소를 휴대전화로 읽을 수 있는 QR 그림으로 저장합니다.</p>
+            <div class="card-tags" hidden><span>글·웹주소</span><span>PNG 저장</span></div>
+            <div class="card-links">
+              <a class="try-link" href="qr_generator/qr_generator.html"><span class="sr-only">QR 코드 만들기 시작하기</span><svg aria-hidden="true"><use href="#i-up"/></svg></a>
+              <a href="qr_generator/qr_generator_doc.html"><svg aria-hidden="true"><use href="#i-book"/></svg>사용법<span class="sr-only"> — QR 코드 만들기</span></a>
+            </div>
+          </div>
+          <button class="save" type="button" aria-label="QR 코드 만들기 즐겨찾기" aria-pressed="false" hidden><svg aria-hidden="true"><use href="#i-bookmark"/></svg></button>
+        </article>
+        <article class="tool-card" data-category="패턴·성장" data-keywords="생명 게임 conway game life 셀 세포 격자 blinker">
+          <div class="photo"><img src="assets/photos/conway-game-of-life.webp" width="754" height="240" loading="lazy" decoding="async" alt=""></div>
+          <div class="card-body">
+            <div class="card-meta"><svg aria-hidden="true"><use href="#i-pattern"/></svg>패턴·성장</div>
+            <h3>생명 게임</h3>
+            <p>칸 세 개부터 시작해, 단순한 이웃 규칙이 만드는 무늬를 관찰합니다.</p>
+            <div class="card-tags" hidden><span>격자 규칙</span><span>세대 변화</span></div>
+            <div class="card-links">
+              <a class="try-link" href="conway-game-of-life/conway-game-of-life.html"><span class="sr-only">생명 게임 시작하기</span><svg aria-hidden="true"><use href="#i-up"/></svg></a>
+              <a href="conway-game-of-life/conway-game-of-life_doc.html"><svg aria-hidden="true"><use href="#i-book"/></svg>사용법<span class="sr-only"> — 생명 게임</span></a>
+              <a href="https://prozac0401.tistory.com/16" target="_blank" rel="noopener noreferrer">관련 글<span class="sr-only"> — 생명 게임 (새 탭)</span></a>
+            </div>
+          </div>
+          <button class="save" type="button" aria-label="생명 게임 즐겨찾기" aria-pressed="false" hidden><svg aria-hidden="true"><use href="#i-bookmark"/></svg></button>
+        </article>
+        <article class="tool-card" data-category="무리·사회" data-keywords="개미 길 찾기 aco 군집 최적화 도시 경로 페로몬">
+          <div class="photo"><img src="assets/photos/aco_simulator.webp" width="754" height="240" loading="lazy" decoding="async" alt=""></div>
+          <div class="card-body">
+            <div class="card-meta"><svg aria-hidden="true"><use href="#i-people"/></svg>무리·사회</div>
+            <h3>개미의 길 찾기</h3>
+            <p>도시를 잇는 길을 반복해서 탐색하며, 지금까지 찾은 가장 짧은 길을 봅니다.</p>
+            <div class="card-tags" hidden><span>ACO</span><span>경로 탐색</span></div>
+            <div class="card-links">
+              <a class="try-link" href="aco_simulator/aco_simulator.html"><span class="sr-only">개미의 길 찾기 시작하기</span><svg aria-hidden="true"><use href="#i-up"/></svg></a>
+              <a href="aco_simulator/aco_simulator_doc.html"><svg aria-hidden="true"><use href="#i-book"/></svg>사용법<span class="sr-only"> — 개미의 길 찾기</span></a>
+              <a href="https://prozac0401.tistory.com/37" target="_blank" rel="noopener noreferrer">관련 글<span class="sr-only"> — 개미의 길 찾기 (새 탭)</span></a>
+            </div>
+          </div>
+          <button class="save" type="button" aria-label="개미의 길 찾기 즐겨찾기" aria-pressed="false" hidden><svg aria-hidden="true"><use href="#i-bookmark"/></svg></button>
+        </article>
+        <article class="tool-card" data-category="무리·사회" data-keywords="새 떼 새떼 보이드 boids 분리 정렬 응집 무리">
+          <div class="photo"><img src="assets/photos/boids_simulation.webp" width="754" height="240" loading="lazy" decoding="async" alt=""></div>
+          <div class="card-body">
+            <div class="card-meta"><svg aria-hidden="true"><use href="#i-people"/></svg>무리·사회</div>
+            <h3>새 떼의 움직임</h3>
+            <p>피하기, 방향 맞추기, 모이기의 강도를 바꿔 무리의 움직임을 비교합니다.</p>
+            <div class="card-tags" hidden><span>Boids</span><span>세 가지 규칙</span></div>
+            <div class="card-links">
+              <a class="try-link" href="boids_simulation/boids_simulation.html"><span class="sr-only">새 떼의 움직임 시작하기</span><svg aria-hidden="true"><use href="#i-up"/></svg></a>
+              <a href="boids_simulation/boids_simulation_doc.html"><svg aria-hidden="true"><use href="#i-book"/></svg>사용법<span class="sr-only"> — 새 떼의 움직임</span></a>
+              <a href="https://prozac0401.tistory.com/34" target="_blank" rel="noopener noreferrer">관련 글<span class="sr-only"> — 새 떼의 움직임 (새 탭)</span></a>
+            </div>
+          </div>
+          <button class="save" type="button" aria-label="새 떼의 움직임 즐겨찾기" aria-pressed="false" hidden><svg aria-hidden="true"><use href="#i-bookmark"/></svg></button>
+        </article>
+        <article class="tool-card" data-category="우주·물리" data-keywords="행성 우주 천체 cosmic 별 클릭">
+          <div class="photo"><img src="assets/photos/cosmic-simulator-single-div.webp" width="754" height="240" loading="lazy" decoding="async" alt=""></div>
+          <div class="card-body">
+            <div class="card-meta"><svg aria-hidden="true"><use href="#i-space"/></svg>우주·물리</div>
+            <h3>클릭으로 만드는 우주</h3>
+            <p>빈 공간에 천체를 만들고, 서로 움직이고 합쳐지는 모습을 관찰합니다.</p>
+            <div class="card-tags" hidden><span>천체 생성</span><span>움직임 관찰</span></div>
+            <div class="card-links">
+              <a class="try-link" href="cosmic-simulator-single-div/cosmic-simulator-single-div.html"><span class="sr-only">클릭으로 만드는 우주 시작하기</span><svg aria-hidden="true"><use href="#i-up"/></svg></a>
+              <a href="cosmic-simulator-single-div/cosmic-simulator-single-div_doc.html"><svg aria-hidden="true"><use href="#i-book"/></svg>사용법<span class="sr-only"> — 클릭으로 만드는 우주</span></a>
+              <a href="https://prozac0401.tistory.com/56" target="_blank" rel="noopener noreferrer">관련 글<span class="sr-only"> — 클릭으로 만드는 우주 (새 탭)</span></a>
+            </div>
+          </div>
+          <button class="save" type="button" aria-label="클릭으로 만드는 우주 즐겨찾기" aria-pressed="false" hidden><svg aria-hidden="true"><use href="#i-bookmark"/></svg></button>
+        </article>
+        <article class="tool-card" data-category="패턴·성장" data-keywords="랭턴 랭톤 랑톤 langton 개미 격자 고속도로">
+          <div class="photo"><img src="assets/photos/langtons_ant_simulator.webp" width="754" height="240" loading="lazy" decoding="async" alt=""></div>
+          <div class="card-body">
+            <div class="card-meta"><svg aria-hidden="true"><use href="#i-pattern"/></svg>패턴·성장</div>
+            <h3>랭턴의 개미</h3>
+            <p>흰 칸과 검은 칸에서 방향을 바꾸는 개미가 남기는 무늬를 따라갑니다.</p>
+            <div class="card-tags" hidden><span>두 가지 규칙</span><span>반복 무늬</span></div>
+            <div class="card-links">
+              <a class="try-link" href="langtons_ant_simulator/langtons_ant_simulator.html"><span class="sr-only">랭턴의 개미 시작하기</span><svg aria-hidden="true"><use href="#i-up"/></svg></a>
+              <a href="langtons_ant_simulator/langtons_ant_simulator_doc.html"><svg aria-hidden="true"><use href="#i-book"/></svg>사용법<span class="sr-only"> — 랭턴의 개미</span></a>
+              <a href="https://prozac0401.tistory.com/35" target="_blank" rel="noopener noreferrer">관련 글<span class="sr-only"> — 랭턴의 개미 (새 탭)</span></a>
+            </div>
+          </div>
+          <button class="save" type="button" aria-label="랭턴의 개미 즐겨찾기" aria-pressed="false" hidden><svg aria-hidden="true"><use href="#i-bookmark"/></svg></button>
+        </article>
+        <article class="tool-card" data-category="패턴·성장" data-keywords="울람 ulam 소수 수학 숫자 나선 spiral">
+          <div class="photo"><img src="assets/photos/ulam_spiral.webp" width="754" height="240" loading="lazy" decoding="async" alt=""></div>
+          <div class="card-body">
+            <div class="card-meta"><svg aria-hidden="true"><use href="#i-pattern"/></svg>패턴·성장</div>
+            <h3>울람 나선과 소수</h3>
+            <p>숫자를 나선으로 놓고, 소수가 모여 있는 위치를 점으로 확인합니다.</p>
+            <div class="card-tags" hidden><span>소수 위치</span><span>숫자 나선</span></div>
+            <div class="card-links">
+              <a class="try-link" href="ulam_spiral/ulam_spiral.html"><span class="sr-only">울람 나선과 소수 시작하기</span><svg aria-hidden="true"><use href="#i-up"/></svg></a>
+              <a href="ulam_spiral/ulam_spiral_doc.html"><svg aria-hidden="true"><use href="#i-book"/></svg>사용법<span class="sr-only"> — 울람 나선과 소수</span></a>
+              <a href="https://prozac0401.tistory.com/48" target="_blank" rel="noopener noreferrer">관련 글<span class="sr-only"> — 울람 나선과 소수 (새 탭)</span></a>
+            </div>
+          </div>
+          <button class="save" type="button" aria-label="울람 나선과 소수 즐겨찾기" aria-pressed="false" hidden><svg aria-hidden="true"><use href="#i-bookmark"/></svg></button>
+        </article>
+        <article class="tool-card" data-category="패턴·성장" data-keywords="dla 입자 확산 성장 응집 결정 붙을 확률 png">
+          <div class="photo"><img src="assets/photos/dla_simulator.webp" width="754" height="240" loading="lazy" decoding="async" alt=""></div>
+          <div class="card-body">
+            <div class="card-meta"><svg aria-hidden="true"><use href="#i-pattern"/></svg>패턴·성장</div>
+            <h3>입자 모양 성장 실험</h3>
+            <p>떠다니는 입자가 붙을 확률을 바꿔, 가지처럼 자라는 모양을 관찰합니다.</p>
+            <div class="card-tags" hidden><span>DLA</span><span>PNG 저장</span></div>
+            <div class="card-links">
+              <a class="try-link" href="dla_simulator/standalone.html"><span class="sr-only">입자 모양 성장 실험 시작하기</span><svg aria-hidden="true"><use href="#i-up"/></svg></a>
+              <a href="dla_simulator/dla_simulator_doc.html"><svg aria-hidden="true"><use href="#i-book"/></svg>사용법<span class="sr-only"> — 입자 모양 성장 실험</span></a>
+            </div>
+          </div>
+          <button class="save" type="button" aria-label="입자 모양 성장 실험 즐겨찾기" aria-pressed="false" hidden><svg aria-hidden="true"><use href="#i-bookmark"/></svg></button>
+        </article>
+        <article class="tool-card" data-category="생태·순환" data-keywords="포식자 피식자 먹이 predator prey 생태 식물 초식 육식">
+          <div class="photo"><img src="assets/photos/predator_prey_simulator.webp" width="754" height="240" loading="lazy" decoding="async" alt=""></div>
+          <div class="card-body">
+            <div class="card-meta"><svg aria-hidden="true"><use href="#i-leaf"/></svg>생태·순환</div>
+            <h3>포식자와 먹이의 관계</h3>
+            <p>식물, 초식동물, 육식동물의 수가 시간에 따라 달라지는 모습을 봅니다.</p>
+            <div class="card-tags" hidden><span>먹이 관계</span><span>개체 수 변화</span></div>
+            <div class="card-links">
+              <a class="try-link" href="predator_prey_simulator/predator_prey_simulator.html"><span class="sr-only">포식자와 먹이의 관계 시작하기</span><svg aria-hidden="true"><use href="#i-up"/></svg></a>
+              <a href="predator_prey_simulator/predator_prey_simulator_doc.html"><svg aria-hidden="true"><use href="#i-book"/></svg>사용법<span class="sr-only"> — 포식자와 먹이의 관계</span></a>
+              <a href="https://prozac0401.tistory.com/69" target="_blank" rel="noopener noreferrer">관련 글<span class="sr-only"> — 포식자와 먹이의 관계 (새 탭)</span></a>
+            </div>
+          </div>
+          <button class="save" type="button" aria-label="포식자와 먹이의 관계 즐겨찾기" aria-pressed="false" hidden><svg aria-hidden="true"><use href="#i-bookmark"/></svg></button>
+        </article>
+        <article class="tool-card" data-category="생태·순환" data-keywords="개미 땅속 양분 질소 nutrient nitrogen cycle 운반">
+          <div class="photo"><img src="assets/photos/ant_nitrogen_cycle_simulator.webp" width="754" height="240" loading="lazy" decoding="async" alt=""></div>
+          <div class="card-body">
+            <div class="card-meta"><svg aria-hidden="true"><use href="#i-leaf"/></svg>생태·순환</div>
+            <h3>개미와 땅속 양분</h3>
+            <p>개미가 양분을 집으로 옮기고, 주변의 식물이 달라지는 모습을 관찰합니다.</p>
+            <div class="card-tags" hidden><span>양분 운반</span><span>순환 관찰</span></div>
+            <div class="card-links">
+              <a class="try-link" href="ant_nitrogen_cycle_simulator/ant_nitrogen_cycle_simulator.html"><span class="sr-only">개미와 땅속 양분 시작하기</span><svg aria-hidden="true"><use href="#i-up"/></svg></a>
+              <a href="ant_nitrogen_cycle_simulator/ant_nitrogen_cycle_simulator_doc.html"><svg aria-hidden="true"><use href="#i-book"/></svg>사용법<span class="sr-only"> — 개미와 땅속 양분</span></a>
+            </div>
+          </div>
+          <button class="save" type="button" aria-label="개미와 땅속 양분 즐겨찾기" aria-pressed="false" hidden><svg aria-hidden="true"><use href="#i-bookmark"/></svg></button>
+        </article>
+        <article class="tool-card" data-category="무리·사회" data-keywords="주거 분리 이웃 선호 schelling segregation 관용도 만족도">
+          <div class="photo"><img src="assets/photos/schelling_segregation_simulator.webp" width="754" height="240" loading="lazy" decoding="async" alt=""></div>
+          <div class="card-body">
+            <div class="card-meta"><svg aria-hidden="true"><use href="#i-people"/></svg>무리·사회</div>
+            <h3>이웃 선호와 주거 분리</h3>
+            <p>같은 집단의 이웃을 원하는 비율에 따라, 주거 배치가 어떻게 바뀌는지 봅니다.</p>
+            <div class="card-tags" hidden><span>Schelling</span><span>이웃 선호</span></div>
+            <div class="card-links">
+              <a class="try-link" href="schelling_segregation_simulator/schelling_segregation_simulator.html"><span class="sr-only">이웃 선호와 주거 분리 시작하기</span><svg aria-hidden="true"><use href="#i-up"/></svg></a>
+              <a href="schelling_segregation_simulator/schelling_segregation_simulator_doc.html"><svg aria-hidden="true"><use href="#i-book"/></svg>사용법<span class="sr-only"> — 이웃 선호와 주거 분리</span></a>
+              <a href="https://prozac0401.tistory.com/91" target="_blank" rel="noopener noreferrer">관련 글<span class="sr-only"> — 이웃 선호와 주거 분리 (새 탭)</span></a>
+            </div>
+          </div>
+          <button class="save" type="button" aria-label="이웃 선호와 주거 분리 즐겨찾기" aria-pressed="false" hidden><svg aria-hidden="true"><use href="#i-bookmark"/></svg></button>
+        </article>
+        <article class="tool-card" data-category="무리·사회" data-keywords="vicsek boids 무리 방향 정렬도 노이즈 반경 비교">
+          <div class="photo"><img src="assets/photos/vicsek_boids_simulator.webp" width="754" height="240" loading="lazy" decoding="async" alt=""></div>
+          <div class="card-body">
+            <div class="card-meta"><svg aria-hidden="true"><use href="#i-people"/></svg>무리·사회</div>
+            <h3>무리가 방향을 맞추는 두 방식</h3>
+            <p>Vicsek과 Boids의 규칙을 바꿔 보며, 무리의 방향과 정렬도를 비교합니다.</p>
+            <div class="card-tags" hidden><span>Vicsek / Boids</span><span>방향 비교</span></div>
+            <div class="card-links">
+              <a class="try-link" href="vicsek_boids_simulator/vicsek_boids_simulator.html"><span class="sr-only">무리가 방향을 맞추는 두 방식 시작하기</span><svg aria-hidden="true"><use href="#i-up"/></svg></a>
+              <a href="vicsek_boids_simulator/vicsek_boids_simulator_doc.html"><svg aria-hidden="true"><use href="#i-book"/></svg>사용법<span class="sr-only"> — 무리가 방향을 맞추는 두 방식</span></a>
+              <a href="https://prozac0401.tistory.com/92" target="_blank" rel="noopener noreferrer">관련 글<span class="sr-only"> — 무리가 방향을 맞추는 두 방식 (새 탭)</span></a>
+            </div>
+          </div>
+          <button class="save" type="button" aria-label="무리가 방향을 맞추는 두 방식 즐겨찾기" aria-pressed="false" hidden><svg aria-hidden="true"><use href="#i-bookmark"/></svg></button>
+        </article>
+      </div>
+      <div class="empty-state" hidden>
+        <h3>일치하는 시뮬레이터가 없습니다</h3>
+        <p>검색어나 주제를 바꿔 보세요.</p>
+        <button type="button" id="clear-filters">검색과 필터 초기화</button>
+      </div>
     </section>
-    <section class="how-to" aria-labelledby="how-to-title"><h2 id="how-to-title">하나씩 바꾸면, 차이가 보입니다.</h2><ol><li><span>01</span><div><h3>사용법으로 시작하기</h3><p>각 도구의 처음 세 단계에서 첫 실험을 골라 보세요.</p></div></li><li><span>02</span><div><h3>설정 하나 바꾸기</h3><p>나머지 조건을 유지하며 값 하나를 바꿔 비교하세요.</p></div></li><li><span>03</span><div><h3>결과의 뜻 확인하기</h3><p>화면의 숫자와 색이 무엇을 나타내는지 읽어 보세요.</p></div></li></ol><p class="model-note">시뮬레이터는 정해진 규칙을 관찰하는 모형입니다. 실제 생명, 우주, 사회의 변화나 건강 상태를 그대로 예측하지 않습니다.</p></section>
   </main>
-  <footer class="site-footer page-width"><a class="brand" href="index.html">WebSim</a><p>작은 실험을 모으는 공간</p><a href="https://github.com/prozac0401/WebSim" target="_blank" rel="noopener noreferrer">GitHub <span aria-hidden="true">↗</span><span class="sr-only"> (새 탭)</span></a></footer>
+  <footer class="site-footer page-width">
+    <span>WebSim</span>
+    <p>시뮬레이터는 단순화한 모형입니다. 실제 현상이나 건강 상태를 예측하지 않습니다.</p>
+    <a href="#top">맨 위로 ↑</a>
+  </footer>
 </body>
 </html>

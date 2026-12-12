@@ -1,0 +1,104 @@
+/* The classic canvases draw their own colors, independent of the UI theme. */
+:is(.sim-app--aco, .sim-app--boids, .sim-app--conway, .sim-app--ulam) .sim-legend i {
+  background: #1f6b50;
+}
+
+/* Keep the playback row distinct from the drawing surface. */
+:is(.sim-app--aco, .sim-app--boids, .sim-app--conway, .sim-app--langton, .sim-app--ulam)
+  .sim-stage-panel > .sim-toolbar {
+  padding-top: 0;
+  border: 0;
+}
+.sim-app--boids .flock-views {
+  border-top: 1px solid var(--sim-border);
+  padding-top: 12px;
+}
+.sim-app--boids #fps { margin-inline-start: auto; }
+.sim-app--boids .flock-views #view-note { margin-inline-start: auto; }
+.sim-app--conway .sim-note + .preset-row { margin-top: 14px; }
+.sim-app--conway #life-detail { margin: 12px 0 0; }
+.sim-app--aco .sim-control output { flex-shrink: 0; }
+
+/* Size square stages proportionally so that the controls stay in reach on laptops. */
+@media (min-width: 821px) {
+  :is(.sim-app--ulam, .sim-app--langton) .square-stage {
+    max-width: clamp(440px, 65svh, 680px);
+  }
+  #gravity-app.sim-app .gravity-stage, #dla-app.sim-app #canvas {
+    max-width: clamp(440px, 65svh, 640px);
+  }
+}
+
+/* These apps use adjacent buttons without the newer experiment toolbar. */
+:is(.sim-app--boids, .sim-app--vicsek, #gravity-app, #qr-code-generator-app) .button-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+:is(.sim-app--boids, .sim-app--vicsek, #gravity-app, #qr-code-generator-app) .button-row button,
+#gravity-app .sim-controls-panel .sim-toolbar button,
+.sim-card-stack .preset-row button {
+  flex: 1 1 auto;
+  padding-inline: 9px;
+  word-break: keep-all;
+}
+
+/* Selects have no numeric readout. Give them the slider's entire row. */
+.sim-app--vicsek .row select, .sim-app--schelling .schelling-row select {
+  grid-column: 1 / -1;
+}
+.sim-app--vicsek .row select + .val:empty, .sim-app--schelling .schelling-row select + .schelling-val:empty {
+  display: none;
+}
+.sim-app--schelling .schelling-panel .schelling-row {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.sim-app--schelling .schelling-panel .schelling-val { color: var(--sim-accent); }
+.sim-app--schelling .schelling-panel .schelling-row label { color: var(--sim-ink); }
+.sim-app--schelling .schelling-panel .schelling-section { border-color: var(--sim-border); }
+.sim-app--schelling .schelling-legend-top { flex-wrap: wrap; }
+
+/* Long option labels and intrinsic field widths must fit in the side panel. */
+#dla-app .dla-seed-row > label, #qr-code-generator-app .qr-options > label { min-width: 0; }
+#qr-code-generator-app .sim-stage-panel .qr-chip { background: var(--sim-accent-soft); }
+#qr-code-generator-app .sim-controls-panel .qr-options:has(select) {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 146px), 1fr));
+}
+#qr-code-generator-app .qr-options .qr-color { gap: 6px; padding: 6px; flex-wrap: wrap; }
+#qr-code-generator-app .qr-options .qr-color input { flex: 1 1 32px; min-width: 32px; }
+#qr-code-generator-app .qr-options select { padding-inline: 7px; }
+#cosmic-button-simulator .cosmic-inspector label { flex: 1 1 220px; min-width: 0; white-space: nowrap; }
+#cosmic-button-simulator .cosmic-inspector label select { flex: 1; min-width: 0; }
+
+@media (max-width: 540px) {
+  :is(.sim-app--aco, .sim-app--boids, .sim-app--conway, .sim-app--langton, .sim-app--ulam,
+    .sim-app--vicsek, .sim-app--schelling, #gravity-app, #fractal-tree-app, #dla-app,
+    #cosmic-button-simulator, #qr-code-generator-app) .sim-stage-panel .sim-toolbar button {
+    flex: 1 1 auto;
+    padding-inline: 9px;
+  }
+  :is(#fractal-tree-app, #dla-app, #cosmic-button-simulator) .sim-toolbar .sim-playback {
+    flex: 1 1 100%;
+  }
+  :is(#fractal-tree-app, #dla-app, #cosmic-button-simulator) .sim-playback select {
+    flex: 1;
+    padding-inline: 6px;
+  }
+  #cosmic-button-simulator .sim-stage-panel .cosmic-inspector,
+  #dla-app .sim-stage-panel .dla-history { margin-inline: 14px; padding: 10px; }
+  #dla-app .dla-history .dla-history-tools select { flex-basis: 100%; }
+  #dla-app .dla-history-tools button, #cosmic-button-simulator .cosmic-inspector button { width: 100%; }
+  #qr-code-generator-app .sim-stage-panel .sim-stat-grid {
+    margin-inline: 14px;
+    grid-template-columns: .8fr 1.3fr 1fr;
+  }
+  #qr-code-generator-app .sim-stage-panel .sim-stat > strong {
+    font-size: clamp(14px, 4vw, 18px);
+    white-space: normal;
+  }
+}
+@media (max-width: 380px) {
+  #fractal-tree-app .sim-toolbar .sim-playback { display: grid; }
+  #fractal-tree-app .sim-toolbar .sim-playback select { width: 100%; }
+}

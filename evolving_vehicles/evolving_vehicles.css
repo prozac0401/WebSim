@@ -4,9 +4,9 @@
 #vehicle-app .fleet .fleet-name{font-size:11px;font-weight:650;white-space:normal;line-height:1.4}
 #vehicle-app .fleet small{font-variant-numeric:tabular-nums}
 #vehicle-app .fleet .fleet-drive{align-self:center;border:1px solid #d4c7a5;border-radius:10px;background:#f4edda;color:#655021;font-size:10px;padding:1px 7px;line-height:1.5}
-#vehicle-app .vehicle-design{padding:16px;background:var(--sim-bg);border:1px solid var(--sim-border);border-radius:12px;margin:0 0 22px}
-#vehicle-app .design-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:14px}
-#vehicle-app .design-heading h3{margin:0;font-size:13px}
+#vehicle-app .vehicle-design{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;padding:20px;background:var(--sim-bg);border-top:1px solid var(--sim-border)}
+#vehicle-app .design-heading{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:8px}
+#vehicle-app .design-heading h3{margin:0;font-size:16px}
 #vehicle-app #design-style{font-size:11px;color:var(--sim-accent);font-weight:650}
 #vehicle-app .drive-summary{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:5px 12px;border-bottom:1px solid var(--sim-border);padding:0 0 13px;margin-bottom:14px;font-size:11px;color:var(--sim-muted)}
 #vehicle-app .drive-summary strong{font-size:14px;color:var(--sim-ink);margin-left:5px}
@@ -34,14 +34,14 @@
   #vehicle-app .vehicle-legend{padding-inline:14px}
 }
 
-#vehicle-app #design-preview{display:block;width:100%;height:auto;margin:-5px 0 10px;border-radius:8px;background:linear-gradient(#f5f7f6,#e9ede9)}
+#vehicle-app #design-preview{display:block;width:100%;height:auto;margin:-5px 0 10px;border-radius:8px;background:linear-gradient(white,var(--sim-accent-soft))}
 #vehicle-app .road-legend{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:8px 14px;margin:0 20px 16px;font-size:11px;color:var(--sim-muted)}
 #vehicle-app .road-legend span{display:flex;align-items:center;gap:5px}
 #vehicle-app .road-legend i{display:block;width:19px;height:9px;border:1px solid;border-radius:3px}
 #vehicle-app .road-legend b{font-weight:400;opacity:.5}
 #vehicle-app .vehicle-legend{align-items:center}
 #vehicle-app .vehicle-legend button{font-size:11px;padding:6px 10px}
-#vehicle-app .live-telemetry{display:grid;grid-template-columns:1fr 1fr;gap:12px;border-top:1px solid var(--sim-border);padding-top:15px;margin-top:16px}
+#vehicle-app .live-telemetry{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}
 #vehicle-app .live-telemetry span{display:block;font-size:10px;color:var(--sim-muted);margin-bottom:5px}
 #vehicle-app .live-telemetry strong{font-size:12px;font-variant-numeric:tabular-nums}
 #vehicle-app .race-results{margin:0 20px 18px;padding:16px;border:1px solid var(--sim-border);border-radius:10px;background:var(--sim-bg)}
@@ -63,7 +63,7 @@
 #vehicle-app .design-heading h3{flex-shrink:0}
 #vehicle-app #design-style{text-align:right;line-height:1.45}
 
-#vehicle-app .appearance-controls{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0 0}#vehicle-app .appearance-controls label{font-size:11px;color:var(--sim-muted)}#vehicle-app .appearance-controls select{display:block;width:100%;min-width:0;margin-top:5px;padding:8px 4px;border:1px solid var(--sim-border);border-radius:6px;background:var(--sim-bg);color:var(--sim-ink);font:inherit}#vehicle-app .performance-option{display:flex;align-items:center;gap:7px;font-size:11px;margin-top:12px}#vehicle-app .performance-option input{accent-color:var(--sim-accent)}#vehicle-app #appearance-status{margin-top:6px;font-size:10px}#vehicle-app #performance-note{margin-top:5px;color:var(--sim-accent)}#vehicle-app .cosmetic-note{margin:6px 0 14px;font-size:10px}#vehicle-app .factory-reference{padding:12px 0;border-top:1px solid var(--sim-border);margin-bottom:14px;font-size:11px;line-height:1.6}#vehicle-app .factory-reference span{display:block;color:var(--sim-muted);font-size:10px}#vehicle-app .factory-reference strong{display:block;margin-top:4px;font-weight:600}#vehicle-app .factory-reference p{margin:5px 0;color:var(--sim-muted)}#vehicle-app .factory-reference a{color:var(--sim-accent)}#vehicle-app .design-metrics strong{font-size:18px}#vehicle-app .fleet .fleet-appearance{font-size:9px;color:var(--sim-accent)}
+#vehicle-app .appearance-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0 0}#vehicle-app .appearance-controls label{font-size:11px;color:var(--sim-muted)}#vehicle-app .appearance-controls select{display:block;width:100%;min-width:0;margin-top:5px;padding:8px 4px;border:1px solid var(--sim-border);border-radius:6px;background:var(--sim-bg);color:var(--sim-ink);font:inherit}#vehicle-app .performance-option{display:flex;align-items:center;gap:7px;font-size:11px;margin-top:12px}#vehicle-app .performance-option input{accent-color:var(--sim-accent)}#vehicle-app #appearance-status{margin-top:6px;font-size:10px}#vehicle-app #performance-note{margin-top:5px;color:var(--sim-accent)}#vehicle-app .cosmetic-note{margin:6px 0 14px;font-size:10px}#vehicle-app .factory-reference{padding:0;margin-bottom:14px;font-size:11px;line-height:1.6}#vehicle-app .factory-reference span{display:block;color:var(--sim-muted);font-size:10px}#vehicle-app .factory-reference strong{display:block;margin-top:4px;font-weight:600}#vehicle-app .factory-reference p{margin:5px 0;color:var(--sim-muted)}#vehicle-app .factory-reference a{color:var(--sim-accent)}#vehicle-app .design-metrics strong{font-size:18px}#vehicle-app .fleet .fleet-appearance{font-size:11px;color:var(--sim-accent)}
 
 #vehicle-app .power-character{margin-top:16px;padding:12px;border:1px solid var(--sim-border);border-radius:8px;background:var(--sim-accent-soft)}
 #vehicle-app .power-character h4{margin:0;font-size:12px;color:var(--sim-ink)}
@@ -73,3 +73,78 @@
 #vehicle-app #power-curve{display:block;width:100%;height:auto;margin-top:10px}
 #vehicle-app .curve-key{display:flex;justify-content:center;gap:18px;font-size:10px}
 #vehicle-app .curve-key span:first-child{color:#397568}#vehicle-app .curve-key span:last-child{color:#a85a28}
+
+/* Keep camera, playback and the racing surface within one viewport. */
+#vehicle-app .vehicle-playback {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-inline: 20px;
+}
+#vehicle-app .vehicle-playback .button-row,
+#vehicle-app .vehicle-playback label { margin: 0; }
+#vehicle-app .vehicle-playback label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+#vehicle-app #speed { width: auto; }
+#vehicle-app .vehicle-legend a,
+#vehicle-app .vehicle-inspector .sim-panel-heading a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  font-size: 12px;
+  font-weight: 650;
+}
+#vehicle-app #history { max-height: 14rem; overflow-y: auto; }
+#vehicle-app #fleet-title, #vehicle-app #start { scroll-margin-top: 32px; }
+#vehicle-app .vehicle-inspector { margin-top: 20px; }
+#vehicle-app .fleet { margin-top: 18px; }
+#vehicle-app .fleet button:hover { border-color: var(--sim-accent); }
+#vehicle-app .fleet .fleet-name,
+#vehicle-app .appearance-controls label,
+#vehicle-app .factory-reference,
+#vehicle-app .design-help,
+#vehicle-app .power-character p { font-size: 12px; }
+#vehicle-app .vehicle-design > div { min-width: 0; }
+#vehicle-app .vehicle-design .appearance-controls select { min-height: 42px; }
+#vehicle-app .live-telemetry strong { font-size: 15px; }
+#vehicle-app .vehicle-specs, #vehicle-app .vehicle-state {
+  padding-left: 20px;
+  border-left: 1px solid var(--sim-border);
+}
+@media(max-width: 960px) {
+  #vehicle-app .vehicle-design { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #vehicle-app .vehicle-state { grid-column: 1 / -1; }
+  #vehicle-app .live-telemetry { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  #vehicle-app .vehicle-state {
+    border-left: 0;
+    border-top: 1px solid var(--sim-border);
+    padding: 16px 0 0;
+  }
+}
+@media(max-width: 640px) {
+  #vehicle-app .vehicle-playback { margin-inline: 14px; }
+  #vehicle-app .vehicle-playback > * { width: 100%; }
+  #vehicle-app .vehicle-playback .button-row { gap: 6px; }
+  #vehicle-app .vehicle-playback button { padding-inline: 8px; }
+  #vehicle-app #speed { flex: 1; }
+  #vehicle-app .vehicle-design { grid-template-columns: minmax(0,1fr); padding: 16px; gap: 14px; }
+  #vehicle-app .vehicle-design .appearance-controls select { font-size: 16px; }
+  #vehicle-app .vehicle-specs {
+    border-left: 0;
+    border-top: 1px solid var(--sim-border);
+    padding: 16px 0 0;
+  }
+  #vehicle-app .live-telemetry { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #vehicle-app .sim-toolbar { display: grid; grid-template-columns: 1.3fr 1fr; }
+  #vehicle-app .sim-toolbar button { padding-inline: 6px; }
+  #vehicle-app .stage-stats .sim-stat strong { white-space: normal; }
+}
+@media(max-width: 420px) {
+  #vehicle-app .appearance-controls { grid-template-columns: minmax(0,1fr); }
+}

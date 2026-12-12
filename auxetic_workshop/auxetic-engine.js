@@ -16,6 +16,9 @@
     mechanism: '크기가 일정한 직사각 판의 모서리가 연결되어 이웃한 판이 반대 방향으로 회전합니다.', aspectLabel: '판의 가로 / 세로', aspectHelp: '판 한 장의 가로 길이를 바꿉니다. 회전에 따라 높이가 증가하거나 감소할 수 있습니다.' });
   const linkage = (id, label, family, description, mechanism, extension = .48) => ({ id, label, family, kind: 'linkage', description,
     mechanism, aspect: 1, fraction: extension, aspectLabel: '형상의 가로 비율', aspectHelp: '선택한 구조를 유지하며 가로 비례를 조절합니다. 셀과 연결점도 함께 바뀝니다.', modelNote: MODEL_NOTE });
+  const compound = (id, label, description, mechanism, repeatLabel) => ({
+    ...linkage(id, label, '복합 기구', description, mechanism, .38), repeatLabel
+  });
   const PRESETS = [
     plate('square', '회전 정사각', 1, 20, '같은 길이의 변을 가진 판이 돌며 가로와 세로가 함께 넓어집니다.'),
     plate('tall', '세로로 긴 판', .5, 105, '세로로 긴 판은 가장 높은 자세를 지나면 당길수록 낮아집니다.'),
@@ -24,14 +27,17 @@
     plate('ribbon', '길쭉한 리본 판', .7, 60, '길쭉한 판의 엇갈린 회전이 높이 변화의 전환점을 보여줍니다.'),
     linkage('honeycomb', '리엔트런트 벌집', '접힘 격자', '안으로 접힌 벌집의 오목한 옆구리가 열립니다.', '오목한 셀의 폭·높이와 접힘 깊이를 함께 바꾸어 재진입 격자의 펼침을 표현합니다.'),
     linkage('chevron', '갈매기 접힘', '접힘 격자', '지그재그 골이 펴지면서 층 사이의 간격도 커집니다.', '갈매기 모양의 연속 리브와 세로 연결이 하나의 전개 변수로 움직입니다.'),
-    linkage('kirigami', '키리가미 절개', '절개와 회전', '가느다란 띠가 교대로 기울며 긴 절개 사이를 엽니다.', '짧은 띠의 회전과 변형 가능한 연결을 결합한 절개 모티프입니다. 실제 시트의 굽힘은 계산하지 않습니다.')
+    linkage('kirigami', '키리가미 절개', '절개와 회전', '가느다란 띠가 교대로 기울며 긴 절개 사이를 엽니다.', '짧은 띠의 회전과 변형 가능한 연결을 결합한 절개 모티프입니다. 실제 시트의 굽힘은 계산하지 않습니다.'),
+    compound('iris', '회전 꽃잎', '가운데 고리가 돌아가며 꽃잎 사이가 벌어집니다.', '고리의 회전과 꽃잎의 접힘을 연동합니다. 꽃잎 뿌리와 바깥 끝의 이동 경로를 비교하세요.', n => `꽃잎 ${4 * n}장`),
+    compound('rotors', '엇갈린 바람개비', '서로 반대로 회전하는 바람개비가 격자를 펼칩니다.', '날개가 돌아가도 이웃한 날개 끝을 잇는 띠가 수평 또는 수직을 유지하는지 확인하세요.', n => `${n + 1}열 × ${n}행`),
+    compound('scissors', '가위살 고리', '가위살이 미끄러지며 안쪽과 바깥쪽 고리가 함께 커집니다.', '가로 비율이 1일 때 각 살의 길이는 1.7 u로 일정합니다. 교차점은 살을 따라 움직입니다.', n => `가위살 ${4 * (n + 1)}쌍`)
   ];
   const presetMap = Object.fromEntries(PRESETS.map(p => [p.id, p]));
   function getPreset(state) { return presetMap[typeof state === 'string' ? state : state.structure || state.preset] || presetMap.square; }
   function maxExtension(stateOrAspect) {
     if (typeof stateOrAspect === 'number') return (Math.hypot(stateOrAspect, 1) / stateOrAspect - 1) * 100;
     const preset = getPreset(stateOrAspect);
-    return preset.kind === 'plate' ? maxExtension(stateOrAspect.aspect) : modelRange(preset.id, stateOrAspect.aspect).extension;
+    return preset.kind === 'plate' ? maxExtension(stateOrAspect.aspect) : modelRange(preset.id, stateOrAspect.aspect, stateOrAspect.repeat).extension;
   }
   function angleForExtension(a, extension) {
     const ratio = a * (1 + clamp(extension, 0, maxExtension(a)) / 100) / Math.hypot(a, 1);
@@ -76,7 +82,63 @@
     }
     return { paths, hinges };
   }
-  function buildLinkage(id, t) {
+  function ring(count, radius, offset = 0) {
+    return Array.from({ length: count }, (_, i) => {
+      const angle = (i + offset) * 2 * Math.PI / count;
+      return point(radius * Math.cos(angle), radius * Math.sin(angle));
+    });
+  }
+  function iris(t, count) {
+    const radius = 1.8 + 1.4 * t, twist = .27 * (1 - t), span = .44 - .18 * t;
+    const roots = ring(count, .56 + .45 * t, twist), tips = ring(count, radius);
+    const left = ring(count, radius * .72, twist / 2 - span), right = ring(count, radius * .72, twist / 2 + span);
+    const paths = [path(roots, true)], hinges = [];
+    for (let i = 0; i < count; i++) {
+      const next = left[(i + 1) % count];
+      paths.push(path([roots[i], left[i], tips[i]], true, true, 'body', .018),
+        path([roots[i], right[i], tips[i]], true, true, 'body', .018),
+        { ...path([right[i], next], false, false, 'ligament', .035), connector: true, endpoints: [right[i], next] });
+      hinges.push({ id: `root-${i}`, label: `${i + 1}번 꽃잎 뿌리`, ...roots[i] },
+        { id: `tip-${i}`, label: `${i + 1}번 꽃잎 끝`, ...tips[i] });
+    }
+    return { paths, hinges };
+  }
+  function rotors(t, repeat) {
+    const pitch = 1.24 + .76 * t;
+    return gridModel(repeat + 1, repeat, pitch, pitch, (row, col) => {
+      const spin = (row + col) % 2 ? -1 : 1, offset = spin * (.36 - .32 * t);
+      const hub = ring(4, .18, offset - .5), ends = ring(4, .55, offset);
+      const elbows = ring(4, .41, offset + .24 * spin);
+      const paths = [path(hub, true, true, 'body', .02)];
+      ends.forEach((tip, i) => {
+        const a = hub[i], b = hub[(i + 1) % 4];
+        const points = spin > 0 ? [a, tip, elbows[i], b] : [a, elbows[i], tip, b];
+        paths.push(path(points, true, true, 'body', .02));
+      });
+      const [right, bottom, left, top] = ends;
+      return { paths, ports: { left, right, top, bottom } };
+    });
+  }
+  function scissors(t, count) {
+    // For unit aspect the law of cosines fixes each diagonal at 1.7 u.
+    // The intersection slides on both rods; it is not a fixed midpoint pin.
+    const angle = 2 * Math.PI / count, outerRadius = 2 + t;
+    const innerRadius = outerRadius * Math.cos(angle) - Math.sqrt(1.7 ** 2 - (outerRadius * Math.sin(angle)) ** 2);
+    const outer = ring(count, outerRadius), inner = ring(count, innerRadius);
+    const f = outerRadius / (outerRadius + innerRadius), paths = [], hinges = [];
+    for (let i = 0; i < count; i++) {
+      const j = (i + 1) % count, a = outer[i], b = inner[j];
+      paths.push(path([a, b], false, false, 'ligament', .065), path([outer[j], inner[i]], false, false, 'ligament', .065));
+      hinges.push({ id: `cross-${i}`, label: `${i + 1}번 미끄럼 교차점`, x: a.x + f * (b.x - a.x), y: a.y + f * (b.y - a.y) },
+        { id: `outer-${i}`, label: `${i + 1}번 바깥 연결`, ...outer[i] },
+        { id: `inner-${i}`, label: `${i + 1}번 안쪽 연결`, ...inner[i] });
+    }
+    return { paths, hinges };
+  }
+  function buildLinkage(id, t, repeat) {
+    if (id === 'iris') return iris(t, 4 * repeat);
+    if (id === 'rotors') return rotors(t, repeat);
+    if (id === 'scissors') return scissors(t, 4 * (repeat + 1));
     let model;
     if (id === 'honeycomb') {
       const w = 1.1 + .82 * t, h = .78 + .7 * t, dent = .33 - .21 * t;
@@ -123,10 +185,10 @@
     return model;
   }
   const ranges = new Map();
-  function measuredModel(id, aspect, t) {
+  function measuredModel(id, aspect, t, repeat) {
     // Transform after cloning: grid ports, path points and connector endpoints
     // may intentionally describe the same location using the same point object.
-    const model = buildLinkage(id, t);
+    const model = buildLinkage(id, t, repeat);
     model.paths = model.paths.map(p => ({ ...p, points: p.points.map(v => point(v.x * aspect, v.y)),
       ...(p.endpoints ? { endpoints: p.endpoints.map(v => point(v.x * aspect, v.y)) } : {}) }));
     model.hinges = model.hinges.map(h => ({ ...h, x: h.x * aspect }));
@@ -139,18 +201,18 @@
     model.hinges = model.hinges.map(h => ({ ...h, x: h.x - cx, y: h.y - cy }));
     return { ...model, width: bounds.width, height: bounds.height };
   }
-  function modelRange(id, aspect) {
-    const key = `${id}:${aspect}`;
+  function modelRange(id, aspect, repeat) {
+    const key = `${id}:${aspect}:${repeat}`;
     if (!ranges.has(key)) {
-      const base = measuredModel(id, aspect, 0), end = measuredModel(id, aspect, 1);
+      const base = measuredModel(id, aspect, 0, repeat), end = measuredModel(id, aspect, 1, repeat);
       ranges.set(key, { baseWidth: base.width, baseHeight: base.height, maxWidth: end.width, maxHeight: end.height,
         extension: (end.width / base.width - 1) * 100 });
     }
     return ranges.get(key);
   }
   function linkageGeometry(state, preset) {
-    const range = modelRange(preset.id, state.aspect), extension = clamp(state.extension, 0, range.extension), t = extension / range.extension;
-    const model = measuredModel(preset.id, state.aspect, t), width = range.baseWidth * (1 + extension / 100), scale = width / model.width;
+    const range = modelRange(preset.id, state.aspect, state.repeat), extension = clamp(state.extension, 0, range.extension), t = extension / range.extension;
+    const model = measuredModel(preset.id, state.aspect, t, state.repeat), width = range.baseWidth * (1 + extension / 100), scale = width / model.width;
     // Normalize width after deploying cells and spacing so it matches the
     // user-controlled extension even when rotating strips move the bounds.
     for (const p of model.paths) {
@@ -177,7 +239,7 @@
       instruction: '가장 높은 상태에서 출발합니다. 가로를 더 늘려 시작보다 낮은 파란 창에 맞추세요. 회색 기준선과 높이 변화를 비교하세요.' }
   };
   function createState() {
-    return { aspect: 1, extension: 20, referenceTheta: 0, selected: 'h-1-2', locked: [], mission: 'free', preset: 'square', structure: 'square', time: 0 };
+    return { aspect: 1, repeat: 3, extension: 20, referenceTheta: 0, selected: 'h-1-2', locked: [], mission: 'free', preset: 'square', structure: 'square', time: 0 };
   }
   function setExtension(state, value) {
     if (!Number.isFinite(Number(value))) return { moved: false, reason: 'invalid' };
@@ -195,16 +257,24 @@
     state.extension = fraction * maxExtension(state);
     return true;
   }
+  function setRepeat(state, value) {
+    if (!getPreset(state).repeatLabel || !Number.isInteger(value) || value < 2 || value > 5 || value === state.repeat) return false;
+    const fraction = state.extension / maxExtension(state);
+    Object.assign(state, { repeat: value, locked: [], preset: 'custom' });
+    state.extension = fraction * maxExtension(state);
+    state.selected = geometry(state).hinges[0].id;
+    return true;
+  }
   function loadPreset(state, name) {
     const preset = presetMap[name] || presetMap.square;
-    Object.assign(state, { aspect: preset.aspect, extension: 0, referenceTheta: 0, selected: 'h-1-2', locked: [], mission: 'free', preset: preset.id, structure: preset.id, time: 0 });
+    Object.assign(state, { aspect: preset.aspect, repeat: 3, extension: 0, referenceTheta: 0, selected: 'h-1-2', locked: [], mission: 'free', preset: preset.id, structure: preset.id, time: 0 });
     state.extension = preset.kind === 'plate' ? preset.extension : preset.fraction * maxExtension(state);
     if (preset.kind === 'linkage') state.selected = geometry(state).hinges[0].id;
   }
   function loadMission(state, name) {
     const mission = MISSIONS[name];
     if (!mission) { loadPreset(state, 'square'); return; }
-    Object.assign(state, { aspect: mission.aspect, extension: mission.extension, referenceTheta: mission.referenceTheta, selected: 'h-1-2', locked: [...(mission.locked || [])], mission: name, preset: 'custom', structure: mission.aspect === .5 ? 'tall' : 'square', time: 0 });
+    Object.assign(state, { aspect: mission.aspect, repeat: 3, extension: mission.extension, referenceTheta: mission.referenceTheta, selected: 'h-1-2', locked: [...(mission.locked || [])], mission: name, preset: 'custom', structure: mission.aspect === .5 ? 'tall' : 'square', time: 0 });
   }
   function geometry(state) {
     const preset = getPreset(state);
@@ -253,5 +323,5 @@
     const widthError = Math.abs(g.width - target.width), heightError = Math.abs(g.height - target.height);
     return { active: true, success: !state.locked.length && widthError <= target.tolerance && heightError <= target.tolerance, widthError, heightError, target };
   }
-  return { COLS, ROWS, PRESETS, MISSIONS, getPreset, createState, spacing, maxExtension, angleForExtension, extensionForAngle, geometry, setExtension, setAspect, loadPreset, loadMission, selectHinge, toggleLock, evaluateMission };
+  return { COLS, ROWS, PRESETS, MISSIONS, getPreset, createState, spacing, maxExtension, angleForExtension, extensionForAngle, geometry, setExtension, setAspect, setRepeat, loadPreset, loadMission, selectHinge, toggleLock, evaluateMission };
 });

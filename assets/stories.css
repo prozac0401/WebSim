@@ -1,0 +1,74 @@
+/* The planner measures times in 24px slots. Keep the palette and the drop
+   targets next to one another without changing the measured grid. */
+#weekend-recovery-simulator-app .wrs-wrap .layout { gap: 16px; }
+#weekend-recovery-simulator-app .wrs-wrap .planner-toolbar { margin-bottom: 14px; }
+#weekend-recovery-simulator-app .wrs-wrap .planner-main { align-items: start; }
+#weekend-recovery-simulator-app .planner-main .setup-disclosure { grid-column: 1 / -1; }
+#weekend-recovery-simulator-app .planner-main .planner-summary,
+#weekend-recovery-simulator-app .analytics-pane .ana { flex-wrap: wrap; gap: 6px 10px; }
+#weekend-recovery-simulator-app .planner-main .planner-summary { margin: 10px 0; padding: 8px 12px; }
+#weekend-recovery-simulator-app .planner-main .planner-summary a,
+#weekend-recovery-simulator-app .wrs-wrap .hint { font-size: 12px; }
+#weekend-recovery-simulator-app .wrs-wrap .hint { word-break: keep-all; overflow-wrap: anywhere; }
+#weekend-recovery-simulator-app .planner-main .palette-group {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+#weekend-recovery-simulator-app .wrs-wrap :is(.palette-group button, .planner-toolbar button) {
+  padding: 8px 6px;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+#weekend-recovery-simulator-app .planner-main .planner-scroll {
+  max-height: clamp(320px, 59vh, 660px);
+  scroll-padding-block: 40px 8px;
+  padding-bottom: 12px;
+}
+#weekend-recovery-simulator-app .planner .day { overflow: clip; }
+#weekend-recovery-simulator-app .planner .day .dh {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: var(--sim-accent-soft);
+  color: var(--sim-accent);
+  text-align: center;
+}
+#weekend-recovery-simulator-app .planner .slot:focus-visible { outline-offset: -3px; }
+#weekend-recovery-simulator-app .planner .ev { scroll-margin-block: 6px; }
+#weekend-recovery-simulator-app .wrs-wrap #wrs-score { scroll-margin-top: 40px; }
+#weekend-recovery-simulator-app .wrs-wrap #wrs-palette { overscroll-behavior: auto; }
+#weekend-recovery-simulator-app .analytics-pane #wrs-ins:has(.ins-box) {
+  order: -1;
+  border-color: var(--sim-accent);
+}
+#weekend-recovery-simulator-app .analytics-pane .ins-box {
+  padding: 8px 0 0;
+  border: 0;
+  border-top: 1px solid var(--sim-border);
+  border-radius: 0;
+}
+#weekend-recovery-simulator-app .ins-box .ins-actions button { flex: 1; }
+#weekend-recovery-simulator-app .ins-box .ins-row input { min-height: 28px; }
+@media (min-width: 760px) {
+  #weekend-recovery-simulator-app .wrs-wrap .planner-main {
+    grid-template-columns: minmax(284px, .83fr) minmax(0, 1.17fr);
+  }
+  #weekend-recovery-simulator-app .planner-main > .card > .body { padding: 14px; }
+  #weekend-recovery-simulator-app .planner-main .palette { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #weekend-recovery-simulator-app .wrs-wrap #wrs-palette { max-height: clamp(240px, 44vh, 515px); }
+}
+@media (max-width: 1099px) {
+  #weekend-recovery-simulator-app .wrs-wrap .layout { grid-template-columns: minmax(0, 1fr); }
+}
+@media (min-width: 561px) and (max-width: 1099px) {
+  #weekend-recovery-simulator-app .wrs-wrap .analytics-pane { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #weekend-recovery-simulator-app .wrs-wrap .analytics-pane > .card:first-child { grid-row: span 3; }
+}
+@media (max-width: 759px) {
+  #weekend-recovery-simulator-app .wrs-wrap #wrs-activity-search { font-size: 16px; }
+  #weekend-recovery-simulator-app .wrs-wrap #wrs-palette { max-height: clamp(175px, 28vh, 260px); }
+}
+@media (max-width: 390px) {
+  #weekend-recovery-simulator-app .planner-main .goal-grid { grid-template-columns: 1fr; }
+}

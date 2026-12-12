@@ -20,3 +20,66 @@
 @media(max-width:740px){.stage:has(.robot-select button) .map-access{position:static;margin:5px 0 10px;font-size:10px}.stage:has(.robot-select button) .map-access[open]{max-height:180px;overflow:auto}.stage:has(.robot-select button) .map-access[open] summary{margin-left:0}}
 @media(max-width:740px){.stage{position:relative}.stage .map-access{position:static;margin:5px 0 10px;font-size:10px}.stage .map-access[open]{max-height:180px;overflow:auto}.stage .map-access[open] summary{margin-left:0}}
 .tree-node{position:relative}.drag-slot{position:absolute;left:0;right:0;top:-9px;z-index:4;height:16px;margin:0;background:#fffdf4;pointer-events:auto}@media(max-width:740px){.program button,.program select{scroll-margin-top:14px}}
+
+/* Keep the command editor usable on short screens and narrow tablets. */
+.game:not(:fullscreen) {
+  width: calc(100% - var(--websim-gutter));
+  max-width: var(--websim-width);
+  padding: 18px 0 24px;
+}
+#game:fullscreen { background: var(--paper); }
+.game-heading { margin-bottom: 16px; }
+.workspace { gap: 16px; }
+.level-panel, .challenge-bar, .editor, .stage, dialog {
+  background: var(--card);
+  border-color: var(--line);
+  border-radius: 16px;
+}
+.challenge-bar { padding: 12px 16px; gap: 6px; }
+.challenge-bar p, #record-summary, .editor-tip, .gesture-tip, .brief, .map-access, .budget-rule,
+.selection-tools > span, #save-status, .empty-program, .live-strip > span:last-child { color: var(--muted); }
+.editor-tip, .live-strip p, .challenge-bar button { font-size: 12px; }
+.board-wrap { background: #e8efdf; border-radius: 12px; }
+.board-stamp { left: 10px; bottom: 6px; }
+.stage, .editor, .transport, .level-picker { min-width: 0; }
+.transport, .scope-tabs, .selection-tools { flex-wrap: wrap; }
+.playback, .scope-tabs, .edit-bottom { border-color: var(--line); }
+.level-picker select, .speed select, .transport button:not(.primary), .challenge-bar button:not(.primary),
+.header-actions button, #level-buttons button { background: var(--card); }
+.game .primary { box-shadow: none; }
+.scope-tabs button[aria-pressed=true]:hover:enabled { background: var(--ink); }
+.count-badge:not(.over), #level-buttons button[aria-current=true],
+.game :is(.transport, .header-actions, .challenge-bar, #level-buttons) button:not(.primary):hover:enabled {
+  background: var(--mint);
+  color: var(--websim-accent);
+}
+.challenge-bar p, .gesture-tip, .map-access, #save-status { font-size: 11px; line-height: 1.6; }
+@media (min-width: 741px) {
+  .playback { flex-wrap: wrap; }
+  .speed { margin-left: auto; }
+  .map-access summary { padding: 7px 0; }
+}
+@media (max-height: 760px) {
+  .stage { position: relative; }
+}
+.stage:has(.hazard-guide[open], .map-access[open]) { position: relative; }
+@media (max-width: 740px) {
+  .game:not(:fullscreen) { padding-top: 12px; }
+  .game-heading { margin-inline: 0; flex-wrap: wrap; gap: 10px; }
+  .header-actions button { min-height: 44px; font-size: 11px; }
+  .challenge-bar { padding: 10px; }
+  .challenge-bar > div:last-of-type { display: grid; width: 100%; grid-template-columns: 1fr 1fr; }
+  .stage .map-access { font-size: 11px; }
+  .map-access summary { padding-block: 8px; }
+  .level-picker select { min-height: 40px; }
+  .brief, .live-strip p { font-size: 12px; line-height: 1.55; }
+  .transport button { font-size: 11px; padding-inline: 4px; }
+  .editor { padding: 14px; }
+  .selection-tools > div { margin-left: auto; }
+}
+@media (max-width: 380px) {
+  .transport { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .level-heading { flex-wrap: wrap; }
+  .palette button { flex-direction: column; gap: 3px; }
+  #level-buttons { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="원통, 사각 캔버스, 두 소용돌이, 평행판에서 잉크를 섞고 되돌립니다. 네 가지 흐름으로 확산과 복원을 비교하세요."><title>잉크 타임머신 · WebSim</title><link rel="icon" href="../assets/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="../assets/simulator.css"><link rel="stylesheet" href="../assets/experiments.css"><link rel="stylesheet" href="ink_time_machine.css?v=20261016-live1"><script src="../assets/simulator.js" defer></script><script src="ink-flow-engine.js?v=20261016-live1" defer></script><script src="ink_time_machine.js?v=20261016-stir2" defer></script></head>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="원통, 사각 캔버스, 두 소용돌이, 평행판에서 잉크를 섞고 되돌립니다. 네 가지 흐름으로 확산과 복원을 비교하세요."><title>잉크 타임머신 · WebSim</title><link rel="icon" href="../assets/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="../assets/simulator.css"><link rel="stylesheet" href="../assets/experiments.css"><link rel="stylesheet" href="ink_time_machine.css?v=20261213"><script src="../assets/simulator.js" defer></script><script src="ink-flow-engine.js?v=20261016-live1" defer></script><script src="ink-patterns.js?v=20261213" defer></script><script src="ink_time_machine.js?v=20261213" defer></script></head>
 <body class="websim-page"><main class="sim-app experiment-app" id="ink-app"><noscript>잉크 타임머신을 실행하려면 JavaScript를 켜 주세요. <a href="ink_time_machine_doc.html">사용법 읽기</a></noscript>
 <div class="sim-workspace"><section class="sim-stage-panel"><div class="sim-panel-heading"><div><span class="sim-section-title" id="experiment-kicker">REVERSIBLE MIXING</span><h2 id="experiment-title">다시 만나는 처음의 그림</h2></div><span class="sim-chip" id="mode-chip">그릴 수 있어요</span></div>
 <div class="ink-experiments" role="group" aria-label="실험 모드"><button id="experiment-reversible" aria-pressed="true">되돌리기 실험</button><button id="experiment-live" aria-pressed="false">자유 잉크 · 흘리고 휘젓기</button></div>
@@ -19,10 +19,46 @@
 <aside class="sim-controls-panel"><div class="sim-panel-heading"><div><span class="sim-section-title">MAKE & UNMIX</span><h2>그림과 흐름</h2></div></div>
 <p class="instruction" data-reversible>① 형태와 그림 고르기 → ② 섞기 → ③ 되돌리기<br>확산을 켜고 같은 실험을 반복해 보세요.</p>
 <p class="instruction" data-live hidden>실행 중에도 잉크를 더하고 휘저을 수 있습니다. 손을 떼면 물결이 계속 이어집니다. 모드를 바꾸어도 두 실험의 상태는 각각 보관합니다.</p>
-<label class="sim-control" for="preset" data-reversible>시작 그림<select id="preset"><option value="heart">하트</option><option value="drops">세 방울</option><option value="stripes">색 줄무늬</option><option value="rosette">여섯 잎 꽃고리</option><option value="galaxy">네 팔 은하</option><option value="sunburst">빛살 만다라</option><option value="blank">빈 고리 · 직접 그리기</option></select></label>
+<label class="sim-control" for="preset" data-reversible>시작 그림
+  <select id="preset">
+    <optgroup label="직접 조절하는 무늬">
+      <option value="braid">교차 매듭</option><option value="lace">꽃 레이스</option><option value="waves">물결 리본</option>
+    </optgroup>
+    <optgroup label="기본 그림">
+      <option value="heart">하트</option><option value="drops">세 방울</option><option value="stripes">색 줄무늬</option><option value="rosette">여섯 잎 꽃고리</option><option value="galaxy">네 팔 은하</option><option value="sunburst">빛살 만다라</option><option value="blank">빈 고리 · 직접 그리기</option>
+    </optgroup>
+  </select>
+</label>
+<div data-reversible>
+  <div id="pattern-controls" class="ink-columns">
+    <div class="sim-control"><label for="repeat-count">반복 수 <output id="repeat-value" for="repeat-count">8</output></label><input id="repeat-count" type="range" min="3" max="16" value="8"></div>
+    <div class="sim-control"><label for="bend">굴곡 <output id="bend-value" for="bend">60%</output></label><input id="bend" type="range" min="0" max="100" step="5" value="60"></div>
+    <small>무늬를 조절하면 덧그린 획과 진행 기록이 지워집니다.</small>
+  </div>
+</div>
+<div class="ink-columns">
+  <label class="sim-control" for="ink-view" data-reversible>표시 방식
+    <select id="ink-view"><option value="threads">빛의 실</option><option value="points">잉크 입자</option></select>
+  </label>
+  <label class="sim-control" for="palette">그림의 색감
+    <select id="palette">
+      <option value="neon">극광</option><option value="coral">산호 바다</option><option value="citrus">감귤 정원</option>
+      <option value="classic">원래 잉크</option><option value="lagoon">호수와 안개</option><option value="sunset">노을과 자두</option><option value="custom">직접 조합</option>
+    </select>
+  </label>
+</div>
+<details id="ink-colors">
+  <summary>네 가지 잉크 색 편집</summary>
+  <div>
+    <input type="color" aria-label="첫 번째 잉크 색" value="#40e3ff">
+    <input type="color" aria-label="두 번째 잉크 색" value="#ff608f">
+    <input type="color" aria-label="세 번째 잉크 색" value="#a68aff">
+    <input type="color" aria-label="네 번째 잉크 색" value="#ffc857">
+  </div>
+  <small>색은 섞는 도중에도 바꿀 수 있습니다. 입자 위치는 그대로 유지됩니다.</small>
+</details>
 <div class="sim-control" data-reversible><label for="diffusion">확산 <output id="diffusion-value">없음</output></label><input id="diffusion" type="range" min="0" max="10" step="1" value="0"><small>잉크의 무작위 퍼짐입니다. 흐름을 반대로 움직여도 취소되지 않습니다.</small></div>
 <div class="sim-control" data-reversible><label for="speed"><span id="speed-label">회전 속도</span> <output id="speed-value">0.75 바퀴/t</output></label><input id="speed" type="range" min="0.25" max="1.5" step="0.25" value="0.75"><small id="cycle-help">1바퀴는 안쪽 원통의 한 번 회전입니다.</small></div>
-<label class="sim-control" for="palette">그림의 색감<select id="palette"><option value="classic">원래 잉크</option><option value="lagoon">호수와 안개</option><option value="sunset">노을과 자두</option></select><small>색만 바뀌며 잉크의 위치와 확산은 같습니다.</small></label>
 <h3 class="sim-section-title" data-reversible>조금씩 움직이기</h3><div class="button-row" data-reversible><button id="left">← ¼바퀴</button><button id="right">¼바퀴 →</button></div>
 <h3 class="sim-section-title">내 그림 그리기</h3><div class="button-row swatches" role="group" aria-label="잉크 색"><button data-color="0" aria-label="산호색 잉크" aria-pressed="true"><span class="swatch" style="--swatch:#d76563"></span></button><button data-color="1" aria-label="초록색 잉크" aria-pressed="false"><span class="swatch" style="--swatch:#21654f"></span></button><button data-color="2" aria-label="파란색 잉크" aria-pressed="false"><span class="swatch" style="--swatch:#4587b6"></span></button><button data-color="3" aria-label="보라색 잉크" aria-pressed="false"><span class="swatch" style="--swatch:#8769aa"></span></button></div>
 <div class="sim-control"><label for="brush">붓 크기 <output id="brush-value">12</output></label><input id="brush" type="range" min="4" max="28" step="2" value="12"><small>자유 잉크에서는 언제든 그립니다. 되돌리기 실험에서는 섞기 전이나 ‘처음 그림’에서 편집합니다.</small></div>

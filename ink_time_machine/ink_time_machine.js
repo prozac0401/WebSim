@@ -2,7 +2,16 @@
   'use strict';
   const $ = id => document.getElementById(id);
   const canvas = $('canvas'), ctx = canvas.getContext('2d'), flow = window.InkFlow;
-  const palettes = {classic:['#d76563','#21654f','#4587b6','#8769aa'],lagoon:['#1f7084','#4d9b8a','#91ab93','#6478a5'],sunset:['#c46a56','#d9a563','#914f78','#575b91']};
+  const colorEditors = [...document.querySelectorAll('#ink-colors input')];
+  const palettes = {
+    neon: colorEditors.map(input => input.defaultValue),
+    coral: ['#2cbbf5','#ff7364','#58e7c0','#feacdb'],
+    citrus: ['#ff9626','#a9dd42','#ffc92f','#d16dff'],
+    classic: ['#d76563','#21654f','#4587b6','#8769aa'],
+    lagoon: ['#1f7084','#4d9b8a','#91ab93','#6478a5'],
+    sunset: ['#c46a56','#d9a563','#914f78','#575b91'],
+    custom: colorEditors.map(input => input.value)
+  };
   const views = {
     cylinder: {label:'원통형',unit:'바퀴',area:'고리',description:'안쪽 원통을 돌려 잉크를 길게 감습니다. 안쪽과 바깥쪽의 움직임을 비교하세요.',cycle:'1바퀴는 안쪽 원통의 한 번 회전입니다.',explanation:'바깥 원통은 고정하고 안쪽 원통을 돌리는 층류 모형입니다. 경계에서 잉크의 무작위 이동은 반사됩니다.',boundary:'바깥 원통은 고정 · 안쪽 원통은 회전'},
     square: {label:'사각 캔버스형',unit:'주기',area:'사각 캔버스',description:'가로와 세로 흐름이 번갈아 그림을 늘립니다. 가장자리를 넘으면 반대편으로 이어집니다.',cycle:'1주기 = 가로 흐름 ½주기 + 세로 흐름 ½주기',explanation:'가로·세로 사인 모양 흐름을 번갈아 주는 이상화 모형입니다. 좌우와 위아래가 이어져 있어 잉크가 가장자리에서 반대편으로 넘어갑니다. 실제 벽으로 막힌 수조는 아닙니다.',boundary:'좌우 · 위아래가 이어지는 캔버스'},
@@ -13,7 +22,7 @@
   const requestedMode = new URLSearchParams(location.search).get('flow');
   let mode = Object.hasOwn(views, requestedMode) ? requestedMode : 'cylinder';
   let particles = [], turns = 0, time = 0, target = null, running = false, color = 0, rng = 73, initialRng = 73;
-  let colors = palettes.classic, drawing = false, strokes = [], manual = false, last = null, accumulator = 0, pointer = null, activePointer = null;
+  let colors = palettes[$('palette').value], drawing = false, strokes = [], manual = false, last = null, accumulator = 0, pointer = null, activePointer = null;
   const drawings = new Map();
   let experiment='reversible', live=null, liveRunning=false, liveTool='ink', liveEmitter=0;
   const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
@@ -22,7 +31,7 @@
   const liveCtx=liveLayer.getContext('2d');
   // Presentation cache only. Replaced dye particles are collectible at the cap.
   const liveMarks=new WeakMap();
-  const livePalettes={classic:['#da526a','#179d91','#397bce','#9b5ec2'],lagoon:['#147fa7','#219d95','#80a846','#686bc3'],sunset:['#df604d','#dca32f','#bd4c8f','#7355be']};
+  const livePalettes={...palettes,classic:['#da526a','#179d91','#397bce','#9b5ec2'],lagoon:['#147fa7','#219d95','#80a846','#686bc3'],sunset:['#df604d','#dca32f','#bd4c8f','#7355be']};
   const isPlaying=()=>experiment==='live'?liveRunning:running;
   const liveEffects=()=>window.WebSimAmbient?.enabled!==false&&!reducedMotion.matches;
   const random = () => { rng = (Math.imul(rng,1664525)+1013904223)>>>0; return (rng+.5)/4294967296; };
@@ -124,6 +133,7 @@
   }
   function syncSwatches() {
     const inks=experiment==='live'?livePalettes[$('palette').value]:colors;
+    colorEditors.forEach((input, i) => { if (input.value !== inks[i]) input.value = inks[i]; });
     document.querySelectorAll('[data-color]').forEach(b=>{
       b.querySelector('.swatch').style.setProperty('--swatch',inks[Number(b.dataset.color)]);
       b.setAttribute('aria-pressed',String(Number(b.dataset.color)===color));
@@ -135,8 +145,15 @@
   function dot(x,y,c,size=.025,count=35) {
     for(let i=0;i<count;i++) { const a=random()*Math.PI*2,r=Math.sqrt(random())*size; add(x+Math.cos(a)*r,y+Math.sin(a)*r,c); }
   }
+  function syncPattern() {
+    $('pattern-controls').hidden = !['braid','lace','waves'].includes($('preset').value);
+    $('repeat-value').value = $('repeat-count').value;
+    $('bend-value').value = $('bend').value + '%';
+  }
   function preset(kind) {
-    resetClock(); strokes=[]; drawing=kind==='blank'; particles=[]; rng=73;
+    resetClock(); strokes=[]; drawing=kind==='blank'; rng=73;
+    syncPattern();
+    particles = window.buildInkPattern(kind, flow.modes[mode], $('repeat-count').value, $('bend').value) || [];
     const ring = mode==='cylinder';
     if(kind==='heart') {
       for(let i=0;i<4800;i++) {
@@ -155,12 +172,14 @@
   }
   function setMode(next) {
     if(next===mode || !Object.hasOwn(views,next)) return;
-    drawings.set(mode,{particles:particles.map(p=>({...p,x:p.x0,y:p.y0})),rng:initialRng,preset:$('preset').value,drawing});
+    drawings.set(mode,{particles:particles.map(p=>({...p,x:p.x0,y:p.y0})),rng:initialRng,preset:$('preset').value,drawing,
+      repeats:$('repeat-count').value,bend:$('bend').value});
     mode=next; syncMode();
     const saved=drawings.get(mode);
     if(saved) {
       resetClock(); strokes=[]; particles=saved.particles.map(p=>({...p})); rng=initialRng=saved.rng;
       drawing=saved.drawing; $('preset').value=saved.preset;
+      $('repeat-count').value=saved.repeats; $('bend').value=saved.bend; syncPattern();
     } else preset($('preset').value);
     message(`${views[mode].label}의 처음 그림입니다. ${views[mode].description}`);
     render();
@@ -226,15 +245,21 @@
     if(mode==='cylinder') { ctx.arc(CX,CY,R,0,Math.PI*2); ctx.moveTo(CX+R*INNER,CY); ctx.arc(CX,CY,R*INNER,0,Math.PI*2,true); }
     else { const d=flow.modes[mode]; ctx.rect(CX-R*d.halfWidth,CY-R*d.halfHeight,2*R*d.halfWidth,2*R*d.halfHeight); }
   }
+  const papers = {
+    threads: {base:'#0b132a',inner:'#142953',outer:'#101a37',rim:'#466392',grid:'#2c4266',text:'#c4d6f6',accent:'#8dbdff',plate:'#263e66'},
+    points: {base:'#f6f8fc',inner:'#ffffff',outer:'#eaf0fa',rim:'#bdcce2',grid:'#d6dfed',text:'#495a77',accent:'#3456be',plate:'#dee8fb'}
+  };
+  let paper = papers.threads;
   function arrow(x,y,dx,dy,alpha=1) {
-    ctx.save(); ctx.globalAlpha=alpha; ctx.strokeStyle='#21654f'; ctx.lineWidth=2.5; ctx.lineCap='round';
+    ctx.save(); ctx.globalAlpha=alpha; ctx.strokeStyle=paper.accent; ctx.lineWidth=2.5; ctx.lineCap='round';
     const angle=Math.atan2(dy,dx),ex=x+dx,ey=y+dy;
     ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(ex,ey); ctx.moveTo(ex-8*Math.cos(angle-.55),ey-8*Math.sin(angle-.55)); ctx.lineTo(ex,ey); ctx.lineTo(ex-8*Math.cos(angle+.55),ey-8*Math.sin(angle+.55)); ctx.stroke(); ctx.restore();
   }
   function drawField() {
-    ctx.fillStyle='#f5f6f1'; ctx.fillRect(0,0,800,600);
-    pathDomain(); const liquid=ctx.createLinearGradient(80,65,680,530); liquid.addColorStop(0,'#fafcf6'); liquid.addColorStop(1,'#e4eee5'); ctx.fillStyle=liquid; ctx.fill('evenodd'); ctx.strokeStyle='#bdcebc'; ctx.lineWidth=2; ctx.stroke();
-    ctx.save(); pathDomain(); ctx.clip('evenodd'); ctx.strokeStyle='#d7e3d3'; ctx.lineWidth=1; ctx.setLineDash([3,7]);
+    paper = papers[$('ink-view').value];
+    ctx.fillStyle=paper.base; ctx.fillRect(0,0,800,600);
+    pathDomain(); const liquid=ctx.createRadialGradient(CX,CY,0,CX,CY,R*1.3); liquid.addColorStop(0,paper.inner); liquid.addColorStop(1,paper.outer); ctx.fillStyle=liquid; ctx.fill('evenodd'); ctx.strokeStyle=paper.rim; ctx.lineWidth=2; ctx.stroke();
+    ctx.save(); pathDomain(); ctx.clip('evenodd'); ctx.strokeStyle=paper.grid; ctx.lineWidth=1; ctx.setLineDash([3,7]);
     if(mode==='cylinder') {
       for(const rr of [.48,.66,.84]) { ctx.beginPath(); ctx.arc(CX,CY,R*rr,0,Math.PI*2); ctx.stroke(); }
     } else {
@@ -247,28 +272,47 @@
       const active=flow.phase(mode,turns,direction());
       for(let i=0;i<2;i++) {
         const x=CX+(i===0?-.42:.42)*R; ctx.beginPath(); ctx.arc(x,CY,R*.8,0,Math.PI*2);
-        ctx.strokeStyle=i===active?'#a7c6af':'#c8d9c9'; ctx.setLineDash([5,7]); ctx.stroke(); ctx.setLineDash([]);
+        ctx.strokeStyle=i===active?paper.rim:paper.grid; ctx.setLineDash([5,7]); ctx.stroke(); ctx.setLineDash([]);
       }
     }
     ctx.restore();
   }
   function drawInk() {
-    ctx.save(); pathDomain(); ctx.clip('evenodd'); ctx.globalAlpha=.66;
-    ctx.shadowBlur=window.WebSimAmbient?.enabled?2.5:0; ctx.shadowColor='#6b8b7770';
+    const threads=paper===papers.threads, glow=threads && liveEffects() && !lowQuality;
+    ctx.save(); pathDomain(); ctx.clip('evenodd');
+    ctx.lineCap=ctx.lineJoin='round';
+    const customThreads=threads && colors===palettes.custom;
+    if (threads && !customThreads) ctx.globalCompositeOperation='lighter';
     for(let c=0;c<4;c++) {
-      ctx.fillStyle=colors[c]; ctx.beginPath();
-      for(const p of particles) if(p.c===c) { const x=CX+p.x*R,y=CY+p.y*R; ctx.moveTo(x+1.4,y); ctx.arc(x,y,1.4,0,Math.PI*2); }
-      ctx.fill();
+      ctx.strokeStyle=colors[c]; ctx.beginPath();
+      let previous=null;
+      for(const p of particles) if(p.c===c) {
+        const x=CX+p.x*R, y=CY+p.y*R;
+        // Link only original neighbors. Stop at wrap seams and stretched gaps.
+        if (threads && p.link && previous && (p.x-previous.x)**2+(p.y-previous.y)**2 < .06**2) {
+          ctx.lineTo(x,y);
+        } else {
+          ctx.moveTo(x,y); ctx.lineTo(x+.04,y);
+        }
+        previous=p;
+      }
+      if(customThreads) {
+        // An additive black stroke would be invisible against the dark tank.
+        ctx.strokeStyle='#eff6ff'; ctx.globalAlpha=.62; ctx.lineWidth=3.8; ctx.stroke();
+        ctx.strokeStyle=colors[c];
+      }
+      if(glow) { ctx.globalAlpha=.14; ctx.lineWidth=8; ctx.stroke(); }
+      ctx.globalAlpha=threads?.86:.83; ctx.lineWidth=threads?2.45:2.9; ctx.stroke();
     }
     ctx.restore();
   }
   function drawGuides() {
-    ctx.fillStyle='#62706a'; ctx.font='18px sans-serif'; ctx.textAlign='center';
+    ctx.fillStyle=paper.text; ctx.font='18px sans-serif'; ctx.textAlign='center';
     if(mode==='cylinder') {
-      ctx.beginPath(); ctx.arc(CX,CY,R*INNER,0,Math.PI*2); ctx.fillStyle='#fff'; ctx.fill(); ctx.strokeStyle='#b8cbb3'; ctx.lineWidth=2; ctx.stroke();
+      ctx.beginPath(); ctx.arc(CX,CY,R*INNER,0,Math.PI*2); ctx.fillStyle=paper.base; ctx.fill(); ctx.strokeStyle=paper.rim; ctx.lineWidth=2; ctx.stroke();
       const a=turns*2*Math.PI-Math.PI/2; arrow(CX,CY,Math.cos(a)*R*INNER*.72,Math.sin(a)*R*INNER*.72);
-      ctx.beginPath(); ctx.arc(CX,CY,7,0,Math.PI*2); ctx.fillStyle='#21654f'; ctx.fill();
-      ctx.fillStyle='#62706a'; ctx.fillText('회전 원통',CX,CY+48);
+      ctx.beginPath(); ctx.arc(CX,CY,7,0,Math.PI*2); ctx.fillStyle=paper.accent; ctx.fill();
+      ctx.fillStyle=paper.text; ctx.fillText('회전 원통',CX,CY+48);
     } else if(mode==='square') {
       const active=flow.phase(mode,turns,direction()), sign=direction();
       if(active===0) for(const y of [-.5,.5]) arrow(115,CY+y*R,sign*Math.sign(y)*35,0,.6);
@@ -277,17 +321,17 @@
       const active=flow.phase(mode,turns,direction());
       for(let i=0;i<2;i++) {
         const x=CX+(i===0?-.42:.42)*R,sign=(i===0?1:-1)*direction();
-        ctx.save(); ctx.globalAlpha=i===active?.8:.25; ctx.strokeStyle='#21654f'; ctx.lineWidth=2.5;
+        ctx.save(); ctx.globalAlpha=i===active?.8:.25; ctx.strokeStyle=paper.accent; ctx.lineWidth=2.5;
         ctx.beginPath(); ctx.arc(x,CY,18,-Math.PI*.7,Math.PI*.7); ctx.stroke();
-        ctx.beginPath(); ctx.arc(x,CY,3,0,Math.PI*2); ctx.fillStyle='#21654f'; ctx.fill(); ctx.restore();
+        ctx.beginPath(); ctx.arc(x,CY,3,0,Math.PI*2); ctx.fillStyle=paper.accent; ctx.fill(); ctx.restore();
         arrow(x+18,CY,0,sign*10,i===active?.8:.25);
       }
     } else if(mode==='plates') {
       const d=flow.modes[mode],left=CX-d.halfWidth*R,width=2*d.halfWidth*R;
       for(const sign of [-1,1]) {
         const edge=CY+sign*d.halfHeight*R,y=sign<0?edge-19:edge;
-        ctx.fillStyle='#c4d7c6'; ctx.fillRect(left,y,width,19);
-        ctx.save(); ctx.beginPath(); ctx.rect(left,y,width,19); ctx.clip(); ctx.strokeStyle='#91b59e'; ctx.lineWidth=2;
+        ctx.fillStyle=paper.plate; ctx.fillRect(left,y,width,19);
+        ctx.save(); ctx.beginPath(); ctx.rect(left,y,width,19); ctx.clip(); ctx.strokeStyle=paper.rim; ctx.lineWidth=2;
         const offset=((sign*turns*R*2)%32+32)%32;
         for(let x=left-32+offset;x<left+width+32;x+=32) { ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(x+13,y+19); ctx.stroke(); }
         ctx.restore(); arrow(CX-40*sign*direction(),edge+sign*39,80*sign*direction(),0,.7);
@@ -298,8 +342,8 @@
     if(mode==='square') label+=' · '+(active===0?'가로 흐름':'세로 흐름');
     if(mode==='vortices') label+=' · '+(active===0?'왼쪽 작동':'오른쪽 작동');
     if(target===0) label+=' · 되돌리는 중';
-    ctx.fillStyle='#365b49'; ctx.font='600 21px sans-serif'; ctx.fillText(label,CX,29);
-    ctx.fillStyle='#62706a'; ctx.font='18px sans-serif'; ctx.fillText(views[mode].boundary,CX,578);
+    ctx.fillStyle=paper.text; ctx.font='600 21px sans-serif'; ctx.fillText(label,CX,29);
+    ctx.font='18px sans-serif'; ctx.fillText(views[mode].boundary,CX,578);
     if(!particles.length) { ctx.font='20px sans-serif'; ctx.fillText('그리기를 켜고 나만의 잉크를 놓아 보세요',CX,mode==='cylinder'?125:CY-65); }
   }
   function render() {
@@ -319,11 +363,23 @@
   $('left').onclick=()=>moveTo(turns-.25); $('right').onclick=()=>moveTo(turns+.25);
   $('restore').onclick=()=>{resetClock(); for(const p of particles) {p.x=p.x0;p.y=p.y0;} rng=initialRng; message('처음 그림을 다시 불러왔습니다. 그림을 더 그리거나 조건을 바꿔 실험하세요.');render();};
   $('clear').onclick=()=>{ $('preset').value='blank'; preset('blank'); }; $('preset').onchange=e=>preset(e.target.value);
+  for (const id of ['repeat-count','bend']) $(id).oninput=()=>preset($('preset').value);
+  $('ink-view').onchange=render;
   $('diffusion').oninput=e=>{$('diffusion-value').textContent=e.target.value==='0'?'없음':e.target.value+' / 10';};
   $('speed').oninput=e=>{ $('speed-value').textContent=Number(e.target.value).toFixed(2)+` ${unit()}/t`; accumulator=0; last=null; };
   $('draw-mode').onclick=()=>{stopPointer(); drawing=!drawing; render();};
   $('undo-stroke').onclick=()=>{if(time!==0||target!==null)return;const prior=strokes.pop();if(!prior)return;particles=prior.particles;rng=initialRng=prior.rng;message('마지막 한 획과 대칭으로 그린 잉크를 함께 되돌렸습니다.');render();};
-  $('palette').onchange=()=>{colors=palettes[$('palette').value];syncSwatches();if(live)paintLive(true);render();};
+  function applyPalette() {
+    colors=palettes[$('palette').value];syncSwatches();if(live)paintLive(true);render();
+  }
+  $('palette').onchange=()=>{
+    $('ink-colors').open=$('palette').value==='custom';
+    applyPalette();
+  };
+  for (const input of colorEditors) input.oninput=()=>{
+    colorEditors.forEach((editor, i)=>{palettes.custom[i]=editor.value;});
+    $('palette').value='custom';applyPalette();
+  };
   window.addEventListener('websim:ambient-change',()=>{if(live)paintLive(true);render();});
   reducedMotion.addEventListener('change',()=>{if(live)paintLive(true);render();});
   $('brush').oninput=e=>{$('brush-value').textContent=e.target.value;};
@@ -373,5 +429,5 @@
   window.render_game_to_text=()=>JSON.stringify(experiment==='live'?{experiment,coordinateSystem:'center (0,0), x right, y down; halfWidth 1.3, halfHeight .85; reflecting edges',mode:liveRunning?'running':'paused',live:{running:liveRunning,particleCount:live.particles.length,limit:live.limit,inputActive:activePointer!==null,quality:lowQuality?'light':'standard',effects:liveEffects(),tool:liveTool,time:live.time,injections:live.injections,stirs:live.stirs,sample:live.particles.filter((p,i)=>i%Math.max(1,Math.floor(live.particles.length/5))===0).slice(0,5)},particles:live.particles.length,time:live.time,palette:$('palette').value,color,preservedReversible:{flow:mode,turns,time,particles:particles.length,target}}:{experiment,coordinateSystem:`center (0,0), x right, y down; ${mode==='cylinder'?'inner radius .32, outer radius 1':`halfWidth ${flow.modes[mode].halfWidth}, halfHeight ${flow.modes[mode].halfHeight}`}`,flow:mode,flowLabel:views[mode].label,phase:flow.phase(mode,turns,direction()),boundary:{periodicX:flow.modes[mode].periodicX,periodicY:flow.modes[mode].periodicY},unit:unit(),preset:$('preset').value,mode:running?'running':target===null?'ready':'paused',drawing:drawing&&time===0&&target===null,undo:strokes.length,symmetry:Number($('symmetry').value),palette:$('palette').value,turns,time,diffusion:Number($('diffusion').value),particles:particles.length,errorPercent:error(),target,sample:particles.slice(0,3)});
   window.advanceTime=ms=>{manual=true;for(let t=0;t<ms/1000-1e-9;t+=DT)update(Math.min(DT,ms/1000-t));render();};
   function frame(now){if(!manual&&!document.hidden&&last!==null&&isPlaying()){accumulator+=Math.min((now-last)/1000,.1);while(accumulator>=DT){update(DT);accumulator-=DT;}render();}last=now;requestAnimationFrame(frame);}
-  syncMode();preset('heart');if(new URLSearchParams(location.search).get('experiment')==='live')setExperiment('live');requestAnimationFrame(frame);
+  syncMode();syncSwatches();preset($('preset').value);if(new URLSearchParams(location.search).get('experiment')==='live')setExperiment('live');requestAnimationFrame(frame);
 })();

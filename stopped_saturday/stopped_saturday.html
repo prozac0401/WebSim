@@ -3,12 +3,13 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f5f2ea">
+  <meta name="theme-color" content="#f6f8fc">
   <meta name="description" content="깁스와 목발로 맞는 첫 주말. 열두 번의 선택에 따라 시간과 몸 상태가 달라지는 일상 이야기 게임.">
   <title>멈춘 토요일 · WebSim</title>
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="saturday.css">
   <link rel="stylesheet" href="body-status.css">
+  <link rel="stylesheet" href="../assets/story-theme.css">
   <script src="legacy/scenario-scenes-v2.js" defer></script>
   <script src="legacy/story-engine-v2.js" defer></script>
   <script src="scenario-scenes.js" defer></script>
@@ -22,8 +23,8 @@
 </head>
 <body>
   <a class="skip" href="#story-panel">이야기로 건너뛰기</a>
-  <header class="site-header shell">
-    <a class="brand" href="../index.html"><span aria-hidden="true">W·</span> WebSim</a>
+  <header class="site-header shell story-header">
+    <a class="brand story-home" href="../index.html" aria-label="WebSim 홈"><img src="../assets/favicon.svg" alt="" width="33" height="33">WebSim</a>
     <nav aria-label="페이지 이동"><a href="../index.html#catalog">다른 실험</a><a href="stopped_saturday_doc.html">게임 방법 <span aria-hidden="true">↗</span></a></nav>
   </header>
   <main class="shell" id="main">

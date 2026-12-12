@@ -97,3 +97,67 @@ main{max-width:1220px;padding-top:25px;padding-bottom:30px}.site-header{padding-
   .phase-event .six-stats { padding: 0; gap: 6px 8px; }
   .phase-event .scene-stamp { display: none; }
 }
+
+/* Leave the picture-book scene intact. Align the surrounding form and
+   playback controls with the catalog. */
+main, .site-footer {
+  width: calc(100% - var(--websim-gutter));
+  max-width: var(--websim-width);
+  margin-inline: auto;
+  padding-inline: 0;
+}
+.site-footer { color: var(--muted); }
+.meeting-intro, .meeting-actions, .life-directions > button, .auto-control-copy { min-width: 0; }
+.meeting-intro :is(h1, .life-intro, .life-housing), .week-story h2 {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.life-facts span { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.life-housing { margin-bottom: 16px; }
+.meeting-actions button { word-break: keep-all; }
+.meeting-scene .scene-wrap, .stage-scene .scene-wrap { border-radius: 16px; border-color: var(--line); }
+.scene-caption, .disclosure, .auto-preferences, .auto-preference-grid button,
+.life-directions button, .season-picker select, .field :is(input, select), .activity-card,
+.preset, .preference, .slot:not(.filled, .unavailable) {
+  background: var(--card);
+  border-color: var(--line);
+}
+.secondary, .life-facts span, .autoplay-controls, .advance-bar, .automatic-narration,
+.life-directions button[aria-pressed=true], .auto-preference-grid button[aria-pressed=true],
+.preference:has(input:checked), .preset.active, .activity-card.active, .slot.filled {
+  background: var(--mint);
+}
+.secondary, .autoplay-controls, .advance-bar, .slot.filled, .tabs { border-color: var(--line); }
+.automatic-narration, .week-vignettes p { border-color: var(--websim-accent); }
+.setup-bottom, .play-drawers { max-width: none; }
+.play-drawers .slot { overflow-wrap: anywhere; }
+.auto-preference-grid { overscroll-behavior: auto; scroll-padding: 8px; }
+.auto-preference-grid button:focus-visible { outline-offset: -3px; }
+.life-directions button { white-space: normal; word-break: keep-all; overflow-wrap: anywhere; }
+.life-directions button:hover:enabled, .activity-card:hover:enabled,
+.auto-preference-grid button:hover:enabled, .preset:hover:enabled {
+  background: var(--mint);
+  border-color: var(--teal);
+}
+.notice:not(.error) { background: var(--ink); }
+@media (min-width: 901px) {
+  .life-meeting { padding-top: 0; }
+  .meeting-scene, .stage-scene { align-self: start; }
+  .play-stage { align-items: start; }
+  .life-intro { max-width: none; }
+  .meeting-intro .life-facts { margin-bottom: 12px; }
+  .week-story { padding-top: 6px; }
+  .play-drawers .disclosure > summary, .setup-bottom .disclosure > summary { font-size: 14px; }
+}
+@media (max-width: 390px), (min-width: 701px) and (max-width: 830px) {
+  .life-directions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 700px) {
+  .life-housing { margin-bottom: 10px; }
+  .autoplay-controls { background: var(--card); }
+  .play-drawers :is(button, select, input, summary) { scroll-margin-bottom: calc(88px + env(safe-area-inset-bottom)); }
+  .play-drawers .tabs { flex-wrap: wrap; }
+  .play-drawers .tab { flex: 1 1 auto; }
+  .play-drawers .slot { font-size: 11px; }
+  .meeting-actions button { padding-inline: 6px; }
+}
