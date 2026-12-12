@@ -46,3 +46,15 @@
   #ink-app .ink-flow-picker { gap:6px; padding-block:10px }
   #ink-app #stage { margin:10px }
 }
+
+#ink-app .ink-flow-picker {
+  grid-template-columns: minmax(0,1fr);
+  gap: 6px;
+  margin: 0 0 14px;
+  padding: 0 0 14px;
+  background: transparent;
+}
+#ink-app .ink-flow-picker label { font-size: 13px; }
+#ink-app .ink-flow-picker small { font-size: 12px; }
+#ink-app .ink-experiments { padding-block: 10px; }
+#ink-app .ink-experiments button { min-width: 0; }

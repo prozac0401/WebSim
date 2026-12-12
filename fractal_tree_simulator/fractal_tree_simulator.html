@@ -42,14 +42,16 @@
   #fractal-tree-app #tree-canvas { width:calc(100% - 24px); margin:12px auto; }
   #fractal-tree-app .sim-stat-grid .sim-stat strong { font-size:clamp(15px,4.2vw,20px); }
 }
+
+#fractal-tree-app .fractal-gallery { margin: 0 0 14px; gap: 5px; }
+#fractal-tree-app .fractal-gallery button { font-size: 11px; padding-inline: 3px; }
+#fractal-tree-app .fractal-gallery canvas { height: auto; }
+@media (min-width: 821px) and (max-width: 1090px), (max-width: 359px) {
+  #fractal-tree-app .fractal-gallery { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
 </style></head><body><main id="fractal-tree-app" class="sim-app sim-app--fractal-tree-app">
 <div class="sim-workspace"><section class="sim-stage-panel sim-panel"><div class="sim-panel-heading"><div><span class="sim-section-title">PATTERN STUDIO</span><h2 id="pattern-title">가지 나무</h2></div><span class="fractal-tag">L-SYSTEM</span></div><div class="sim-toolbar"><button class="sim-primary" id="fractal-play" aria-pressed="false">자동 재생</button><button id="grow">한 단계 생성</button><button id="reset">시작 모양</button><button id="export">SVG 저장</button><label class="sim-playback" for="playback-speed">재생 속도<select id="playback-speed"><option value="0.25">천천히 · 4초/단계</option><option value="0.5" selected>보통 · 2초/단계</option><option value="1">빠르게 · 1초/단계</option><option value="2">매우 빠르게 · 0.5초/단계</option></select></label></div>
-<div class="fractal-gallery" role="group" aria-label="완성된 무늬로 시작하기">
-  <button type="button" data-fractal="Frost"><canvas width="216" height="168" aria-hidden="true"></canvas>서리꽃</button>
-  <button type="button" data-fractal="Coral"><canvas width="216" height="168" aria-hidden="true"></canvas>산호 정원</button>
-  <button type="button" data-fractal="Lotus"><canvas width="216" height="168" aria-hidden="true"></canvas>겹연꽃</button>
-  <button type="button" data-fractal="Mosaic"><canvas width="216" height="168" aria-hidden="true"></canvas>유리 바람개비</button>
-</div>
+
 <canvas id="tree-canvas" width="900" height="700" aria-label="규칙을 반복해 그린 프랙털 무늬"></canvas>
 <form id="seed-form" class="seed-form">
   <label for="seed">무늬 번호</label>
@@ -59,7 +61,13 @@
   <button type="button" id="replay">다시 그리기</button>
 </form>
 <div class="sim-stat-grid"><div class="sim-stat"><span>계산된 반복 단계</span><strong id="generation-stat">0</strong></div><div class="sim-stat"><span>표시한 선</span><strong id="lines-stat">1</strong><small id="lines-total">전체 1</small></div><div class="sim-stat"><span>갈라진 가지</span><strong id="branches-stat">0</strong></div></div><p id="growth-status" class="sim-note" role="status">한 단계 생성으로 규칙을 반복해 보세요.</p></section>
-<aside class="sim-controls-panel sim-panel"><div class="sim-panel-heading"><div><span class="sim-section-title">CHANGE ONE RULE</span><h2>무늬의 재료</h2></div></div><label class="sim-control" for="pattern">무늬 선택<select id="pattern"><option value="Fractal Tree">가지 나무 · Fractal Tree</option><option value="Classic Fractal Plant">양치식물 · Fractal Plant</option><option value="Koch Snowflake">코흐 눈꽃</option><option value="Sierpinski Triangle">시어핀스키 삼각형</option><option value="Dragon Curve">드래곤 곡선</option><option value="Levy C-Curve">레비 C 곡선</option><option value="Hilbert Curve">힐베르트 곡선</option><option value="Gosper">고스퍼 곡선</option><option value="Willow">부채나무 · 네 방향 가지</option><option value="Koch Island">코흐 섬 · 네모 해안선</option><option value="Fivefold Curve">오각 회전 무늬 · 창작 규칙</option>
+<aside class="sim-controls-panel sim-panel"><div class="sim-panel-heading"><div><span class="sim-section-title">CHANGE ONE RULE</span><h2>무늬의 재료</h2></div></div><div class="fractal-gallery" role="group" aria-label="완성된 무늬로 시작하기">
+  <button type="button" data-fractal="Frost"><canvas width="216" height="168" aria-hidden="true"></canvas>서리꽃</button>
+  <button type="button" data-fractal="Coral"><canvas width="216" height="168" aria-hidden="true"></canvas>산호 정원</button>
+  <button type="button" data-fractal="Lotus"><canvas width="216" height="168" aria-hidden="true"></canvas>겹연꽃</button>
+  <button type="button" data-fractal="Mosaic"><canvas width="216" height="168" aria-hidden="true"></canvas>유리 바람개비</button>
+</div>
+<label class="sim-control" for="pattern">무늬 선택<select id="pattern"><option value="Fractal Tree">가지 나무 · Fractal Tree</option><option value="Classic Fractal Plant">양치식물 · Fractal Plant</option><option value="Koch Snowflake">코흐 눈꽃</option><option value="Sierpinski Triangle">시어핀스키 삼각형</option><option value="Dragon Curve">드래곤 곡선</option><option value="Levy C-Curve">레비 C 곡선</option><option value="Hilbert Curve">힐베르트 곡선</option><option value="Gosper">고스퍼 곡선</option><option value="Willow">부채나무 · 네 방향 가지</option><option value="Koch Island">코흐 섬 · 네모 해안선</option><option value="Fivefold Curve">오각 회전 무늬 · 창작 규칙</option>
 <option value="Frost">서리꽃</option><option value="Coral">산호 정원</option><option value="Lotus">겹연꽃</option><option value="Mosaic">유리 바람개비</option>
 <option value="Generated" id="generated-option" disabled>번호로 만든 무늬</option><option value="Custom" id="custom-option" disabled>내가 만든 무늬</option>
 </select></label>

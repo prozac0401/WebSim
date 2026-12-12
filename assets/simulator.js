@@ -61,7 +61,7 @@
   document.title = `${title} · WebSim`;
 
   // Embedded experiments retain their compact layout and omit site navigation.
-  if (window.self !== window.top) {
+  if (window.self !== window.top && !window.frameElement?.hasAttribute('data-websim-full-page')) {
     document.body.classList.add('lab-embedded');
     return;
   }

@@ -10,13 +10,7 @@
 </head>
 <body class="websim-page"><main class="sim-app experiment-app" id="auxetic-app">
 <noscript>실험을 실행하려면 JavaScript를 켜 주세요. <a href="auxetic_workshop_doc.html">사용법 읽기</a></noscript>
-<section class="structure-library" aria-labelledby="library-title">
-  <div class="library-heading"><h2 id="library-title">형상 라이브러리 <span id="structure-count"></span></h2>
-    <div id="shape-filters" class="shape-filters" role="group" aria-label="구조 종류"></div>
-    <div class="library-scroll"><button id="gallery-prev" aria-label="앞쪽 구조 보기">←</button><button id="gallery-next" aria-label="뒤쪽 구조 보기">→</button></div>
-  </div>
-  <div id="shape-gallery" class="shape-gallery" role="group" aria-label="미리보기에서 구조 선택"></div>
-</section>
+
 <div class="sim-workspace">
   <section class="sim-stage-panel">
     <div class="sim-panel-heading"><div><span class="sim-section-title" id="structure-family">AUXETIC EXPLORER</span><h2 id="structure-title">당길수록 달라지는 빈틈</h2></div><span class="sim-chip" id="mode-chip">함께 넓어지는 중</span></div>
@@ -32,7 +26,14 @@
     <p class="sim-note live-message" id="message" role="status">양옆 손잡이를 바깥으로 당겨 보세요. 정사각 판이 회전하며 가로·세로가 함께 넓어집니다.</p>
   </section>
   <aside class="sim-controls-panel">
-    <div class="sim-panel-heading"><div><span class="sim-section-title">PULL & DISCOVER</span><h2>연결을 바꾸는 공방</h2></div></div>
+
+<section class="structure-library" aria-labelledby="library-title">
+  <div class="library-heading"><h2 id="library-title">구조 선택 <span id="structure-count"></span></h2>
+    <div id="shape-filters" class="shape-filters" role="group" aria-label="구조 종류"></div>
+    <div class="library-scroll"><button id="gallery-prev" aria-label="앞쪽 구조 보기">←</button><button id="gallery-next" aria-label="뒤쪽 구조 보기">→</button></div>
+  </div>
+  <div id="shape-gallery" class="shape-gallery" role="group" aria-label="미리보기에서 구조 선택"></div>
+</section>
     <label class="sim-control" for="preset">구조 불러오기<select id="preset" aria-describedby="model-note"></select></label>
     <p class="model-note" id="model-note"></p>
     <div id="repeat-control" class="sim-control" hidden><label for="repeat">반복 구성 <output id="repeat-value"></output></label><input id="repeat" type="range" min="2" max="5" step="1" value="3"><small>반복 수를 바꾸면 연결 잠금이 풀립니다.</small></div>
