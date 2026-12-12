@@ -1,0 +1,70 @@
+@import url("./theme.css");
+
+/* The three games draw their own scenes, but share site typography, navigation
+   and interaction colors. Retain the original canvas and game-state colors. */
+:root {
+  --paper: var(--websim-paper);
+  --card: var(--websim-surface);
+  --cream: var(--websim-surface);
+  --ink: var(--websim-ink);
+  --muted: var(--websim-muted);
+  --line: var(--websim-line);
+  --green: var(--websim-accent);
+  --teal: var(--websim-accent);
+  --teal-dark: var(--websim-accent-hover);
+  --mint: var(--websim-accent-soft);
+  --accent: var(--websim-accent);
+  font-family: var(--websim-font);
+  color: var(--ink);
+  background: var(--paper);
+}
+.story-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: calc(100% - var(--websim-gutter));
+  max-width: var(--websim-width);
+  min-height: 66px;
+  margin-inline: auto;
+  padding: 0;
+  border-bottom: 1px solid var(--line);
+}
+.story-header .story-home {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 22px;
+  letter-spacing: -.8px;
+  color: var(--ink);
+  font-weight: 800;
+  text-decoration: none;
+}
+.story-header nav {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.story-header nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--muted);
+  text-decoration: none;
+}
+.story-header nav a:last-child, .story-header nav a:hover { color: var(--websim-accent); }
+.story-header nav a:hover { text-decoration: underline; text-underline-offset: 4px; }
+:is(button, a, select, textarea, input, summary):focus-visible {
+  outline: 3px solid var(--websim-focus);
+  outline-offset: 3px;
+}
+button.primary:hover:enabled { background: var(--websim-accent-hover); }
+@media (max-width: 640px) {
+  .story-header { min-height: 56px; }
+  .story-header nav { font-size: 12px; gap: 12px; }
+  .story-header .story-home { font-size: 19px; gap: 5px; }
+  .story-home img { width: 28px; height: 28px; }
+}
+@media print { .story-header { display: none; } }

@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="description" content="회전 판 5개, 접힘 격자 2개, 키리가미 절개 1개로 구성한 8개 예제를 펼쳐 보세요. 가로·세로 변화와 연결의 움직임을 비교합니다.">
+  <meta name="description" content="회전 꽃잎, 바람개비 격자, 가위살 고리 등 11개 예제를 펼쳐 보세요. 반복 개수를 바꾸고 연결점의 이동 경로를 비교합니다.">
   <title>늘리면 넓어지는 구조물 · WebSim</title>
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/simulator.css"><link rel="stylesheet" href="../assets/experiments.css"><link rel="stylesheet" href="auxetic_workshop.css">
@@ -11,17 +11,18 @@
 <body class="websim-page"><main class="sim-app experiment-app" id="auxetic-app">
 <noscript>실험을 실행하려면 JavaScript를 켜 주세요. <a href="auxetic_workshop_doc.html">사용법 읽기</a></noscript>
 <section class="structure-library" aria-labelledby="library-title">
-  <div class="library-heading"><div><span class="sim-section-title">SHAPE COLLECTION</span><h2 id="library-title">형상 라이브러리 <span id="structure-count"></span></h2></div><div class="library-scroll"><button id="gallery-prev" aria-label="앞쪽 구조 보기">←</button><button id="gallery-next" aria-label="뒤쪽 구조 보기">→</button></div></div>
-  <div id="shape-filters" class="shape-filters" role="group" aria-label="구조 종류"></div>
+  <div class="library-heading"><h2 id="library-title">형상 라이브러리 <span id="structure-count"></span></h2>
+    <div id="shape-filters" class="shape-filters" role="group" aria-label="구조 종류"></div>
+    <div class="library-scroll"><button id="gallery-prev" aria-label="앞쪽 구조 보기">←</button><button id="gallery-next" aria-label="뒤쪽 구조 보기">→</button></div>
+  </div>
   <div id="shape-gallery" class="shape-gallery" role="group" aria-label="미리보기에서 구조 선택"></div>
-  <p class="library-help">미리보기를 눌러 선택하세요. 회전 판 5개 예제는 같은 구조의 판 비율과 시작 늘림을 바꾼 변형입니다.</p>
 </section>
 <div class="sim-workspace">
   <section class="sim-stage-panel">
     <div class="sim-panel-heading"><div><span class="sim-section-title" id="structure-family">AUXETIC EXPLORER</span><h2 id="structure-title">당길수록 달라지는 빈틈</h2></div><span class="sim-chip" id="mode-chip">함께 넓어지는 중</span></div>
     <p class="structure-description" id="structure-description"></p>
-    <div class="sim-toolbar"><button class="sim-primary" id="pull">조금 더 늘리기</button><button id="push">조금 접기</button><button id="reset">다시 시작</button><button id="fullscreen" class="sim-toolbar-spacer">전체화면</button></div>
-    <div class="experiment-stage" id="stage"><canvas id="canvas" width="900" height="660" tabindex="0" aria-label="초록색 판이 꼭짓점 힌지로 연결된 구조입니다. 양옆 손잡이를 끌어 늘리고 연결점을 누르면 선택됩니다." aria-describedby="canvas-help"></canvas><button class="fullscreen-exit" id="exit-fullscreen" aria-label="전체화면 닫기">닫기 ×</button></div>
+    <div class="sim-toolbar"><button class="sim-primary" id="pull">조금 더 늘리기</button><button id="push">조금 접기</button><button id="cycle">한 번 펼쳐 보기</button><button id="reset">다시 시작</button><button id="fullscreen" class="sim-toolbar-spacer">전체화면</button></div>
+    <div class="experiment-stage" id="stage"><canvas id="canvas" width="900" height="660" tabindex="0" aria-label="양옆 손잡이를 끌어 늘리고 연결점을 누르면 선택됩니다." aria-describedby="canvas-help"></canvas><button class="fullscreen-exit" id="exit-fullscreen" aria-label="전체화면 닫기">닫기 ×</button></div>
     <div class="stage-caption" id="canvas-help"><span>손잡이 끌기 · 연결점 탭 · ← → 늘림 조절</span><span>L 선택 연결 잠금 · F 전체화면</span></div>
     <div class="sim-stat-grid stage-stats">
       <div class="sim-stat"><span>가로 길이</span><strong id="width-stat">—</strong><small id="width-change">—</small></div>
@@ -32,18 +33,20 @@
   </section>
   <aside class="sim-controls-panel">
     <div class="sim-panel-heading"><div><span class="sim-section-title">PULL & DISCOVER</span><h2>연결을 바꾸는 공방</h2></div></div>
-    <label class="sim-control" for="mission">실험 목표<select id="mission"><option value="free">자유 실험</option><option value="window">01 · 창에 꼭 맞추기</option><option value="lock">02 · 잠긴 연결 풀기</option><option value="turn">03 · 더 넓게, 더 낮게</option></select></label>
-    <p class="instruction" id="mission-help">① 당기기 → ② 연결 잠그기 → ③ 모양 바꾸기<br>회전만으로 달라지는 가로·세로를 비교하세요.</p>
-    <p class="sim-helper" id="mission-result" aria-live="polite">자유 실험에서는 목표 창이 표시되지 않습니다.</p>
     <label class="sim-control" for="preset">구조 불러오기<select id="preset" aria-describedby="model-note"></select></label>
     <p class="model-note" id="model-note"></p>
+    <div id="repeat-control" class="sim-control" hidden><label for="repeat">반복 구성 <output id="repeat-value"></output></label><input id="repeat" type="range" min="2" max="5" step="1" value="3"><small>반복 수를 바꾸면 연결 잠금이 풀립니다.</small></div>
     <div class="sim-control"><label for="extension"><span id="extension-label">기준 형태 대비 가로 늘림</span> <output id="extension-value">20.0%</output></label><input id="extension" type="range" min="0" max="41.421356" step="0.1" value="20"><small id="extension-help">손잡이와 같은 조작입니다. 끝에서는 가로가 더 늘어나지 않습니다.</small></div>
     <div class="sim-control"><label for="aspect"><span id="aspect-label">구조의 가로 / 세로</span> <output id="aspect-value">1.00</output></label><input id="aspect" type="range" min="0.5" max="2" step="0.05" value="1"><small id="aspect-help">모양을 바꾸면 잠금과 기준선도 새로 설정됩니다.</small></div>
+    <label class="comparison-option"><input id="trail" type="checkbox" checked> 선택한 연결의 이동 경로 보기</label>
+    <label class="comparison-option"><input type="checkbox" id="comparison" checked> 면적 일정 비교막 함께 보기</label>
+    <label class="sim-control" for="mission">실험 목표<select id="mission"><option value="free">자유 실험</option><option value="window">01 · 창에 꼭 맞추기</option><option value="lock">02 · 잠긴 연결 풀기</option><option value="turn">03 · 더 넓게, 더 낮게</option></select></label>
+    <p class="instruction" id="mission-help"></p>
+    <p class="sim-helper" id="mission-result" aria-live="polite"></p>
     <h3 class="sim-section-title">연결점 선택과 잠금 <span id="lock-count">0개 잠김</span></h3>
     <label class="sim-control" for="hinge-select">선택한 연결<select id="hinge-select"></select><small>연결점을 직접 누르거나 이 목록에서 고르세요.</small></label>
     <div class="button-row"><button id="toggle-lock" aria-pressed="false">선택 연결 잠그기</button><button id="unlock-all">모두 풀기</button></div>
     <p class="sim-helper">모든 부분이 함께 펼쳐지는 모형입니다. <strong>연결 하나만 잠가도 전체가 멈춥니다.</strong> 모양을 정한 뒤 잠금을 시험하세요.</p>
-    <label class="comparison-option"><input type="checkbox" id="comparison" checked> 면적 일정 비교막 함께 보기</label>
     <div class="button-row"><button id="pin-reference">현재 모양 기억</button><button id="clear-reference" disabled>기억 지우기</button><button id="save">PNG 저장</button></div>
     <p class="sim-note" id="reference-note"></p><details class="sim-explainer"><summary>늘어나는 것은 무엇인가요?</summary><p>판의 회전, 오목한 셀의 열림, 절개 사이의 펼침을 비교합니다. 회전 판은 변 길이를 유지하며, 다섯 예제는 같은 회전 구조의 비율과 시작 늘림을 달리한 것입니다.</p><p>접힘 격자와 절개 구조는 정해진 기하 규칙으로 펼치는 예시이며, 재료의 길이 보존이나 실제 탄성 변형을 계산하지 않습니다. 산호색 점선은 같은 가로 길이에서 면적을 일정하게 유지하는 비교막입니다. <a href="auxetic_workshop_doc.html">모형과 식 읽기 ↗</a></p></details>
   </aside>

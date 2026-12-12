@@ -70,8 +70,8 @@ function finiteDimensions(g) {
 }
 
 test('retained presets expose complete shape metadata, selectable nodes and honest dimensions at every aspect/limit', () => {
-  assert.deepEqual(E.PRESETS.map(p => p.id), ['square', 'tall', 'wide', 'diamond', 'ribbon', 'honeycomb', 'chevron', 'kirigami']);
-  assert.equal(new Set(E.PRESETS.map(p => p.id)).size, 8);
+  assert.deepEqual(E.PRESETS.map(p => p.id), ['square', 'tall', 'wide', 'diamond', 'ribbon', 'honeycomb', 'chevron', 'kirigami', 'iris', 'rotors', 'scissors']);
+  assert.equal(new Set(E.PRESETS.map(p => p.id)).size, 11);
   assert.equal(E.PRESETS.filter(p => p.kind === 'plate').length, 5);
   assert.equal(E.PRESETS.filter(p => p.family === '접힘 격자').length, 2);
   assert.equal(E.PRESETS.filter(p => p.family === '절개와 회전').length, 1);
@@ -192,5 +192,38 @@ test('folded grids and cut patterns have distinct motifs and change internal sha
     }
     assert.ok(normalizedChange > .012, `${preset.id}: needs internal shape change`);
   }
-  assert.equal(signatures.size, 3);
+  assert.equal(signatures.size, 6);
+});
+
+test('compound patterns change topology while preserving deployment and valid selectable joints', () => {
+  for (const id of ['iris', 'rotors', 'scissors']) {
+    const s = E.createState();
+    E.loadPreset(s, id);
+    const initial = E.geometry(s);
+    const counts = new Set();
+    for (const n of [2, 3, 4, 5]) {
+      E.toggleLock(s, E.geometry(s).hinges.at(-1).id);
+      assert.ok(E.setRepeat(s, n));
+      assert.deepEqual(s.locked, []);
+      assert.equal(s.structure, id);
+      near(E.geometry(s).deploymentFraction, initial.deploymentFraction);
+      counts.add(E.geometry(s).paths.length);
+      for (const t of [0, .47, 1]) {
+        const g = E.geometry({ ...s, extension: E.maxExtension(s) * t });
+        finiteDimensions(g);
+        assert.ok(g.hinges.some(h => h.id === s.selected));
+        for (const h of g.hinges) assert.ok(g.paths.some(p => onPath(h, p)), h.id);
+        if (id === 'scissors') {
+          for (const { points: [a, b] } of g.paths) near(Math.hypot(a.x - b.x, a.y - b.y), 1.7);
+          for (const h of g.hinges.filter(h => h.id.startsWith('cross-'))) {
+            assert.equal(g.paths.filter(p => onPath(h, p)).length, 2);
+          }
+        }
+      }
+    }
+    assert.equal(counts.size, 4);
+    for (const invalid of [1, 2.5, 6, NaN]) assert.equal(E.setRepeat(s, invalid), false);
+    E.loadPreset(s, id);
+    assert.deepEqual(E.geometry(s), initial);
+  }
 });

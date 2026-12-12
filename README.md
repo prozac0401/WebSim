@@ -1,10 +1,17 @@
 # WebSim
 
-**지금 만나 볼 이야기: [주말 계획표 시즌2](weekend_season2/index.html)** — 가상의 다른 삶에서 일·가족·취미·휴식을 챙기며 주말을 계획하고, 한 해의 이야기를 만들어 보세요. 홈페이지 첫 화면에서 바로 시작할 수 있습니다.
+[WebSim](https://prozac0401.github.io/WebSim/)에서 궤도를 그리고 잉크를 섞어 보세요. 추천 실험에는 [주말 계획표 시즌2](weekend_season2/index.html)도 있습니다.
 
 브라우저에서 직접 조작하는 시뮬레이터와 도구 32개를 모았습니다. [전체 도구 목록](https://prozac0401.github.io/WebSim/)에서 이름·주제 검색과 분류 필터를 사용할 수 있습니다. 각 실행 화면의 **WebSim / 다른 실험 / 이론·사용법**으로 이동할 수 있습니다.
 
 사용법은 첫 실험의 순서와 결과 읽기를 앞에 배치합니다. 모형의 규칙, 수식, 구현 가정과 참고자료는 뒤의 **제작 원리와 학술적 의미**에서 펼쳐 볼 수 있습니다. 화면의 색과 숫자는 이 설명과 연결해 읽을 수 있습니다.
+
+## [최근 업데이트](https://prozac0401.github.io/WebSim/?view=updated)
+
+- [중력과 위성의 궤도](gravity_simulator/gravity_simulator.html)에서 8가지 배치를 고르고 예상 경로와 실제 이동을 비교하세요.
+- [소리 미로](sound_maze/sound_maze.html)와 [보물지도 원정](treasure_lab/treasure_lab.html?mode=expedition&map=generated&seed=42)은 지도 번호로 같은 지형을 다시 만듭니다.
+- [잉크 타임머신](ink_time_machine/ink_time_machine.html)에서 색과 굴곡을 바꾸고, [프랙털](fractal_tree_simulator/fractal_tree_simulator.html)에서 그리기 규칙을 직접 편집하세요.
+- [늘리면 넓어지는 구조물](auxetic_workshop/auxetic_workshop.html)에서는 꽃잎, 바람개비, 가위살 고리의 움직임을 따라갈 수 있습니다.
 
 ## 생활과 도구
 
@@ -40,7 +47,7 @@
 
 - [진화하는 드리프트](evolving_drift/evolving_drift.html) — EV2의 순정 후륜 7개 차종·16개 출고 조합으로 운전 조작을 진화시킵니다. 코스별 1,024개 유전값에 진입 라인·슬립각·카운터 시점·구동 슬립·유지 기어를 담고, 실제 대회 구간을 자료로 재구성한 코스에서 비교합니다. · [코스 자료](evolving_drift/track-research.html) · [사용법](evolving_drift/evolving_drift_doc.html) · [자료와 모형의 범위](evolving_drift/RESOURCES.md)
 - [그림자 조각 공방](shadow_sculpture/shadow_sculpture.html) — 두 방향의 그림자를 맞추고, 같은 그림자를 남기는 더 작은 조각을 만듭니다. · [사용법](shadow_sculpture/shadow_sculpture_doc.html)
-- [늘리면 넓어지는 구조물](auxetic_workshop/auxetic_workshop.html) — 회전 판의 비율·시작값 예제 5종, 접힘 격자 2종, 키리가미 절개로 연결과 가로·세로 변화를 비교합니다. · [사용법](auxetic_workshop/auxetic_workshop_doc.html)
+- [늘리면 넓어지는 구조물](auxetic_workshop/auxetic_workshop.html) — 회전판, 접힘 격자, 키리가미와 복합 기구까지 11가지 예제의 펼침과 관절 궤적을 비교합니다. · [사용법](auxetic_workshop/auxetic_workshop_doc.html)
 - [잉크 타임머신](ink_time_machine/ink_time_machine.html) — 섞고 되돌리는 실험과, 움직이는 잉크에 색을 더하고 휘젓는 자유 실험을 오갑니다. · [사용법](ink_time_machine/ink_time_machine_doc.html)
 - [소리 미로](sound_maze/sound_maze.html) — 음원과 벽을 옮기고 위상을 바꿔, 조용한 자리를 찾습니다. · [사용법](sound_maze/sound_maze_doc.html)
 - [클릭으로 만드는 우주](cosmic-simulator-single-div/cosmic-simulator-single-div.html) — 천체 생성·이동·합쳐짐 관찰 · [사용법](cosmic-simulator-single-div/cosmic-simulator-single-div_doc.html) · [관련 글](https://prozac0401.tistory.com/56)
@@ -53,7 +60,7 @@
 - [포식자와 먹이의 관계](predator_prey_simulator/predator_prey_simulator.html) — 식물·초식동물·육식동물의 수 변화 · [사용법](predator_prey_simulator/predator_prey_simulator_doc.html) · [관련 글](https://prozac0401.tistory.com/69)
 - [개미와 땅속 양분](ant_nitrogen_cycle_simulator/ant_nitrogen_cycle_simulator.html) — 양분 운반과 식물 변화 · [사용법](ant_nitrogen_cycle_simulator/ant_nitrogen_cycle_simulator_doc.html)
 
-관련 블로그 글이 없는 도구는 메인 목록에 ‘관련 글 미등록’으로 표시합니다. 실행 화면과 사용법은 사용할 수 있습니다.
+카드의 책갈피로 저장한 즐겨찾기와 목록 보기 방식은 현재 브라우저에 보관합니다. 검색어와 주제, 업데이트 필터는 주소에 반영됩니다. 사진은 실험 주제를 보여 주기 위해 생성한 WebP 이미지이며 실제 시뮬레이션 화면과 다릅니다. 관련 글이 등록된 카드에만 해당 링크를 표시합니다.
 
 ## 로컬에서 확인하기
 

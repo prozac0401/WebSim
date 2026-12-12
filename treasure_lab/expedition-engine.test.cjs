@@ -71,3 +71,59 @@ test('new geography changes routes and exposes only three bridges or four ring p
   const intoRing = E.preview(ring, 0, 0, 55); assert(intoRing.path.some(i => ring.terrain[i] === 'pass'));
   assert.notEqual(E.preview(river, 0, 0, 55).days, intoRing.days);
 });
+
+test('generated maps vary their river crossings, cliffs and ore, keeping the entire land connected', () => {
+  const layouts = new Set(), sites = new Set(), crossings = new Set();
+  for (const seed of [...Array.from({ length: 160 }, (_, i) => i + 1), 999999]) {
+    const s = E.create({ expeditionMap: 'generated', seed });
+    const original = E.create({ ...s.config, exploration: .9, budget: 24, period: 4 });
+    for (const key of ['terrain', 'field', 'prospects']) assert.deepEqual(s[key], original[key]);
+    assert.deepEqual(s.terrain, E.geography('generated', seed));
+    layouts.add(s.terrain.join(','));
+    sites.add(s.prospects.join(','));
+    crossings.add(s.terrain.filter(t => t === 'bridge').length);
+    assert.equal(s.terrain.filter(t => t === 'pass').length, 2);
+    assert.ok(s.terrain.includes('mountain') && s.terrain.includes('river') && s.terrain.includes('rock'));
+    const starts = s.worlds[0].agents.map(agent => agent.cell);
+    for (const cell of starts) assert.equal(s.terrain[cell], 'plain');
+    const reachable = new Set([starts[0]]);
+    for (const cell of reachable) {
+      for (const adjacent of [cell - 1, cell + 1, cell - E.COLS, cell + E.COLS]) {
+        if (Math.abs(adjacent % E.COLS - cell % E.COLS) <= 1 && Number.isFinite(E.costOf(s.terrain[adjacent]))) reachable.add(adjacent);
+      }
+    }
+    s.terrain.forEach((terrain, i) => {
+      assert.equal(reachable.has(i), Number.isFinite(E.costOf(terrain)));
+      if (!reachable.has(i)) assert.equal(s.field[i], 0);
+    });
+    assert.equal(new Set(s.prospects).size, 3);
+    for (const cell of s.prospects) {
+      assert.ok(!starts.includes(cell) && reachable.has(cell));
+      const trip = E.preview(s, 0, 0, cell);
+      assert.equal(trip.knownReward, null);
+      assert.equal(trip.totalCost, 1 + trip.path.slice(1).reduce((sum, i) => sum + E.costOf(s.terrain[i]), 0));
+    }
+  }
+  assert.ok(layouts.size > 150 && sites.size > 30 && crossings.size >= 3);
+});
+
+test('a generated expedition replays orders and agent choices without looking at concealed yields', () => {
+  const s = E.create({ expeditionMap: 'generated', seed: 42 }), other = structuredClone(s);
+  other.field = other.field.map((value, i) => i in s.worlds[0].visited ? value : value + 1000);
+  const t = s.prospects[1];
+  assert.ok(E.order(s, t, 2) && E.order(other, t, 2));
+  E.step(s); E.step(other);
+  const targets = game => game.worlds.map(w => w.agents.map(a => [a.cell, a.target, a.route]));
+  assert.deepEqual(targets(s), targets(other));
+  const replay = E.create(s.config);
+  E.order(replay, t, 2);
+  assert.deepEqual(E.run(s), E.run(replay));
+});
+
+test('the five fixed maps retain their original 60-day harvests', () => {
+  const expectations = { river: [2438, 2884, 2363], passes: [2308, 2884, 2526], island: [2531, 2541, 2029], meander: [2387, 2884, 2363], ring: [2436, 2884, 2526] };
+  for (const [expeditionMap, expected] of Object.entries(expectations)) {
+    const s = E.create({ expeditionMap, seed: 4, exploration: .35 });
+    assert.deepEqual(E.summary(E.run(s)).map(w => w.total), expected);
+  }
+});

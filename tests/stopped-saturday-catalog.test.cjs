@@ -30,13 +30,14 @@ test('catalog counts agree with all 32 unique cards and retain the season 2 feat
   assert.equal(cards.length, 32);
   const titles = cards.map(card => card.match(/<h3>(.*?)<\/h3>/)[1]);
   assert.equal(new Set(titles).size, cards.length);
-  assert.match(home, /<title>WebSim · 주말 계획표 시즌2와 32가지 생활·과학 실험<\/title>/);
+  assert.match(home, /<title>WebSim · 32가지 생활·과학 시뮬레이터<\/title>/);
   assert.match(home, /생활·사회·물리 등 32개 WebSim 도구/);
   assert.match(home, />32개 도구 둘러보기 /);
   assert.match(home, />전체 32개 도구<\/p>/);
-  assert.match(home, /data-category="all"[^>]*>전체 <span>32<\/span>/);
+  assert.match(home, /data-category="all" aria-pressed="true">.*전체<\/button>/);
   assert.match(home, /class="hero-link" href="weekend_season2\/index.html"/);
-  assert.match(home, /class="featured-link" href="weekend_season2\/index.html"/);
+  assert.match(home, /class="hero-link" href="gravity_simulator\/gravity_simulator.html"/);
+  assert.match(home, /class="hero-link" href="ink_time_machine\/ink_time_machine.html"/);
   assert.match(fs.readFileSync(path.join(root, 'README.md'), 'utf8'), /시뮬레이터와 도구 32개/);
 });
 
@@ -55,7 +56,7 @@ test('new card exposes the requested category, exact description, tags, and ever
 
 test('all 30 previous launches remain registered and every catalog local page still exists', () => {
   const launches = cards.map(card => card.match(/class="try-link" href="([^"]+)"/)[1]);
-  assert.deepEqual(launches.filter(href => !href.startsWith('stopped_saturday/') && !href.startsWith('evolving_drift/')), legacyLaunches);
+  assert.deepEqual([...launches].sort(), [...legacyLaunches, 'stopped_saturday/stopped_saturday.html', 'evolving_drift/evolving_drift.html'].sort());
   assert.ok(launches.includes('evolving_drift/evolving_drift.html'));
   const links = cards.flatMap(card => [...card.matchAll(/<a\b[^>]*href="([^"]+)"/g)].map(match => match[1]));
   const localLinks = links.filter(href => !/^(?:https?:|#)/.test(href));
@@ -77,4 +78,24 @@ test('guide uses the shared documentation shell and preserves local navigation',
   }
   assert.ok(guide.includes('의료적 판단이나 조언을 제공하지 않습니다.'));
   assert.ok(guide.includes('개인정보나 플레이 결과를 서버에 전송하지 않으며'));
+});
+
+test('all tools have a unique WebP preview, a switcher entry and an optional bookmark', () => {
+  const images = new Set();
+  const shared = fs.readFileSync(path.join(root, 'assets/simulator.js'), 'utf8');
+  const upgraded = [];
+  for (const card of cards) {
+    const slug = card.match(/class="try-link" href="([^/]+)\//)[1];
+    const src = card.match(/<img src="([^"]+\.webp)"/)[1];
+    assert.equal(src, 'assets/photos/' + slug + '.webp');
+    const data = fs.readFileSync(path.join(root, src));
+    assert.equal(data.toString('ascii', 8, 12), 'WEBP');
+    assert.ok(data.length < 120000, src);
+    images.add(src);
+    assert.ok(shared.includes("['" + slug + "'") || shared.includes('["' + slug + '"'), slug);
+    assert.match(card, /class="save"[^>]+aria-pressed="false"/);
+    if (card.includes('data-updated')) upgraded.push(slug);
+  }
+  assert.equal(images.size, 32);
+  assert.deepEqual(upgraded.sort(), ['auxetic_workshop','fractal_tree_simulator','gravity_simulator','ink_time_machine','sound_maze','treasure_lab']);
 });

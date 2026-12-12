@@ -11,3 +11,30 @@
 @media(max-width:540px) and (max-height:700px){#treasure-app #mobile-preview-home #preview{position:static}}
 
 #treasure-app [hidden]{display:none!important}#treasure-app .agent-controls{display:flex;flex-basis:100%;align-items:center;flex-wrap:wrap;gap:12px}#treasure-app .agent-controls label{font-size:12px;display:flex;align-items:center;gap:8px}#treasure-app .agent-controls select{min-height:44px;max-width:140px}#treasure-app .agent-check input{width:18px;height:18px}#treasure-app .dig-row .agent-note{flex-basis:100%;font-size:12px;line-height:1.7;padding:12px;background:var(--sim-accent-soft);border-radius:8px}#treasure-app #route-preview{flex-basis:100%;border:1px solid var(--sim-border);border-radius:8px;padding:12px;font-size:12px;line-height:1.7}#treasure-app #route-preview strong,#treasure-app #route-preview span{display:block}
+
+#treasure-app .mode-row, #treasure-app #expedition-settings {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: end;
+  margin-bottom: 14px;
+}
+#treasure-app .mode-row label, #treasure-app #expedition-settings :is(label, .seed-row, .sim-helper) { margin: 0; min-width: 0; }
+#treasure-app #expedition-settings { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+#treasure-app #expedition-settings > :not(label) { grid-column: 1 / -1; }
+#treasure-app .mode-row:has(#generate-map[hidden]) { grid-template-columns: 1fr; }
+#treasure-app #generate-map, #treasure-app #expedition-seed #new-seed {
+  background: var(--sim-accent-soft);
+  color: var(--sim-accent);
+  border-color: var(--sim-accent);
+  min-height: 44px;
+}
+#treasure-app #generate-map:hover, #treasure-app #expedition-seed #new-seed:hover { background: var(--sim-accent); color: white; }
+#treasure-app #expedition-settings select { padding-inline: 5px; font-size: 12px; }
+#treasure-app #expedition-settings .sim-helper { line-height: 1.6; }
+#treasure-app #route-preview strong { margin-bottom: 5px; }
+@media (max-width: 390px), (min-width: 821px) and (max-width: 1100px) {
+  #treasure-app #expedition-settings { grid-template-columns: minmax(0, 1fr); }
+  #treasure-app #expedition-settings label[for="supply"] { display: flex; gap: 6px; justify-content: space-between; align-items: center; }
+  #treasure-app #expedition-settings #supply { width: 56%; }
+}
