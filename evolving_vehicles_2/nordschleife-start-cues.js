@@ -45,16 +45,22 @@
   }
 
   function drawSignal(ctx,width,height,cue,reduced) {
-    // Keep the baseline and weight constant as the timer changes. Centre the
-    // ink, including the narrower '1', independently of the font side bearings.
+    // Anchor the ink itself to the centre, including the narrow '1'. Settle
+    // quickly into reading size, then expand past the frame while fading out.
+    const t=cue.progress;
+    const grow=1-(1-Math.min(1,t/.28))**3;
+    const scale=reduced ? 1 : .55+.47*grow+.28*t+6*t**4;
+    const fade=Math.max(0,(t-.32)/.68);
+    ctx.globalAlpha=reduced ? 1 : 1-fade*fade*(3-2*fade);
+    ctx.translate(width/2,height/2);
+    ctx.scale(scale,scale);
     const size=Math.min(height*.28,width*.37);
     ctx.font='bold '+size+'px Arial, sans-serif';
     ctx.textBaseline='alphabetic';
     ctx.textAlign='left';
     const m=ctx.measureText(cue.label);
-    const x=(width+m.actualBoundingBoxLeft-m.actualBoundingBoxRight)/2;
-    const y=height*.345+(m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)/2;
-    if (!reduced) ctx.globalAlpha=Math.min(1,(1-cue.progress)*10);
+    const x=(m.actualBoundingBoxLeft-m.actualBoundingBoxRight)/2;
+    const y=(m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)/2;
     ctx.shadowColor='rgba(5,19,23,.62)';
     ctx.shadowBlur=size*.055;
     ctx.shadowOffsetY=size*.025;
