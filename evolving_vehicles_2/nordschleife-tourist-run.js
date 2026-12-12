@@ -8,6 +8,10 @@
   // The three ticket posts display 30 km/h for the next 300 m (Lärmschutz).
   // The subsequent roll-on to 60 is the simulated driver's acceleration policy.
   const NOISE_ZONE_M = 300, ROLL_ON_ACCEL = 1.3, ROLL_ON_SPEED = 60 / 3.6;
+  // Distances along this driver's line, measured back from the first T13 beam.
+  // Use the full racing envelope before the Hohenrain braking zone.
+  const BUILD_PACE_M = 1090, FULL_PACE_M = 330;
+  const smooth = x => {const t=clamp(x,0,1);return t*t*(3-2*t);};
   const ROLL_ON_M = (ROLL_ON_SPEED ** 2 - ACCESS ** 2) / (2 * ROLL_ON_ACCEL);
   // Begin choosing the full-throttle gear while the driver is still rolling on.
   // 3.25 s allows several rev-matched downshifts at the modeled 0.65 s interval.
@@ -128,6 +132,7 @@
     const layout=Object.freeze({start, timedLength, firstDistance, firstTail, route, road, drivingLane, drivingRoad, laneEnd, returnLaneEnd, exitStart,
       diverge, returnStart, returnTail, merge, cycle, halfCarLength:(car.spec.lengthMm||4500)/2000});
     return {layout,timing,repeatMode:fullLap?'continuous':'gate',lane:route.lane ?? 'middle',phase:'approach',gateOpen:0,routeDistance:0,visit:0,waitingSince:null,clearedAt:null,
+      kickdown:null,
       indicator:null,indicatorOn:false,indicatorSinceMs:0,indicatorClockMs:null};
   }
 
@@ -231,8 +236,28 @@
     return pos.fromGate<NOISE_ZONE_M+PRESELECT_M?'cruise':'prepareAcceleration';
   }
 
+  // The posted limit is fixed. Model small, smooth pedal corrections underneath
+  // it using distance, so a replay or a different frame rate has the same speed.
+  function driverTarget(car,pos,distance,limit) {
+    const s=pos.fromGate;
+    if (s>30 && s<NOISE_ZONE_M) {
+      const phase=(car.id+pos.visit)*1.73;
+      const drift=.76+.53*Math.sin(.147*s+phase)+.23*Math.sin(.281*s-phase);
+      const taper=smooth((s-30)/15)*smooth((NOISE_ZONE_M-s)/12);
+      return Math.min(limit,ACCESS-drift*taper/3.6);
+    }
+    if (distance < -FULL_PACE_M && pos.section==='outlap' && car.entry.timing.format==='T13'
+        && s>=NOISE_ZONE_M+ROLL_ON_M) {
+      // Scale the corner and braking profile together. Once the driver commits,
+      // the same tyre, grade, condition and power limits apply as on a timed lap.
+      const progress=smooth((BUILD_PACE_M+distance)/(BUILD_PACE_M-FULL_PACE_M));
+      return limit*(.78+.22*progress);
+    }
+    return limit;
+  }
+
   const api=Object.freeze({timingFor,create,locate,accessPose,gateStop,state,speedLimit,setIndicatorClock,
-    automaticPlan, rollOnSpeedMps:ROLL_ON_SPEED});
+    automaticPlan,driverTarget,fullPaceM:FULL_PACE_M,rollOnSpeedMps:ROLL_ON_SPEED});
   root.NordschleifeTouristRun=api;
   if (typeof module!=='undefined' && module.exports) module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);
