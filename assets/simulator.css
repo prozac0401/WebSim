@@ -318,7 +318,7 @@ body.websim-page {
   .lab-appearance { gap: 6px; }
   .lab-heading .ambient-toggle, .lab-heading .lab-focus-toggle { width: 42px; height: 42px; font-size: 0; padding: 0; gap: 0; }
   .lab-appearance button svg { width: 20px; height: 20px; }
-  .lab-appearance .ambient-toggle[aria-pressed=false] { text-decoration: line-through; }
+  .lab-appearance .ambient-toggle[aria-pressed=false] svg { opacity: .65; }
   .lab-switcher-menu nav a { font-size: 12px; padding: 9px; }
   .sim-app .sim-stat > strong, .sim-stat > b, .sim-stat dd { font-size: clamp(16px,4.8vw,21px); }
   .sim-panel-heading { gap: 8px; }
@@ -330,4 +330,21 @@ body.websim-page {
   .lab-topbar-right { gap: 10px; font-size: 12px; }
   .lab-topbar-inner { gap: 6px; }
   .lab-switcher-menu nav { grid-template-columns: 1fr; }
+}
+
+/* Preserve drawing space on short laptop displays. */
+@media (min-width: 821px) and (max-height: 840px) {
+  .lab-topbar-inner { min-height: 56px; }
+  .lab-heading { padding-block: 12px 14px; }
+  .lab-titles { display: flex; align-items: center; gap: 20px; }
+  .lab-heading h1 { margin: 0; font-size: 25px; }
+  .lab-breadcrumb { order: 1; white-space: nowrap; }
+  .lab-description { margin-top: 4px; font-size: 13px; }
+  .sim-panel-heading { padding-block: 11px; }
+  .sim-panel-heading .sim-section-title { display: none; }
+  .sim-stage-panel > .sim-toolbar { padding-block: 9px; }
+  #fractal-tree-app #tree-canvas { max-width: clamp(440px,75svh,740px); }
+  #ink-app #stage:not(:fullscreen), #auxetic-app #stage:not(:fullscreen):not(.stage-expanded) {
+    max-width: min(calc(100% - 36px),clamp(460px,74svh,780px)); margin: 12px auto;
+  }
 }

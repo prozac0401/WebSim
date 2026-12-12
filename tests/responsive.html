@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="robots" content="noindex">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>WebSim 화면 크기별 레이아웃 검사</title>
+  <link rel="stylesheet" href="../assets/theme.css">
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 16px; background: var(--websim-paper); font: 14px/1.45 var(--websim-font); color: var(--websim-ink); }
+    header, main, label { display: flex; align-items: center; gap: 14px; }
+    header { flex-wrap: wrap; }
+    main { align-items: flex-start; }
+    select, button { font: inherit; padding: 6px; color: inherit; background: white; border: 1px solid var(--websim-line); border-radius: 6px; }
+    iframe { display: block; border: none; outline: 1px solid var(--websim-line); background: white; }
+    output { display: block; padding: 6px 0; }
+    output[data-error] { color: #bc2e19; }
+  </style>
+</head>
+<body>
+  <header>
+    <strong>WebSim 레이아웃 검사</strong>
+    <label>화면 <select id="page"><option value="../index.html">메인</option></select></label>
+    <label>휴대전화 너비 <select id="width"><option>320</option><option>360</option><option selected>390</option><option>430</option></select></label>
+    <button id="measure" type="button">다시 측정</button>
+  </header>
+  <main>
+    <section><output></output><iframe title="휴대전화" width="390" height="844" data-websim-full-page></iframe></section>
+    <section><output></output><iframe title="태블릿" width="768" height="1024" data-websim-full-page></iframe></section>
+  </main>
+  <script>
+    const page = document.querySelector('#page');
+    const width = document.querySelector('#width');
+    const frames = [...document.querySelectorAll('iframe')];
+    function report(frame) {
+      const output = frame.previousElementSibling;
+      const doc = frame.contentDocument;
+      if (!doc?.body) return;
+      const root = doc.documentElement;
+      const excess = root.scrollWidth - root.clientWidth;
+      const clipped = [...doc.querySelectorAll('button, .sim-stat, .sim-toolbar, .sim-control, .lab-heading')]
+        .filter(el => el.clientWidth && el.scrollWidth > el.clientWidth + 3)
+        .map(el => el.id || el.className || el.tagName);
+      output.toggleAttribute('data-error', Boolean(excess || clipped.length));
+      output.textContent = frame.title + ' ' + frame.width + 'px · 가로 넘침 ' + excess + 'px' +
+        (clipped.length ? ' · 내부 넘침 ' + clipped.join(', ') : '');
+    }
+    function show() {
+      for (const frame of frames) {
+        frame.previousElementSibling.textContent = '불러오는 중…';
+        frame.src = page.value;
+      }
+    }
+    for (const frame of frames) {
+      frame.addEventListener('load', () => {
+        const doc = frame.contentDocument;
+        if (!doc) return;
+        if (page.options.length === 1) {
+          for (const card of doc.querySelectorAll('.tool-card')) {
+            const url = new URL(card.querySelector('.try-link').href);
+            if (url.origin === location.origin) page.add(new Option(card.querySelector('h3').textContent, url.href));
+          }
+        }
+        const observer = new ResizeObserver(() => report(frame));
+        observer.observe(doc.body);
+        frame.contentWindow.addEventListener('pagehide', () => observer.disconnect(), {once: true});
+        report(frame);
+      });
+    }
+    page.onchange = show;
+    width.onchange = () => { frames[0].width = width.value; };
+    document.querySelector('#measure').onclick = () => frames.forEach(report);
+    show();
+  </script>
+</body>
+</html>
