@@ -412,6 +412,7 @@
     }
     setRace(race,{preserveCamera=false}={}){
       this._guidanceGeometry=null;
+      this._finishAnchor=null;
       if(preserveCamera&&this.race?.circuit===race.circuit){
         const oldCar=this.race.cars.find(c=>c.id===this.watch)||this.race.cars[0];
         if(race.entryRoute){this._followState=null;this._classicFollowState=null;this._speedLens=null;}
@@ -491,6 +492,12 @@
       }:null;
     }
     _isFollowView(){return this.mode==='follow'||this.mode==='follow-classic';}
+    _finishShot(id=this.watch){
+      const shot=this.race?.finishShot;
+      return shot?.carId===id ? shot : null;
+    }
+    _displayRace(){return this._finishShot()?.run||this.race;}
+    _displayCar(){return this._finishShot()?.car||this.race?.cars.find(c=>c.id===this.watch);}
     _hasAtmosphere(){return this._isFollowView()||this.mode==='pits'||this.mode==='eau-rouge';}
     setView(mode){
       if(!['overview','follow','follow-classic','top','eau-rouge','pits'].includes(mode))return;
@@ -736,7 +743,16 @@
     }
     advanceCamera(seconds,{watch=this.watch,snap=false}={}){
       if(!this._isFollowView()||!this.race)return false;
-      const car=this.race.cars.find(c=>c.id===watch)||this.race.cars[0];if(!car)return false;
+      let car=this.race.cars.find(c=>c.id===watch)||this.race.cars[0];if(!car)return false;
+      // Advance the springs and the speed-sensitive lens up to the timing line
+      // once. Letting either settle while the car drives away moves the view.
+      const shot=this._finishShot(car.id);
+      if(shot){
+        if(this._finishAnchor?.shot===shot)return false;
+        car={...car,distance:shot.distance??car.distance,speed:shot.speed??car.finishSpeed??car.speed,finished:true};
+        this._finishAnchor={shot,car};
+        if(!(seconds>0))snap=true;
+      }else this._finishAnchor=null;
       let moved=this.mode==='follow-classic'?this._advanceClassicCamera(car,seconds,snap):this._advancePathCamera(car,seconds,snap);
       const lens=this._rearLens(car);
       const dt=Number.isFinite(seconds)?clamp(seconds,0,.25):0;
@@ -929,6 +945,12 @@
       return this.motionPreference?.matches ? null : START_CUES?.motion(this.race,car);
     }
     _camera(watch){
+      const shot=this._finishShot(watch.id);
+      if(shot&&this._isFollowView()){
+        // A redraw (including a manual time step) may precede the next RAF.
+        if(this._finishAnchor?.shot!==shot)this.advanceCamera(0,{watch:watch.id,snap:true});
+        watch=this._finishAnchor.car;
+      }
       const track=this.displayTrack||this.race.track,b=track.bounds,classic=this.mode==='follow-classic',lens=REAR_LENSES[this.mode];
       // Reserve space for the car with the base lens. Reframing the eye at
       // every speed would cancel the optical change on narrow screens.
@@ -1081,13 +1103,13 @@
       return this.meshCache.get(key);
     }
     getPatrolInfo(){
-      const car=this.race?.cars.find(c=>c.id===this.watch);
+      const car=this._displayCar();
       if(car?.vehicleId!=='g70')return [];
-      const mesh=this._mesh(car),state=root.G70PatrolLights?.sample(this.race,car,mesh);
+      const mesh=this._mesh(car),state=root.G70PatrolLights?.sample(this._displayRace(),car,mesh);
       return [{id:car.id,paint:mesh.paint,active:!!state,red:!!state?.red,blue:!!state?.blue}];
     }
     getBrakeInfo(){
-      const car=this.race?.cars.find(c=>c.id===this.watch);
+      const car=this._displayCar();
       return car?[{id:car.id,vehicleId:car.vehicleId,active:!!car.brakeLightState?.on,intensity:car.brakeLightState?.intensity||0,brakeForceN:car.serviceBrakeForceN||0}]:[];
     }
     _drawVehicle({car,mesh,position},camera,restoreWorld){
@@ -1096,7 +1118,7 @@
       const world=this.terrainRenderer?.frameDepth?.camera===camera?this.terrainRenderer:null;
       if((!world||world.available)&&(!projected||mesh.length*projected.scale>=9)){
         if(!this.surfaceRenderer&&root.VehicleSurfaces)this.surfaceRenderer=new root.VehicleSurfaces(()=>this._changed(),lighting,this.terrainRenderer);
-        const effect=root.G70PatrolLights?.create(this.race,car,mesh);
+        const effect=root.G70PatrolLights?.create(this._displayRace(),car,mesh);
         const turnSignal=this.surfaceRenderer?.available&&TURN_SIGNALS?.create(car,mesh,true);
         const shared=world&&world===this.surfaceRenderer?.worldSurface;
         const attempted=shared&&this.surfaceRenderer.available;
@@ -1157,7 +1179,7 @@
         return mesh;
       }
       root.VehicleWheels?.prepareFaces(mesh);
-      const effect=selected&&car.id===this.watch?root.G70PatrolLights?.create(this.race,car,mesh):null;
+      const effect=selected&&car.id===this.watch?root.G70PatrolLights?.create(this._displayRace(),car,mesh):null;
       const eye=lighting&&camera.target?point(camera.target.x-camera.sinYaw*camera.cosPitch*camera.distance,
         camera.target.y+camera.cosYaw*camera.cosPitch*camera.distance,camera.target.z+camera.sinPitch*camera.distance):null;
       const signal=selected&&car.id===this.watch?TURN_SIGNALS?.create(car,mesh,false):null;
@@ -1217,7 +1239,7 @@
       if (this.clouds?.complete && this.clouds.naturalWidth) {
         // Two seamless repeats per revolution; race time keeps the wind still when paused.
         const tileWidth = Math.PI * f, tileHeight = tileWidth * this.clouds.naturalHeight / this.clouds.naturalWidth;
-        const offset = camera.cx - (camera.yaw - this.race.time * .0013) * f;
+        const offset = camera.cx - (camera.yaw - this._displayRace().time * .0013) * f;
         const start = ((offset % tileWidth) + tileWidth) % tileWidth - tileWidth;
         const top = horizon - .10 * f - tileHeight;
         for (let x = start; x < w; x += tileWidth) ctx.drawImage(this.clouds, x, top, tileWidth, tileHeight);
@@ -1392,10 +1414,11 @@
       if(!this.race){this.markerPositions=[];return false;}
       if(mode!==this.mode)this.setView(mode);
       this.markerPositions=[];
-      const car=this.race.cars.find(c=>c.id===watch)||this.race.cars[0];if(!car)return false;
-      this.watch=car.id;
-      this.startCue=START_CUES?.sample(this.race,car) ?? null;
-      const ctx=this.ctx;ctx.setTransform(this.dpr,0,0,this.dpr,0,0);const camera=this._camera(car);this._lastCamera=camera;
+      const watched=this.race.cars.find(c=>c.id===watch)||this.race.cars[0];if(!watched)return false;
+      this.watch=watched.id;
+      const shot=this._finishShot(),car=shot?.car||watched;
+      this.startCue=shot ? null : START_CUES?.sample(this.race,car) ?? null;
+      const ctx=this.ctx;ctx.setTransform(this.dpr,0,0,this.dpr,0,0);const camera=this._camera(watched);this._lastCamera=camera;
       const sun=this._background(camera),queue=[];
       if(!this.terrainRenderer&&root.TerrainSurfaces&&root.document)this.terrainRenderer=new root.TerrainSurfaces();
       const useStatic=!!(this._staticWorldScene&&(this.terrainRenderer?.available||this._staticWorldScene.spatialLOD)&&this.terrainRenderer?.renderScene);
@@ -1424,7 +1447,7 @@
         }
       }
       this._startLine(camera,queue);
-      if(showLine&&this.mode!=='pits'&&(!car.entry||car.entry.phase==='timed'))this._queueRacingGuidance(car,camera,queue);
+      if(!shot&&showLine&&this.mode!=='pits'&&(!car.entry||car.entry.phase==='timed'))this._queueRacingGuidance(car,camera,queue);
       const sample=root.DrivingPose?.sampleCar?.(this.race,car)||root.DrivingPose?.sample(this.race,car.distance)||this.race.sampleForCar?.(car,car.distance)||this.race.sample(car.distance);
       const position=this._displayPose(sample,car),view=this._project(point(position.x,position.y,(position.elevation??position.z)+.7),camera);
       const suspension=this._kickMotion(car);
@@ -1434,11 +1457,11 @@
       if(mesh&&this.terrainRenderer?.renderVehicleFaces)this._queueVehicleShadow(mesh,position,camera,queue,mesh.length*view.scale<9);
       const subjectFar=mesh?view.depth+Math.hypot(mesh.length,mesh.width,mesh.height||0)+1:0;
       const world=this._paintWorld(queue,camera,useStatic,subjectFar);
-      const blurred = motionBlur && this._drawRoadMotionBlur(camera,car,position);
+      const blurred = motionBlur && !shot && this._drawRoadMotionBlur(camera,car,position);
       if(sun)this._drawVisibleFlare(sun,world,queue);
       if(visible){
         this._drawVehicle({car,mesh,position},camera,()=>this._paintWorld(queue,camera,useStatic,subjectFar,false));
-        if(view.x>-60&&view.x<this.width+60&&view.y>-60&&view.y<this.height+60)this._label(car,view,mesh);
+        if(!(shot&&this._isFollowView())&&view.x>-60&&view.x<this.width+60&&view.y>-60&&view.y<this.height+60)this._label(car,view,mesh);
       }
       if(!this._isFollowView()&&this.mode!=='eau-rouge'&&this.mode!=='pits')this._inset(car);
       this._compass(camera);this._caption();

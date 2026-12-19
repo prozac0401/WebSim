@@ -28,6 +28,7 @@
   const VEHICLE_LINE = root.VehicleRacingLine || (typeof require === 'function' ? require('./vehicle-racing-line.js') : null);
   if (!SPECS) throw new Error('Load vehicle-specs.js before race-engine.js.');
   const G = 9.81, FIXED_DT = 1 / 120, PS_WATTS = 735.49875;
+  const RUN_UP_M = 550;
   const TOURIST_LANES = ['middle', 'left', 'right'];
   const CATALOG = [
     ['ray', '기아 레이', '#fbbf24', .91, .76, .82],
@@ -399,12 +400,19 @@
           car.trackLength = motion.flying.length;
           car.pathSpacing = motion.flying.spacing;
         }
-        if (this.entryRoute) {
-          car.standingStartDistance = null; // access lane joins the flying line at Döttinger Höhe
-          const lane = touristLane === 'auto' ? TOURIST_LANES[id % TOURIST_LANES.length] : touristLane;
-          car.entry = TOURIST.create(this.entryRoute.lanes[lane],car,d=>this._sampleMain(car,d),this.track.centerlineLength,this.touristTiming);
-          car.distance = car.entry.layout.firstDistance;
+        if (this.entryRoute || (options.flyingStart && initialSpeed === 0)) {
+          car.standingStartDistance = null;
           car.timingStartedAt = null; car.lastLapAt = null; car.timedElapsed = 0;
+          if (this.entryRoute) {
+            const lane = touristLane === 'auto' ? TOURIST_LANES[id % TOURIST_LANES.length] : touristLane;
+            car.entry = TOURIST.create(this.entryRoute.lanes[lane],car,d=>this._sampleMain(car,d),this.track.centerlineLength,this.touristTiming);
+            car.distance = car.entry.layout.firstDistance;
+          } else {
+            // Accelerate on the last section of the real racing line. Zero is
+            // the timing plane, not the point where the driver starts moving.
+            car.flyingStart = true;
+            car.distance = -Math.min(RUN_UP_M, car.trackLength * .9);
+          }
         }
         car.firstLapLength = car.entry ? car.entry.layout.timedLength : motion && car.standingStartDistance !== null ? motion.firstLapLength : car.trackLength;
         car.totalDistance = car.firstLapLength + (this.laps - 1) * (car.entry?.layout.cycle ?? car.trackLength);
@@ -428,7 +436,7 @@
     }
 
     // A fitness forecast continues from the same fixed tick as its displayed
-    // standing start. Share geometry and calibration, isolate all running state.
+    // race. Share geometry and calibration, isolate all running state.
     fork(cars=this.cars) {
       const copy = Object.assign(Object.create(Object.getPrototypeOf(this)), this);
       copy.cars = cars.map(car => {
@@ -481,16 +489,21 @@
           flyingDistance: pos.flying ?? 0, lapIndex, lapStartDistance: lapIndex * g.cycle,
           lapEndDistance: lapIndex * g.cycle + g.timedLength, progress: pos.progress };
       }
-      if (car?.motionTrajectory) return car.motionTrajectory.locate(distance, car.standingStartDistance !== null);
+      if (car?.motionTrajectory) {
+        const state = car.motionTrajectory.locate(distance, car.standingStartDistance !== null);
+        if (car.flyingStart && distance < 0) state.progress = 0;
+        return state;
+      }
       const length = car?.trackLength || this.track.length, lapIndex = Math.max(0, Math.floor(distance / length));
       return { pathKind: 'flying', localDistance: mod(distance, length), flyingDistance: distance,
-        lapIndex, lapStartDistance: lapIndex * length, lapEndDistance: (lapIndex + 1) * length, progress: distance / length };
+        lapIndex, lapStartDistance: lapIndex * length, lapEndDistance: (lapIndex + 1) * length,
+        progress: car?.flyingStart && distance < 0 ? 0 : distance / length };
     }
 
     progressForCar(car, distance = car.distance) { return this.pathStateForCar(car, distance).progress; }
 
     elapsedForCar(car) {
-      if (!car.entry) return car.finishTime ?? car.retiredAt ?? this.time;
+      if (!car.entry && !car.flyingStart) return car.finishTime ?? car.retiredAt ?? this.time;
       return car.timedElapsed + (car.lastLapAt === null ? 0 : (car.retiredAt ?? this.time) - car.lastLapAt);
     }
 
@@ -852,7 +865,9 @@
       const requestedForce = car.massKg * (target - oldSpeed) / dt + resistance;
       if (NGS && car.ngs) NGS.update(car, car.ngs, dt, {
         centerS: oldPosition.centerS,
-        lapIndex: this.pathStateForCar(car, oldDistance).lapIndex,
+        // A boost zone can straddle the timing line at Spa. The untimed
+        // approach and the end of the first timed lap are distinct passes.
+        lapIndex: this.pathStateForCar(car, oldDistance).lapIndex + (car.flyingStart && oldDistance >= 0 ? 1 : 0),
         throttle: clamp(requestedForce * Math.max(4, oldSpeed) / (car.powerPs * PS_WATTS * car.efficiency), 0, 1),
         accelerating: requestedForce > 100 && target >= oldSpeed - .02
       });
@@ -999,8 +1014,8 @@
         if (car.entry) TOURIST.state(car, car.retiredAt);
         return;
       }
-      if (car.entry && car.lastLapAt === null) {
-        const start = car.lap * car.entry.layout.cycle;
+      if (car.lastLapAt === null) {
+        const start = car.lap * (car.entry?.layout.cycle ?? car.trackLength);
         if (oldDistance <= start && car.distance >= start) {
           const gap = start - oldDistance, v = Math.sqrt(Math.max(0,oldSpeed*oldSpeed+2*acceleration*gap));
           car.lastLapAt = now + clamp(2*gap/Math.max(1e-12,oldSpeed+v),0,dt);
@@ -1013,15 +1028,17 @@
         const endSpeedAtLine = Math.sqrt(Math.max(0, oldSpeed * oldSpeed + 2 * acceleration * remaining));
         const crossingDt = clamp(2 * remaining / Math.max(1e-12, oldSpeed + endSpeedAtLine), 0, dt);
         const crossingTime = now + crossingDt, lapTime = crossingTime - car.lastLapAt;
-        if (car.condition) car.lapConditions.push({lap:car.lap+1,time:car.entry ? car.timedElapsed+lapTime : crossingTime, ...CONDITION.snapshot(car.condition)});
+        const flying = car.entry || car.flyingStart;
+        if (flying) car.timedElapsed += lapTime;
+        const elapsed = flying ? car.timedElapsed : crossingTime;
+        if (car.condition) car.lapConditions.push({lap:car.lap+1,time:elapsed, ...CONDITION.snapshot(car.condition)});
         car.lapTimes.push(lapTime); car.bestLap = car.bestLap === null ? lapTime : Math.min(car.bestLap, lapTime);
-        if (car.entry) car.timedElapsed += lapTime;
         car.lap++; car.currentLap = Math.min(this.laps, car.lap + 1);
-        // Closing a full T13 lap starts the next one at the very same
+        // Closing a full lap starts the next one at the very same
         // sub-tick crossing. A BTG finish waits for a later bridge crossing.
-        car.lastLapAt = !car.entry || (car.entry.repeatMode==='continuous' && car.lap<this.laps) ? crossingTime : null;
+        car.lastLapAt = car.entry?.repeatMode === 'gate' || (flying && car.lap === this.laps) ? null : crossingTime;
         if (car.lap === this.laps) {
-          car.finished = true; car.finishedAt = crossingTime; car.finishTime = car.entry ? car.timedElapsed : crossingTime; car.finishSpeed = endSpeedAtLine; car.finishRemainderSeconds = dt - crossingDt; car.distance = car.totalDistance;
+          car.finished = true; car.finishedAt = crossingTime; car.finishTime = elapsed; car.finishSpeed = endSpeedAtLine; car.finishRemainderSeconds = dt - crossingDt; car.distance = car.totalDistance;
           car.serviceBrakeForceN = car.brakeDemand = car.regenBrakeForceN = car.frictionBrakeForceN = 0;
           if (car.condition) CONDITION.stop(car.condition);
           if (NGS && car.ngs) NGS.update(car, car.ngs, 0, { finished: true });

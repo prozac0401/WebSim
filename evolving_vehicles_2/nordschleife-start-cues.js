@@ -6,23 +6,23 @@
   const DIGIT_SECONDS=2, COUNTDOWN_SECONDS=3*DIGIT_SECONDS, GO_SECONDS=1.15;
 
   function countdown(race,car) {
-    if (car.entry.timing.format !== 'T13') return null;
     if (car.timingStartedAt != null) {
       // Only the real, interpolated beam crossing can turn the signal green.
       const age = race.time - car.timingStartedAt;
       return age >= 0 && age < GO_SECONDS ? {label:'GO',progress:age/GO_SECONDS} : null;
     }
-    if (car.distance < -405 || car.entry.phase !== 'outlap') return null;
-    // Here the car brakes for Hohenrain and then accelerates. Distance / current
-    // speed would skip and repeat numbers. Build a six-second lead gradually
-    // on approach instead of simulating the entire corner in one render frame.
+    // Use a longer horizon on fast starting straights. Anticipate braking
+    // and shifts by advancing a private copy of the watched car, spreading
+    // the six-second forecast across frames as it approaches the line.
+    const approach = car.flyingStart ? 550 : 405;
+    if (car.distance < -approach || (car.entry && car.entry.phase !== 'outlap')) return null;
     let forecast = predictions.get(car);
     if (!forecast || race.time-forecast.time>1) {
       forecast = race.fork([car]);
       predictions.set(car,forecast);
     }
     const driver = forecast.cars[0];
-    const horizon = race.time+COUNTDOWN_SECONDS*Math.min(1,(405+car.distance)/145);
+    const horizon = race.time+COUNTDOWN_SECONDS*Math.min(1,(approach+car.distance)/145);
     if (driver.timingStartedAt==null && forecast.time<horizon)
       forecast.step(horizon-forecast.time+.025);
     if (driver.timingStartedAt==null) return null;
@@ -33,7 +33,7 @@
   }
 
   function sample(race,car) {
-    if (!car.entry || car.finished || car.dnf) return null;
+    if ((!car.flyingStart && car.entry?.timing.format !== 'T13') || car.finished || car.dnf) return null;
     return countdown(race,car);
   }
 

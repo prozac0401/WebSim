@@ -321,7 +321,7 @@ test('three right-lane attempts return through the chosen gate and sum only the 
   const exits=new Set(),stops=new Set(),merges=new Set(),noiseZone=new Set(),starts=[];
   const gate=race.entryRoute.lanes.right.gates.find(g=>g.active);
   while(!race.finished&&race.time<3000){
-    race.step(.25);
+    session.step(.25);
     assert.equal(car.entry.lane,'right');
     if(car.lastLapAt!==null) starts[car.lap]=car.lastLapAt;
     if(car.lap>0&&!car.finished){
@@ -350,7 +350,11 @@ test('three right-lane attempts return through the chosen gate and sum only the 
   near(race.time,starts[2]+car.lapTimes[2]);
   for(let i=1;i<3;i++)assert.ok(starts[i]>starts[i-1]+car.lapTimes[i-1]+10);
   near(Tune.evaluate(entrants,race.standings())[0].fitness,car.finishTime);
-  const [event]=session.step(.05,{watchId:car.id,auto:true});
+  assert.ok(session.finishPlaying);
+  assert.deepEqual(session.step(4,{watchId:car.id,auto:true}),[]);
+  assert.ok(race.finishShot.car.distance>car.totalDistance);
+  near(race.elapsedForCar(car),car.finishTime);
+  const [event]=session.step(1,{watchId:car.id,auto:true});
   assert.ok(event);near(event.results[0].finishTime,car.finishTime);assert.equal(session.stockRun,2);
   assert.equal(session.race.cars[0].entry.phase,'approach');assert.equal(session.race.cars[0].timingStartedAt,null);
   assert.equal(session.race.cars[0].entry.gateOpen,0);assert.equal(session.race.cars[0].entry.lane,'right');
@@ -384,7 +388,7 @@ test('a T13 run uses the gate once, takes a flying start and times three complet
   }
   let stops=0,wasStopped=false,sawMergeSignal=false,sawOutlap=false,passedBtgBridge=false,sawMainByGate=false,sections=new Set();
   while(!race.finished&&race.time<3000){
-    race.step(.5);
+    session.step(.5);
     const inStop=entry.phase==='waiting'||entry.phase==='opening';
     if(inStop&&!wasStopped)stops++;
     wasStopped=inStop;
@@ -410,7 +414,11 @@ test('a T13 run uses the gate once, takes a flying start and times three complet
   assert.equal(stops,1);assert.ok(sawOutlap&&sawMergeSignal&&passedBtgBridge&&sawMainByGate);
   assert.deepEqual([...sections],['timed','finished']);assert.equal(car.lapTimes.length,3);
   near(car.finishTime,car.lapTimes.reduce((sum,t)=>sum+t,0));near(race.time,car.timingStartedAt+car.finishTime);
-  const [reset]=session.step(.05,{auto:true,watchId:car.id});assert.ok(reset);
+  assert.ok(session.finishPlaying);
+  assert.deepEqual(session.step(4,{auto:true,watchId:car.id}),[]);
+  assert.ok(race.finishShot.car.distance>car.totalDistance);
+  near(race.elapsedForCar(car),car.finishTime);
+  const [reset]=session.step(1,{auto:true,watchId:car.id});assert.ok(reset);
   assert.equal(reset.race.touristTiming.format,'T13');assert.equal(reset.race.cars[0].entry.phase,'approach');
   assert.equal(reset.race.cars[0].entry.lane,'left');assert.equal(reset.race.cars[0].timingStartedAt,null);
 });

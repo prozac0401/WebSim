@@ -14,7 +14,8 @@ const entry = (id = 'supra', variantId = 'supra-3.0t-rz', levels = {}, uid = 'te
 const make = (id = 'inje', overrides = {}) => new Race({ circuit: circuits.find(c => c.id === id),
   entrants: [entry()], laps: 3, ...overrides });
 let realRaces;
-const allRaces = () => realRaces ||= circuits.map(circuit => new Race({ circuit, vehicleIds: ['ray', 'supra'], racingLine: true, laps: 3 }));
+// Exercise the optional standing grid even on circuits with a separate access lane.
+const allRaces = () => realRaces ||= circuits.map(circuit => new Race({ circuit, vehicleIds: ['ray', 'supra'], racingLine: true, touristEntry: false, laps: 3 }));
 const finish = race => { for (let i = 0; i < 80 && !race.finished; i++) race.step(30); assert.ok(race.finished); return race; };
 function snapshot(race) {
   return JSON.parse(JSON.stringify({ time: race.time, ticks: race._ticks, finished: race.finished,

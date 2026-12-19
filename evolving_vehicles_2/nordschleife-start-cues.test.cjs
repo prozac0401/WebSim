@@ -10,6 +10,26 @@ const circuit=require('./circuits.js').find(c=>c.id==='de-20832');
 const stock=id=>Tune.createPopulation({vehicleId:id,budget:0,seed:31415})[0];
 const create=(options={})=>new Race({circuit,entrants:[stock('supra')],touristRepeat:'continuous',laps:3,...options});
 
+test('every regular layout counts down once to its own crossing, even through the final bend',()=>{
+  const frame=1/30;
+  for(const track of require('./circuits.js').filter(c=>c.id!=='de-20832')){
+    const r=create({circuit:track,flyingStart:true}),car=r.cars[0],signals=[];
+    while(r.time<60 && (car.timingStartedAt==null || r.time<car.timingStartedAt+2)){
+      r.step(frame);
+      const cue=Cues.sample(r,car);
+      if(!cue)continue;
+      if(cue.label!==signals.at(-1)?.label)signals.push({label:cue.label,time:r.time});
+      assert.equal(cue.label==='GO',car.timingStartedAt!=null);
+    }
+    assert.deepEqual(signals.map(s=>s.label),['3','2','1','GO'],track.id);
+    for(const [i,signal] of signals.entries()){
+      const offset=signal.time-(car.timingStartedAt-6+2*i);
+      assert.ok(offset>=-1e-8 && offset<frame+1e-8,track.id+' '+signal.label+' offset '+offset);
+    }
+    assert.equal(Cues.sample(r,car),null);
+  }
+});
+
 test('each start signal expands and fades about the centre of its visible ink, except in reduced motion',()=>{
   function draw(label,progress,reduced=false){
     const m={actualBoundingBoxLeft:-5,actualBoundingBoxRight:label==='GO'?112:50,

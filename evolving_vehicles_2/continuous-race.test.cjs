@@ -50,6 +50,15 @@ test('normal playback advances only the displayed field before a finish forecast
   assert.deepEqual(resultSnapshot(controller.completeEvaluation()), resultSnapshot(controller.race.standings()));
 });
 
+test('different approach times do not launch a full-field forecast at the timing line', () => {
+  const controller = make({laps:3});
+  const [leader,...field] = controller.race.cars;
+  leader.distance = 8;
+  for (const car of field) car.distance = -5;
+  controller._forecastFinish();
+  assert.equal(controller._forecast, null);
+});
+
 test('a forecast fork retains clutch timers, hybrid battery flow and condition history independently', () => {
   const entrant = Evolution.createEntrant({vehicleId: 'k5', variantId: 'k5-2.0hev', budget: 0});
   const original = new TrackRace({circuit: circle, entrants: [entrant], laps: 2});
@@ -84,33 +93,83 @@ test('a fork inherits used NGS passes and consumes future passes independently',
   }
 });
 
-test('watched finish immediately starts the next generation at rest on the centerline and retains unused time', () => {
+test('a watched finish drives on for five seconds before a fresh approach and retains unused time', () => {
   const controller = make(), watchId = controller.completeEvaluation()[0].id, transition = untilTransition(controller, watchId);
   const previous = transition.previousRace.cars[transition.watchedId], current = controller.race.cars[transition.watchedId];
   assert.equal(transition.completedGeneration, 1); assert.equal(transition.generation, 2);
   assert.equal(transition.initialSpeed, 0);
   assert.ok(previous.finishSpeed > 10);
-  assert.ok(transition.previousRace.cars.some(car => !car.finished), 'watched finish does not wait for the other display cars');
+  const shot = transition.previousRace.finishShot;
+  assert.equal(shot.elapsed, 5);
+  assert.ok(shot.car.distance > previous.totalDistance + 50);
+  assert.equal(previous.distance, previous.totalDistance);
+  assert.equal(previous.lap, 1);
   assert.equal(current.speed, 0, 'the next generation starts from rest instead of inheriting finish speed');
-  assert.equal(current.distance, 0); assert.equal(current.finished, false);
+  const startDistance = current.distance;
+  assert.ok(startDistance < 0); assert.equal(current.finished, false);
   assert.equal(controller.race._ticks, 0);
   assert.ok(Math.abs(controller.race._accumulator - previous.finishRemainderSeconds) < 1e-10);
-  const start = controller.race.track.points[0], next = controller.race.track.points[1], heading = Math.atan2(next.y-start.y,next.x-start.x);
   for (const car of controller.race.cars) {
-    assert.equal(car.speed, 0); assert.equal(car.standingStartDistance, 0);
-    const pose = Pose.sampleCar(controller.race, car, 0);
-    assert.ok(Math.hypot(pose.x-start.x,pose.y-start.y) < 1e-8, 'every entrant is centered on the starting road');
-    assert.ok(Math.abs(Math.atan2(Math.sin(pose.angle-heading),Math.cos(pose.angle-heading))) < 1e-8, 'every entrant faces the road-forward launch direction');
+    assert.equal(car.speed, 0); assert.equal(car.standingStartDistance, null);
+    assert.equal(car.timingStartedAt, null);
+    const pose = Pose.sampleCar(controller.race, car);
+    const start = controller.race.sampleForCar(car, car.trackLength + car.distance);
+    assert.ok(Math.hypot(pose.x-start.x,pose.y-start.y) < 1e-8);
+    assert.ok(Math.abs(Math.atan2(Math.sin(pose.angle-start.angle),Math.cos(pose.angle-start.angle))) < 1e-8);
   }
-  assert.ok(controller.evaluationRace.cars.every(car => car.speed === 0 && car.standingStartDistance === 0));
+  assert.ok(controller.evaluationRace.cars.every(car => car.speed === 0 && car.flyingStart && car.distance < 0));
   controller.step(DT, { watchId: transition.watchedId, auto: true });
-  assert.ok(current.distance > 0); assert.ok(current.speed > 0 && current.speed < 1, 'the first new tick accelerates from rest');
+  assert.ok(current.distance > startDistance); assert.ok(current.speed > 0 && current.speed < 1, 'the first new tick accelerates from rest');
 });
 
-test('three standing-start generations keep canonical fitness and deterministic breeding', () => {
+test('the final camera shot uses five playback seconds, supports pause, and leaves scoring untouched', () => {
+  for (const rate of [.5, 2, 64]) {
+    const controller = make({ entrants: [Evolution.createEntrant({vehicleId:'supra',budget:0})] });
+    const [expected] = controller.completeEvaluation();
+    const time = Math.ceil(expected.finishedAt / DT) * DT;
+    const race = controller.race, car = race.cars[0];
+    controller.step(time, {rate, auto:true});
+    assert.equal(controller.complete, false);
+    assert.equal(race.finished, true);
+    assert.equal(controller.finishPlaying, true);
+    const shot = race.finishShot, atLine = shot.car.distance;
+    assert.ok(atLine >= car.totalDistance && atLine < car.totalDistance + car.finishSpeed * DT + .01);
+    assert.equal(shot.car.finished, false);
+    assert.deepEqual(controller.step(2 * rate, {rate, auto:true}), []);
+    const after = shot.car.distance;
+    assert.ok(after > atLine + 10);
+    controller.step(0, {rate, auto:true});
+    assert.equal(shot.car.distance, after);
+    assert.deepEqual(controller.step(2.99 * rate, {rate, auto:true}), []);
+    assert.ok(shot.car.distance > after + 10);
+    assert.equal(controller.stockRun, 1);
+    const [event] = controller.step(.01 * rate, {rate, auto:true});
+    assert.equal(event.stockRun, 2);
+    assert.equal(controller.race.finishShot, undefined);
+    assert.deepEqual(resultSnapshot([car]), resultSnapshot([expected]));
+    assert.deepEqual(car.lapConditions, expected.lapConditions);
+    assert.equal(shot.elapsed, 5);
+  }
+});
+
+test('manual playback keeps the last frame, and quick evaluation skips the five-second shot', () => {
+  for (const skipFinish of [true, false]) {
+    const controller = make({entrants:[population()[0]]});
+    const [expected] = controller.completeEvaluation();
+    controller.step(expected.finishedAt + 1, { skipFinish });
+    assert.equal(controller.complete, skipFinish);
+    assert.equal(controller.finishPlaying, !skipFinish);
+    controller.step(5, { skipFinish });
+    assert.ok(controller.complete);
+    assert.equal(controller.race.finishShot?.elapsed, skipFinish ? undefined : 5);
+    assert.equal(controller.race.cars[0].finishTime, expected.finishTime);
+  }
+});
+
+test('three flying-start generations keep canonical fitness and deterministic breeding', () => {
   const controller = make();
   for (let generation = 1; generation <= 3; generation++) {
-    const expected = finish(new TrackRace({ circuit: circle, entrants: controller.population, laps: 1, surface: 'dry' }));
+    const expected = finish(new TrackRace({ circuit: circle, entrants: controller.population, laps: 1, surface: 'dry', flyingStart: true }));
     const oldPopulation = controller.population, transition = untilTransition(controller);
     assert.deepEqual(resultSnapshot(transition.results), resultSnapshot(expected));
     const expectedPopulation = Evolution.breed(oldPopulation, expected, {
@@ -120,13 +179,13 @@ test('three standing-start generations keep canonical fitness and deterministic 
     assert.equal(transition.completedGeneration, generation);
     const watched = transition.previousRace.cars[transition.watchedId];
     const canonical = transition.results.find(car => car.id === watched.id);
-    assert.equal(watched.finishTime, canonical.finishTime, 'display and fitness use the same standing-start conditions');
+    assert.equal(watched.finishTime, canonical.finishTime, 'display and fitness use the same flying-start conditions');
     assert.equal(transition.initialSpeed, 0);
     // A previously retained fraction can leave enough input time for one
     // fresh physics tick after the restart. That tiny launch acceleration
     // must be preserved rather than holding the new generation at zero.
     assert.ok(controller.race._ticks <= 1);
-    assert.ok(controller.race.cars.every(car => car.speed >= 0 && car.speed < 1 && car.standingStartDistance === 0));
+    assert.ok(controller.race.cars.every(car => car.speed >= 0 && car.speed < 1 && car.flyingStart && car.distance < 0));
   }
 });
 
@@ -158,9 +217,9 @@ test('stock repeats preserve entrant objects and UIDs and restart every entrant 
     // from rest, with a fresh first gear rather than carried finish velocity.
     assert.ok(controller.race.time <= DT + 1e-12);
     for (const car of controller.race.cars) {
-      assert.equal(car.standingStartDistance, 0);
+      assert.equal(car.standingStartDistance, null);
       assert.ok(car.speed <= car.longitudinalGrip * DT + 1e-9);
-      assert.ok(car.distance <= car.speed * DT + 1e-9);
+      assert.ok(car.distance < 0 && car.timingStartedAt === null);
       assert.equal(car.transmission.gear, 1); assert.equal(car.transmission.shiftCount, 0);
       assert.equal(car.transmission.shifting, false);
     }
@@ -169,7 +228,7 @@ test('stock repeats preserve entrant objects and UIDs and restart every entrant 
 
 test('a multi-lap measurement keeps intermediate laps moving and restarts only at its final finish', () => {
   const controller = make({ laps: 3 }), original = controller.race, watched = original.cars[0];
-  const expected = finish(new TrackRace({ circuit: circle, entrants: controller.population, laps: 3, surface: 'dry' }));
+  const expected = finish(new TrackRace({ circuit: circle, entrants: controller.population, laps: 3, surface: 'dry', flyingStart: true }));
   const firstBoundary = original.lapEndDistanceForCar(watched, 1);
   assert.equal(firstBoundary, watched.firstLapLength);
   assert.equal(original.lapEndDistanceForCar(watched, 3), watched.firstLapLength + 2 * watched.trackLength);
@@ -177,6 +236,7 @@ test('a multi-lap measurement keeps intermediate laps moving and restarts only a
     assert.deepEqual(controller.step(DT, { watchId: 0, auto: true }), []);
   }
   assert.equal(watched.lap, 1); assert.equal(watched.finished, false); assert.ok(watched.speed > 10);
+  assert.equal(controller.finishPlaying, false);
   assert.ok(watched.distance >= firstBoundary && watched.distance < firstBoundary + watched.speed * DT + 1);
   assert.equal(original.pathStateForCar(watched).pathKind, 'flying');
   assert.equal(controller.race, original); assert.equal(controller.generation, 1);
@@ -186,8 +246,8 @@ test('a multi-lap measurement keeps intermediate laps moving and restarts only a
   assert.equal(watched.distance, watched.firstLapLength + 2 * watched.trackLength);
   assert.ok(Math.abs(watched.lapTimes.reduce((sum, time) => sum + time, 0) - watched.finishTime) < 1e-9);
   assert.equal(controller.race.laps, 3); assert.equal(controller.race.cars[0].speed, 0);
-  assert.equal(controller.race.cars[0].standingStartDistance, 0); assert.equal(controller.generation, 2);
-  assert.equal(controller.race.pathStateForCar(controller.race.cars[0]).pathKind, 'launch', 'every new measurement intentionally starts from its own standing grid');
+  assert.equal(controller.race.cars[0].standingStartDistance, null); assert.equal(controller.generation, 2);
+  assert.equal(controller.race.pathStateForCar(controller.race.cars[0]).pathKind, 'flying');
 });
 
 test('zero time pauses both races and auto off retains the completed generation', () => {
@@ -234,7 +294,7 @@ test('an explicitly supplied rolling display cannot breed when every canonical e
 });
 
 test('fractional playback batching preserves multiple boundaries and accounts for every second', () => {
-  const single = make(), split = make(), duration = 100.12345;
+  const single = make(), split = make(), duration = 160.12345;
   const all = single.step(duration, { watchId: 1, auto: true }), events = [];
   let elapsed = 0, index = 0;
   const chunks = [1 / 240, .173, 1 / 60, .031, .087];
@@ -247,8 +307,9 @@ test('fractional playback batching preserves multiple boundaries and accounts fo
   assert.deepEqual(snapshot(single), snapshot(split));
   assert.ok(Math.abs(single.race._accumulator - split.race._accumulator) < 1e-8);
   for (const [controller, transitions] of [[single, all], [split, events]]) {
-    const completedTime = transitions.reduce((sum, event) => sum + event.previousRace.cars[event.watchedId].finishTime, 0);
-    assert.ok(Math.abs(completedTime + controller.race.time + controller.race._accumulator - duration) < 1e-8,
+    const completedTime = transitions.reduce((sum, event) => sum + event.previousRace.cars[event.watchedId].finishedAt + 5, 0);
+    const currentTime = controller.race.finishShot?.run.time ?? controller.race.time;
+    assert.ok(Math.abs(completedTime + currentTime + controller.race._accumulator - duration) < 1e-8,
       'crossing remainders must not be dropped or counted twice');
   }
   assert.deepEqual(events.map(e => resultSnapshot(e.results)), all.map(e => resultSnapshot(e.results)));
