@@ -110,7 +110,7 @@ test('NGS timers, power, telemetry and physics are identical across playback chu
   races[0].step(0); assert.equal(JSON.stringify(snapshot(races[0])), frozen);
 });
 
-test('automatic standing-start measurements reset NGS and match independent evaluation', () => {
+test('automatic flying-start measurements reset NGS and match independent evaluation', () => {
   const session = new Continuous({ ...options('monza'), seed: 123, generation: 1 });
   let transitions = [];
   while (!transitions.length && session.race.time < 200) transitions = session.step(DT, { watchId: 0, auto: true });

@@ -487,6 +487,61 @@ test('new race, view and watched vehicle reset stale follow state', () => {
   near(r._interactionCamera().target.x,300);
 });
 
+test('the last crossing fixes the view while the displayed car drives on for five seconds', () => {
+  for(const mode of ['follow','follow-classic','overview','top']){
+    const {renderer:r}=fixture(), race=r.race, car=race.cars[0];
+    r.ctx={setTransform(){}};
+    r._background=r._paintWorld=r._startLine=r._label=r._compass=r._caption=r._queueWorldFaces=r._inset=()=>{};
+    r._mesh=()=>({length:4.4,width:1.9});
+    r._drawRoadMotionBlur=r._queueRacingGuidance=()=>assert.fail('no driving effects on the fixed view');
+    let drawn;
+    r._drawVehicle=entry=>{drawn=entry;};
+    r.setView(mode);
+    car.distance=98;car.speed=20;
+    r.advanceCamera(0,{snap:true});
+    Object.assign(car,{distance:100,speed:45,finished:true,totalDistance:100});
+    const moving={...car,finished:false};
+    race.finishShot={carId:car.id,distance:100,speed:45,car:moving};
+    r.advanceCamera(.05);
+    const first=r._interactionCamera(),info=r.getState().followCamera;
+    if(info)near(first.target.x,100);
+    for(const seconds of [0,.1,1,5]){
+      moving.distance=100+seconds*40;
+      moving.speed=45-seconds*4;
+      moving.brakeLightState={on:seconds>=1};
+      assert.equal(r.advanceCamera(.05,{snap:seconds===1}),false);
+      drawn=null;
+      assert.equal(r.render({motionBlur:true,showLine:true}),false);
+      assert.deepEqual(r._lastCamera,first);
+      assert.deepEqual(r.getState().followCamera,info);
+      assert.equal(r.startCue,null);
+      assert.equal(drawn?.car,moving);
+      near(drawn.position.x,moving.distance);
+      assert.equal(r.getBrakeInfo()[0].active,seconds>=1);
+      near(car.distance,100);
+    }
+    if(info){
+      r.setRace({...race,finishShot:null,cars:[{...car,distance:-250,finished:false}]},{preserveCamera:true});
+      r.advanceCamera(0,{snap:true});
+      near(r._interactionCamera().target.x,-250);
+    }
+  }
+});
+
+test('redrawing a finish before camera advance uses the line and releases for another watch',()=>{
+  const {renderer:r}=fixture(),race=r.race,car=race.cars[0];
+  r.setView('follow');r._interactionCamera();
+  race.finishShot={carId:0,distance:100,speed:40};
+  car.distance=160;
+  near(r._interactionCamera().target.x,100);
+  race.cars.push({...car,id:1,distance:33});
+  r.watch=1;
+  r.advanceCamera(0,{snap:true});
+  near(r._interactionCamera().target.x,33);
+  race.cars[1].distance+=5;r.advanceCamera(.05);
+  near(r._interactionCamera().target.x,38);
+});
+
 test('a flying generation preserves the same eye and distance damping across the lap seam', () => {
   const {renderer:r}=fixture(),length=1000,radius=length/(2*Math.PI),car=r.race.cars[0];
   r.race.circuit={id:'ring'};r.race.totalDistance=length;car.totalDistance=length;car.speed=20;
